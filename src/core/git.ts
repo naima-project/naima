@@ -109,11 +109,23 @@ function endOrphans(pid: number): void {
   spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], { stdio: "ignore", timeout: 20_000 })
 }
 
-function spawnGit(cwd: string, args: string[], opts: GitOptions, encoding: "utf8" | "buffer") {
+/**
+ * The longest any git run may take when NAIMA_GIT_TIMEOUT_MS sets it: the test harness does, since a git that never
+ * ends there (the Windows host, now and then, under the parallel tests) held a whole test file for hours. Unset, a run
+ * that does not read the network has no limit.
+ */
+const limitMs = (): number | undefined => {
+  const v = Number(process.env["NAIMA_GIT_TIMEOUT_MS"])
+  return Number.isFinite(v) && v > 0 ? v : undefined
+}
+
+function spawnGit(cwd: string, args: string[], given: GitOptions, encoding: "utf8" | "buffer") {
+  const timeoutMs = given.timeoutMs ?? limitMs()
+  const opts = timeoutMs === undefined ? given : { ...given, timeoutMs }
   const r = spawnGitNow(cwd, args, opts, encoding)
-  if (process.platform === "win32" && opts.timeoutMs !== undefined && (r.error as { code?: string } | undefined)?.code === "ETIMEDOUT" && r.pid) {
-    endOrphans(r.pid)
-  }
+  const timedOut = (r.error as { code?: string } | undefined)?.code === "ETIMEDOUT"
+  if (process.platform === "win32" && timedOut && r.pid) endOrphans(r.pid)
+  if (timedOut) r.stderr = `git ${args.join(" ")} did not finish in ${timeoutMs} ms and was ended\n${String(r.stderr ?? "")}` as never
   return r
 }
 
