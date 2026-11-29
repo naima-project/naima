@@ -59,11 +59,11 @@ export function leakyMessages(repo: string, range: string[], prefix = ""): Messa
 /** Whether `repo` holds the commit `sha`. */
 const holds = (repo: string, sha: string): boolean => runGit(repo, ["cat-file", "-e", `${sha}^{commit}`]).ok
 
-/** The commits a push of `local` over `remote` sends, as git log arguments: those no remote-tracking branch holds when the remote's tip is new or unknown here. */
+/** The commits a push of `local` over `remote` sends, as git log arguments: those the remote's tip does not hold and no remote-tracking branch holds, since text already published cannot be unpublished. */
 export function pushedRange(repo: string, local: string, remote: string): string[] | null {
   if (ZERO.test(local)) return null // a deletion sends nothing
   if (ZERO.test(remote) || !holds(repo, remote)) return [local, "--not", "--remotes"]
-  return [`${remote}..${local}`]
+  return [`${remote}..${local}`, "--not", "--remotes"]
 }
 
 /**
@@ -120,7 +120,7 @@ export const pushCheckCommand: Command = {
   says:
     "what the trunk guard's pre-push hook runs: exit 0 when no commit the push sends carries private infrastructure in its message, else each one with what to write instead",
   enforces:
-    "a push is refused when a commit it sends — one the remote's tip does not hold, or no remote-tracking branch holds when that tip is new or unknown here — has a home-directory path, a machine or user name, an IP address, a URI with a port or a word of the private list in its message; a deletion sends nothing; git push --no-verify skips the hook, on the owner's word",
+    "a push is refused when a commit it sends — one neither the remote's tip nor any remote-tracking branch holds — has a home-directory path, a machine or user name, an IP address, a URI with a port or a word of the private list in its message; a deletion sends nothing; git push --no-verify skips the hook, on the owner's word",
   usage: "push-check [--repo <dir>] (<local sha> <remote sha>)...",
   examples: ["push-check 4567def 0123abc", "push-check --repo naima 4567def 0000000000000000000000000000000000000000"],
   options: [{ name: "--repo", says: "the repository the push is from, when it is not the project's own: a submodule", default: "the project root" }],
