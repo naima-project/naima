@@ -125,7 +125,10 @@ function spawnGit(cwd: string, args: string[], given: GitOptions, encoding: "utf
   const r = spawnGitNow(cwd, args, opts, encoding)
   const timedOut = (r.error as { code?: string } | undefined)?.code === "ETIMEDOUT"
   if (process.platform === "win32" && timedOut && r.pid) endOrphans(r.pid)
-  if (timedOut) r.stderr = `git ${args.join(" ")} did not finish in ${timeoutMs} ms and was ended\n${String(r.stderr ?? "")}` as never
+  // Only the harness's limit names the command: a caller that set its own limit says why itself (core/send.ts).
+  if (timedOut && given.timeoutMs === undefined) {
+    r.stderr = `git ${args.join(" ")} did not finish in ${timeoutMs} ms and was ended\n${String(r.stderr ?? "")}` as never
+  }
   return r
 }
 
