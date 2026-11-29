@@ -49,7 +49,7 @@
 // newer program download one.
 
 import { PROJECTS_ENV, rememberProject, switchTarget, UI_SWITCH, UI_SWITCH_ENV, type UiSwitch } from "./core/projects.ts"
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs"
 import { buildDir, desktopAppDirs, installedApp } from "./plugins/ui/desktop.ts"
 import { commandDir } from "./core/command.ts"
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path"
@@ -61,6 +61,8 @@ import {
   DATA_FILE,
   DEFAULT_ENTRY_FILES,
   EXCLUDE_FILES,
+  EXIT_FILE,
+  EXIT_GRACE_MS,
   findCodegen,
   findData,
   globalOptions,
@@ -68,6 +70,7 @@ import {
   message,
   pluginHookPaths,
   privateEnv,
+  programExit,
   programOf,
   readConfig,
   real,
@@ -659,6 +662,20 @@ export function hostFiles(rest: string[], root: string, data: string | null): st
   ]
 }
 
+/** A fresh file, in the state folder, for the program run `run` of this launcher to record its exit code in; null outside git. */
+function exitFileOf(state: string | null, run: number): string | null {
+  if (!state) return null
+  try {
+    const dir = join(state, "exits")
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, `${Deno.pid}-${run}`)
+    rmSync(file, { force: true })
+    return file
+  } catch {
+    return null
+  }
+}
+
 /** The tick's state folder, naima/ in the clone's git directory: null outside git. */
 function tickFolder(root: string): string | null {
   try {
@@ -823,11 +840,18 @@ export async function launch(args: string[], cwd: string, resume?: Omit<UiSwitch
       console.error(`naima: ${message(e)}`)
       return 2
     }
+    // Where the program records its exit code once its work is done, in the state folder it may write: an exit that never
+    // ends is ended (core/launched.ts, EXIT_FILE).
+    const exitFile = exitFileOf(tickState, run)
     const child = new Deno.Command(Deno.execPath(), {
       args: ["run", "--no-prompt", "--no-config", "--no-lock", ...flags, join(entry, "src", "cli.ts"), ...args],
       cwd,
       clearEnv: true,
-      env: { ...(ui?.wholeEnv ? { ...Deno.env.toObject(), ...env } : env), ...(tickState ? { NAIMA_TICK_DIR: join(tickState, "tick") } : {}) },
+      env: {
+        ...(ui?.wholeEnv ? { ...Deno.env.toObject(), ...env } : env),
+        ...(tickState ? { NAIMA_TICK_DIR: join(tickState, "tick") } : {}),
+        ...(exitFile ? { [EXIT_FILE]: exitFile } : {}),
+      },
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
@@ -850,7 +874,8 @@ export async function launch(args: string[], cwd: string, resume?: Omit<UiSwitch
       }
     }
     listen(true)
-    const { code } = await child.status
+    const { code, stuck } = await programExit(child, exitFile)
+    if (stuck) console.error(`naima: the program had finished, exit code ${code}, but its process did not end within ${EXIT_GRACE_MS / 1000} s: ended it`)
     if (switchFile) {
       const next = code === UI_SWITCH ? switchTarget(readSwitch(switchFile), known ?? []) : null
       try {

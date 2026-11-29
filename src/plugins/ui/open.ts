@@ -4,8 +4,8 @@
 
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { delimiter, join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { join, posix } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 /** The program that opens a URL in the default browser, by operating system: rundll32 rather than `start`, which is cmd's and parses the URL. */
 export function browserCommand(os: string, url: string): [string, ...string[]] {
@@ -55,15 +55,15 @@ export const LINUX_WEBVIEWS: readonly string[] = ["gtk3-webkit41", "gtk3-webkit4
 
 /** The folders of the Linux webview builds under `dir` that have a library for `arch` (x86_64, aarch64), as file URLs. */
 export function linuxWebviews(dir: string, arch: string): string[] {
-  return LINUX_WEBVIEWS.flatMap((v) => (existsSync(join(dir, v, `libwebview.${arch}.so`)) ? [`file://${join(dir, v)}/`] : []))
+  return LINUX_WEBVIEWS.flatMap((v) => (existsSync(join(dir, v, `libwebview.${arch}.so`)) ? [`${pathToFileURL(join(dir, v)).href}/`] : []))
 }
 
 /** The browsers whose app mode (`--app=<url>`) opens a page in a window of its own, tried in this order on Linux. */
 export const APP_BROWSERS: readonly string[] = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"]
 
-/** The first of `names` found on `path` (the PATH's value), or null. */
+/** The first of `names` found on `path`, a Linux PATH's value, or null. */
 export function onPath(names: readonly string[], path: string, exists: (p: string) => boolean = existsSync): string | null {
-  for (const n of names) for (const d of path.split(delimiter)) if (d && exists(join(d, n))) return join(d, n)
+  for (const n of names) for (const d of path.split(":")) if (d && exists(posix.join(d, n))) return posix.join(d, n)
   return null
 }
 

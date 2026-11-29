@@ -377,6 +377,11 @@ A command that tries to do anything else fails with Deno's own error, for exampl
 One consequence is that `naima docs --write` can only write inside the tracker folder when it is run through the launcher, so Naima's own repository regenerates
 its reference with the development build (`deno task docs`).
 
+The launcher waits for the program and exits with its code. When the program has finished its work, it writes that code to a file in the tick's state folder
+(`naima/exits/` in the clone's git directory). On Windows, Deno sometimes never finishes exiting: the process keeps one thread busy after its output is complete.
+If the program's process is still there 10 seconds after it wrote its code, the launcher ends it, exits with that code and prints
+`naima: the program had finished, exit code <n>, but its process did not end within 10 s: ended it`.
+
 **What this does not protect.** The permissions stop a bug, or a compromised dependency, from reaching beyond `naima-tracker/` and `git`. They can't stop a
 malicious commit that a project has chosen to update to, because the launcher is part of that commit. The protection against that is the update itself. It is an
 explicit commit in the project that can be reviewed, and nothing moves the lock without one.

@@ -5,7 +5,7 @@
 import { dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 import { firstParty } from "./builtins.ts"
-import { runCli } from "./core/internal.ts"
+import { EXIT_FILE, recordExit, runCli } from "./core/internal.ts"
 
 /** The Naima that is running: the directory above src/. */
 const programRoot = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -14,6 +14,9 @@ const data = process.env["NAIMA_DATA"]
 // suite under naima run among them, is not launched.
 const launched = process.env["NAIMA_LAUNCHED"] === "1"
 delete process.env["NAIMA_LAUNCHED"]
+// Where the launcher waits for the exit code, also this process's alone (core/launched.ts, EXIT_FILE).
+const exitFile = process.env[EXIT_FILE]
+delete process.env[EXIT_FILE]
 
 process.exitCode = await runCli(process.argv.slice(2), {
   cwd: process.cwd(),
@@ -23,3 +26,5 @@ process.exitCode = await runCli(process.argv.slice(2), {
   debug: process.env["NAIMA_DEBUG"] === "1",
   firstParty,
 })
+// The work is done: the launcher ends a process whose exit, from here, does not end (Deno on Windows, at times).
+recordExit(exitFile, Number(process.exitCode))
