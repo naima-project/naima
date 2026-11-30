@@ -14,6 +14,7 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process"
 import { createWriteStream, existsSync, lstatSync, readdirSync, rmSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { callerEnv } from "../../core/api.ts"
 import {
   DEFAULTS,
   lastLine,
@@ -261,7 +262,12 @@ export async function supervise(dir: string, graceMs: number = DEFAULTS.graceMs)
   const before = spec.guardTracked ? trackedChanges(spec.cwd) : null
   const log = createWriteStream(join(dir, LOG_FILE), { flags: "a" })
   // The tick's folder is the launcher's, for this Naima: the command gets none, so a Naima it runs, or a test suite, finds its own.
-  const { NAIMA_TICK_DIR: _tick, ...inherited } = process.env
+  // Nor the launcher's own variables: with NAIMA_DATA naming this project's data, every Naima a test suite started in a
+  // project of its own read and wrote this one's. They are taken out of this process itself, which only supervises: under
+  // Deno a child given an environment without a variable still inherits it from the process.
+  const keep = callerEnv(process.env)
+  for (const k of Object.keys(process.env)) if (!(k in keep) || k === "NAIMA_TICK_DIR") delete process.env[k]
+  const { NAIMA_TICK_DIR: _tick, ...inherited } = keep
   const env = { ...inherited, NAIMA_RUN_NAME: spec.name, NAIMA_RUN_DIR: dir, NAIMA_RUN_PROGRESS: join(dir, PROGRESS_FILE) }
   const [program, args] = spec.shell ? [p.shell[0], [...p.shell[1], spec.command[0] ?? ""]] : [spec.command[0] ?? "", spec.command.slice(1)]
   let child: ChildProcess
