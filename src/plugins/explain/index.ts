@@ -51,5 +51,6 @@ export default function explain(options: Record<string, unknown> = {}): Plugin {
       "The plugins whose processes are told contribute their sentences to the point `explanations`; this plugin holds the setting and names none of them.",
     options: [{ name: "on", says: "true: each process is explained the first time it happens; false or absent: nothing is explained", default: "absent (off); naima init writes true" }],
     commands: [command],
+    contributes: { "explain-switch": [{ on: options["on"] === true }] },
   }
 }

@@ -3,14 +3,12 @@
 // `explanations`, each with the command (and arguments) after which it is told, or told by the plugin itself at a
 // moment only it sees (`explain`). The sentence goes out as the message channel's own line, NAIMA-MESSAGE, which
 // agents relay to the owner at once, and the project's record that it was said is the channel's once-only record in
-// the tick's state (`shown/<id>/once`). The setting is the option `on` of the plugin `explain`: absent means off, so a
-// project made before this existed sees nothing new; `naima init` turns it on.
+// the tick's state (`shown/<id>/once`). The setting reaches the core as a contribution to the point `explain-switch`,
+// which a plugin makes from its own option: no contribution, or one that is off, means off, so a project made before
+// this existed sees nothing new; `naima init` turns it on.
 
 import { claimShow, messageId, messageLine, type Notice, tickDir } from "./tick.ts"
 import type { Context, ExtensionPoint } from "./types.ts"
-
-/** The plugin that holds the setting: its option `on`. */
-export const EXPLAIN_PLUGIN = "explain"
 
 /** One explanation a plugin contributes. */
 export interface Explanation {
@@ -53,9 +51,23 @@ export const explanationsPoint: ExtensionPoint<Explanation> = {
   ],
 }
 
-/** Whether the project has explanations on: the option `on` of the plugin `explain`, true. */
+/** What a plugin says of the setting: whether the project has explanations on. */
+export interface ExplainSwitch {
+  on: boolean
+}
+
+export const explainSwitchPoint: ExtensionPoint<ExplainSwitch> = {
+  id: "explain-switch",
+  says: "whether the project has first-time explanations on, as a plugin that holds the setting says it (naima explanations); with none, they are off",
+  noun: "explanation switch",
+  key: () => "switch",
+  validate: (v) => (isObject(v) && typeof v["on"] === "boolean" ? null : "has no boolean on"),
+  document: (all) => ["", ...all.map((s) => `**Explanation switch**: explanations are ${s.on ? "on" : "off"} while this plugin's option says so`)],
+}
+
+/** Whether the project has explanations on: a loaded plugin contributes the switch, on. */
 export function explainsOn(ctx: Context): boolean {
-  return ctx.config.plugins[EXPLAIN_PLUGIN]?.options["on"] === true && ctx.registry.points.has(explanationsPoint.id)
+  return ctx.registry.contributions(explainSwitchPoint.id).some((c) => (c.value as ExplainSwitch).on === true)
 }
 
 const found = (ctx: Context, id: string): Explanation | undefined =>

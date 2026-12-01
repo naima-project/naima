@@ -181,6 +181,7 @@ Every kind of contribution is an extension point: the core's own, and any a plug
 | `migrations` | core | a plugin's own data migrations, in order from its format 1, run by `naima update` after the core's | gates |
 | `credits` | core | what a plugin runs or builds on without installing it (a program found on PATH, say), credited by `naima credits`: name, homepage, source, authors, license, version (provisional) | verifier |
 | `explanations` | core | what Naima tells the owner, in one plain sentence, the first time a process runs in the project: told through the message channel after the command it names (or by the plugin itself), and never again; only while the setting is on (naima explanations) | trackers, coordination, gates, discussions, planning, backup, metrics |
+| `explain-switch` | core | whether the project has first-time explanations on, as a plugin that holds the setting says it (naima explanations); with none, they are off | explain |
 | `landing-reports` | coordination | what `naima land` checks before a branch lands, on the trunk or on a line, and reports once it has: `name`, `says`, and `refuses(ctx, { branch, from, to, changed }) → lines`, what fails on the branch, any line refusing the landing with no flag to let it through; `blocks(ctx, landing) → lines`, what the landing changed whose proofs are not current, any line refusing a landing on the trunk unless --stale-proofs gives the reason; or `report(ctx, landing) → lines`, printed after it, never blocking; `changed` is every file the landing changed, from the project root, and `ctx.root` holds the branch tip's files; `heavy: true` says the check runs heavy work (browsers, a full suite): naima land runs it detached and waits on it, in a checkout of the tip: on the host the coordination option landingHost names, through naima run --host, or on this machine through naima run when none is named or it is `here`; a heavy check may give `covers(ctx, landing) → files`, the files of `changed` it reads, computed where naima land runs without heavy work: when it covers none, the check is not needed and needs no landing host; the landing host is the one the branch tip's configuration names, else the trunk's | coordination, gates, verifier, rules, stance-ui |
 | `claims-reports` | coordination | a section `naima claims` prints after the claims, and gives under `reports` with --json: `name`, `says`, and `lines(ctx) → lines`, none when there is nothing to report | discussions, long-work |
 | `goal-order` | coordination | the order of the goals development lines are tied to: `name`, `says`, `before(ctx, a, b) → boolean`, whether goal a comes before goal b; naima open refuses an item on the line of a goal that comes after the item's own | gates |
@@ -4622,6 +4623,8 @@ naima explanations
 naima explanations off
 naima explanations on
 ```
+
+**Explanation switch**: explanations are off while this plugin's option says so
 
 ## stance-ui
 
