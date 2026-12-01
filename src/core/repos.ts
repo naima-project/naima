@@ -15,6 +15,7 @@
 // branches pair by name. The committed file `naima-tracker/tracker.json`
 // says so where a public clone, which has no tracker, can read it.
 
+import { EXPLAINED_DIR } from "./explain.ts"
 import { chmodSync, existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { posixRelative } from "./config.ts"
@@ -387,8 +388,11 @@ export function trackerChanges(trackerGit: string): Map<string, string> {
 
 /** The message of a tracker commit made by `naima <command>`: the items (or files) it wrote in the subject, the command in a trailer, and who ordered it in another. */
 export function cliCommitMessage(command: string, paths: readonly string[], prefix = "", orderedBy?: string): string {
+  // The record of an explanation told (core/explain.ts) rides along in the commit of what the command wrote, unnamed.
+  const rel = (p: string): string => (prefix && p.startsWith(`${prefix}/`) ? p.slice(prefix.length + 1) : p)
+  const named = paths.filter((p) => !rel(p).startsWith(`${EXPLAINED_DIR}/`))
   const names = [
-    ...new Set(paths.map((p) => {
+    ...new Set((named.length ? named : paths).map((p) => {
       const parts = (prefix && p.startsWith(`${prefix}/`) ? p.slice(prefix.length + 1) : p).split("/")
       return parts.length >= 3 ? `${parts[0]}/${parts[1]}` : p
     })),
