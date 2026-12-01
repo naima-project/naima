@@ -43,7 +43,11 @@ const command: Command = {
     const [mode, ...rest] = p.positionals
     if (rest.length || (mode !== undefined && mode !== "on" && mode !== "off")) throw usageError(this)
     if (mode === undefined) {
-      ctx.out(`explanations are ${explainsOn(ctx) ? "on" : "off"}: ${explainsOn(ctx) ? "each process is explained once, the first time it happens" : "Naima explains nothing"}`)
+      ctx.out(
+        `explanations are ${explainsOn(ctx) ? "on" : "off"}: ${
+          explainsOn(ctx) ? "each process is explained once, the first time it happens" : "Naima explains nothing"
+        }`,
+      )
       return 0
     }
     record(ctx, mode === "on")
@@ -77,7 +81,11 @@ export default function explain(options: Record<string, unknown> = {}): Plugin {
       "A question that used to come at install comes at its moment instead: the backup of the project at the first landing, the strictness of model first at the first change with states. " +
       "The setting is on in a project `naima init` makes and off when missing, so a project made before it sees no change; `naima explanations off` is for an owner who already knows Naima. " +
       "The plugins whose processes are told contribute their sentences to the point `explanations`; this plugin holds the setting and names none of them.",
-    options: [{ name: "on", says: "true: each process is explained the first time it happens; false or absent: nothing is explained", default: "absent (off); naima init writes true" }],
+    options: [{
+      name: "on",
+      says: "true: each process is explained the first time it happens; false or absent: nothing is explained",
+      default: "absent (off); naima init writes true",
+    }],
     dirs: [EXPLAINED_DIR],
     checks: [recordsCheck],
     commands: [command],

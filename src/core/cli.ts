@@ -165,7 +165,7 @@ import {
   type TickResult,
   type TickTask,
 } from "./tick.ts"
-import { EXPLAINED_DIR, explainAfter, explainBefore } from "./explain.ts"
+import { explainAfter, explainBefore, EXPLAINED_DIR } from "./explain.ts"
 import { startSession } from "./origin.ts"
 import type { TickJob } from "./types.ts"
 import {
@@ -507,7 +507,14 @@ function createData(data: string, opts: CliOptions): { root: string; tracker: st
   const readme = join(tracker, "README.md")
   if (!existsSync(readme)) writeFileSync(readme, trackerReadme(parent, source))
   const formats = formatsFor(opts.firstParty.map((p) => p.factory({}, apiFor(p.name, { rename: {} }))))
-  writeRaw(data, { format: FORMAT, ...(Object.keys(formats).length ? { formats } : {}), plugins: { explain: { options: { on: true } } }, source, commit: me.commit, ...installedRelease(me.repo, me.commit) })
+  writeRaw(data, {
+    format: FORMAT,
+    ...(Object.keys(formats).length ? { formats } : {}),
+    plugins: { explain: { options: { on: true } } },
+    source,
+    commit: me.commit,
+    ...installedRelease(me.repo, me.commit),
+  })
   const program = join(tracker, PROGRAM_DIR)
   ignoreProgram({ tracker, program })
   // A source on this machine's disk goes into the repository with the lock: say so, since it names a private path.

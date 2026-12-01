@@ -79,7 +79,11 @@ export const explanationsPoint: ExtensionPoint<Explanation> = {
   document: (all) => [
     "",
     "**Explanations**, told once, the first time the process happens",
-    ...all.map((e) => `- \`${e.id}\`${e.after ? `, after \`${e.after.command}${e.after.args ? ` ${e.after.args}` : ""}\`` : ""}${typeof e.text === "string" ? `: ${e.text}` : ""}`),
+    ...all.map((e) =>
+      `- \`${e.id}\`${e.after ? `, after \`${e.after.command}${e.after.args ? ` ${e.after.args}` : ""}\`` : ""}${
+        typeof e.text === "string" ? `: ${e.text}` : ""
+      }`
+    ),
   ],
 }
 

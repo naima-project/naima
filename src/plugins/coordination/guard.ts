@@ -40,6 +40,8 @@ import {
   DATA_FILE,
   DELEGATE_MARK,
   delegateHook,
+  explain,
+  explainsOn,
   gitOrNull,
   gitPath,
   HOOKS_DIR,
@@ -66,8 +68,6 @@ import {
   writeDelegates,
   writeGitHook,
   writeJson,
-  explain,
-  explainsOn,
 } from "../../core/api.ts"
 import { guardServer, serverHintOf } from "./server.ts"
 import { FIXES, lineWorkIn, SYNC, UNFIXES, unlanded } from "./lines.ts"

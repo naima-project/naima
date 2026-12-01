@@ -54,6 +54,7 @@ import {
   currentBranch,
   DATA_FILE,
   DEFAULT_DATA,
+  type Explanation,
   fieldValue,
   fieldValues,
   FILLED,
@@ -87,7 +88,6 @@ import {
   usageError,
   type WriteHook,
   writeJson,
-  type Explanation,
 } from "../../core/api.ts"
 
 const CONCERNS = "concerns"
@@ -1208,7 +1208,11 @@ export default function discussions(options: Record<string, unknown> = {}): Plug
       "ui-views": [meetingsUiView(meetings)],
       "claims-reports": [meetingReport(meetings)],
       explanations: [
-        { id: "decision-kept", after: { command: "decide" }, text: "Your decision was written down with its reason, so it is never asked again and anyone can find why it was taken." },
+        {
+          id: "decision-kept",
+          after: { command: "decide" },
+          text: "Your decision was written down with its reason, so it is never asked again and anyone can find why it was taken.",
+        },
       ] satisfies Explanation[],
     },
     optional: ["ui-views", "claims-reports"],

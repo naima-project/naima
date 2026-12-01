@@ -24,8 +24,8 @@ import {
   type Context,
   createItem,
   DATA_FILE,
-  type Explanation,
   explainsOn,
+  type Explanation,
   type FieldDef,
   fieldValue,
   fieldValues,
@@ -391,7 +391,9 @@ export const firstStatefulChange = (setting: ModelFirstSetting): Explanation => 
   after: { command: "set", args: "stateful=true" },
   text: () =>
     `This change has states or concurrency, so Naima asks for a small model of it, checked by a tool, before its code is written, because that finds the orders of events nobody thought to test. ` +
-    `Model first is ${setting.mode} in this project: ask the owner once whether to keep it, make it ${setting.mode === "strict" ? "advisory" : "strict"}, or defer model checking ` +
+    `Model first is ${setting.mode} in this project: ask the owner once whether to keep it, make it ${
+      setting.mode === "strict" ? "advisory" : "strict"
+    }, or defer model checking ` +
     `to a gate or a date: naima model-first strict | advisory | deferred --until <gate|YYYY-MM-DD>`,
 })
 

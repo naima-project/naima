@@ -21,6 +21,8 @@ import {
   type Context,
   CONTRACT,
   EXIT,
+  explainsOn,
+  type Explanation,
   gitOrNull,
   gitReason,
   installDirOf,
@@ -38,8 +40,6 @@ import {
   type SummarySection,
   toolsDir,
   usageError,
-  type Explanation,
-  explainsOn,
 } from "../../core/api.ts"
 
 /** The git config key, in the repository concerned, that records the owner's answer: `asked` or `declined`. */

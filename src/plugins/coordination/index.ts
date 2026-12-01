@@ -27,6 +27,7 @@ import {
   CONTRACT,
   currentBranch,
   ensureCommand,
+  type Explanation,
   fieldValue,
   fieldValues,
   filesAt,
@@ -68,7 +69,6 @@ import {
   writeFileAtomic,
   type WriteHook,
   writeJson,
-  type Explanation,
 } from "../../core/api.ts"
 import {
   ahead,
@@ -1776,16 +1776,19 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
         {
           id: "worker-started",
           before: { command: "open" },
-          text: "Naima is giving this piece of work its own separate copy of the project, so several agents can work at once without getting in each other's way.",
+          text:
+            "Naima is giving this piece of work its own separate copy of the project, so several agents can work at once without getting in each other's way.",
         },
         {
           id: "landing",
           after: { command: "land" },
-          text: "Finished work was merged into the main line and recorded, which is the only way it gets there, so the main line only ever holds work that is complete.",
+          text:
+            "Finished work was merged into the main line and recorded, which is the only way it gets there, so the main line only ever holds work that is complete.",
         },
         {
           id: "trunk-guard",
-          text: "Naima refused a commit made straight on the main line by hand, because work reaches it only through a recorded landing, which keeps the main line trustworthy; it never changes your own work.",
+          text:
+            "Naima refused a commit made straight on the main line by hand, because work reaches it only through a recorded landing, which keeps the main line trustworthy; it never changes your own work.",
         },
       ] satisfies Explanation[],
       "ui-views": [

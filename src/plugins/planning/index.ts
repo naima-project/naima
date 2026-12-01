@@ -66,8 +66,8 @@ import { ARTIFACT_FIELDS, ARTIFACT_RELATIONS, artifactsCheck, artifactsType, del
 import { specificationsView, specsRequirementsView } from "./specs-views.ts"
 import { AUDIT_FIELDS, AUDIT_RELATIONS, auditHook, auditsCheck, auditsType } from "./audits.ts"
 import {
-  modelFirstCheck,
   firstStatefulChange,
+  modelFirstCheck,
   modelFirstCommand,
   modelFirstSection,
   modelFirstSettings,

@@ -52,6 +52,7 @@ import {
   type Contribution,
   DATA_FILE,
   DEFAULT_DATA,
+  type Explanation,
   type ExtensionPoint,
   fieldValue,
   fieldValues,
@@ -96,7 +97,6 @@ import {
   type WaitingSource,
   type WaitsFor,
   writeJson,
-  type Explanation,
 } from "../../core/api.ts"
 import { type CoverageConfig, coverageLines, coverageOf, coverageReasons, coverageUiView, COVERS, readCoverage, staleCovers } from "./coverage.ts"
 import { closingOnLine, finished, fixedOnLine, goalBefore, goalOrder, goalsLanding, lineNotReady } from "./goals.ts"
@@ -1837,7 +1837,11 @@ export default function gates(options: Record<string, unknown> = {}): Plugin {
     contributes: {
       gates: defs,
       explanations: [
-        { id: "goal-made", after: { command: "gate", args: "^new\\b" }, text: "A goal, which Naima calls a gate, now says what must be true for a release or milestone, and Naima tells you whether it holds yet." },
+        {
+          id: "goal-made",
+          after: { command: "gate", args: "^new\\b" },
+          text: "A goal, which Naima calls a gate, now says what must be true for a release or milestone, and Naima tells you whether it holds yet.",
+        },
       ] satisfies Explanation[],
       "ui-views": [gatesUiView, queueUiView, coverageUiView(lists), planUiView(planDeps), checkpointsUiView],
       "goal-order": [goalOrder],

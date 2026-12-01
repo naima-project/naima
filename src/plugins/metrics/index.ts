@@ -57,6 +57,7 @@ import {
   CONTRACT,
   DATA_FILE,
   DEFAULT_DATA,
+  type Explanation,
   type ExtensionPoint,
   type FieldDef,
   fieldValue,
@@ -79,7 +80,6 @@ import {
   usageError,
   writeFileAtomic,
   writeJson,
-  type Explanation,
 } from "../../core/api.ts"
 import {
   builtinLanguages,
@@ -2275,7 +2275,8 @@ export default function metrics(options: Record<string, unknown> = {}): Plugin {
         {
           id: "metrics-first-run",
           after: { command: "metrics", args: "^run\\b" },
-          text: "Naima measured your project and keeps each number next to the version it was taken at, so you can see whether quality is improving or slipping.",
+          text:
+            "Naima measured your project and keeps each number next to the version it was taken at, so you can see whether quality is improving or slipping.",
         },
       ] satisfies Explanation[],
       "metric-kinds": builtinKinds,
