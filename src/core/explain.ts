@@ -62,7 +62,7 @@ export const explainSwitchPoint: ExtensionPoint<ExplainSwitch> = {
   noun: "explanation switch",
   key: () => "switch",
   validate: (v) => (isObject(v) && typeof v["on"] === "boolean" ? null : "has no boolean on"),
-  document: (all) => ["", ...all.map((s) => `**Explanation switch**: explanations are ${s.on ? "on" : "off"} while this plugin's option says so`)],
+  document: (all) => (all.length ? ["", "**Explanation switch**: a plugin says whether explanations are on, from its own option"] : []),
 }
 
 /** Whether the project has explanations on: a loaded plugin contributes the switch, on. */

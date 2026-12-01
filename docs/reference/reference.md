@@ -4624,7 +4624,7 @@ naima explanations off
 naima explanations on
 ```
 
-**Explanation switch**: explanations are off while this plugin's option says so
+**Explanation switch**: a plugin says whether explanations are on, from its own option
 
 ## stance-ui
 
