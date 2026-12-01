@@ -165,7 +165,7 @@ import {
   type TickResult,
   type TickTask,
 } from "./tick.ts"
-import { explainAfter } from "./explain.ts"
+import { EXPLAINED_DIR, explainAfter, explainBefore } from "./explain.ts"
 import { startSession } from "./origin.ts"
 import type { TickJob } from "./types.ts"
 import {
@@ -2365,6 +2365,14 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
     setWriteGuard(writeGuard(ctx.trackerRoot, exposure, io.err))
     // The project's choice on private data: a refusal asks it of the owner until it is made; keep lets the tracker's writes through while the tracker is private.
     applyPrivateData(ctx, exposure.state === "private")
+    // What is told before the command (a worker starting) is recorded, and committed where Naima commits the tracker, so that the branch the command cuts holds it.
+    const early = explainBefore(ctx, command as string, ordered.rest)
+    if (early.length && (ctx.sibling || currentBranch(ctx.root) === trunk(ctx.root))) {
+      const prefix = ctx.sibling ? "" : ctx.trackerPrefix
+      const rel = early.map((f) => (prefix ? `${prefix}/` : "") + `${EXPLAINED_DIR}/${f.split("/").pop()}`)
+      const failed = commitTrackerPaths(ctx.trackerGit, command as string, rel, prefix, orderedBy(ctx))
+      if (failed) io.err(`naima: the record of what was explained is not committed (${failed})`)
+    }
     // A tracker kept as a repository of its own is committed by Naima: what this command writes there is one commit.
     const before = ctx.sibling ? trackerChanges(ctx.trackerGit) : null
     // With one repository, a tracker write these commands make on the trunk is committed by Naima, with its trailer, which the trunk guard takes.

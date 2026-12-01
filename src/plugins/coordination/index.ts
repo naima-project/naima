@@ -1775,8 +1775,8 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
       explanations: [
         {
           id: "worker-started",
-          after: { command: "open" },
-          text: "Naima gave this piece of work its own separate copy of the project, so several agents can work at once without getting in each other's way.",
+          before: { command: "open" },
+          text: "Naima is giving this piece of work its own separate copy of the project, so several agents can work at once without getting in each other's way.",
         },
         {
           id: "landing",

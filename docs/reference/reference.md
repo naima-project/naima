@@ -1914,7 +1914,7 @@ naima event 2026-10-05 "The plan was entered" --kind diary --about features/the-
 | `trunk-guard` | the trunk guard, a git reference-transaction hook in the data directory's hooks, which refuses a commit, merge or fast-forward of the trunk made by hand, and a pre-push hook beside it, which refuses a push whose commits carry private infrastructure in their messages; core.hooksPath pointed there where unset, in the clone and in each submodule checked out. Nothing while the option trunkGuard is false |
 
 **Explanations**, told once, the first time the process happens
-- `worker-started`, after `open`: Naima gave this piece of work its own separate copy of the project, so several agents can work at once without getting in each other's way.
+- `worker-started`: Naima is giving this piece of work its own separate copy of the project, so several agents can work at once without getting in each other's way.
 - `landing`, after `land`: Finished work was merged into the main line and recorded, which is the only way it gets there, so the main line only ever holds work that is complete.
 - `trunk-guard`: Naima refused a commit made straight on the main line by hand, because work reaches it only through a recorded landing, which keeps the main line trustworthy; it never changes your own work.
 

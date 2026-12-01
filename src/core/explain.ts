@@ -23,6 +23,11 @@ export interface Explanation {
   text: string | ((ctx: Context) => string | null)
   /** Told after this command succeeds; `args` is a regular expression the command's arguments, joined by spaces, must match. Absent: the plugin tells it itself. */
   after?: { command: string; args?: string }
+  /**
+   * Told before this command runs, and its record committed first where the tracker is committed by Naima, so that what
+   * the command cuts from the trunk (a worker's branch) already holds it. Absent `after` and `before`: told by the plugin.
+   */
+  before?: { command: string; args?: string }
 }
 
 /** The folder of the tracker's data that holds the record of what was told: one file per explanation. */
@@ -100,27 +105,27 @@ export function explainsOn(ctx: Context): boolean {
 const found = (ctx: Context, id: string): Explanation | undefined =>
   ctx.registry.contributions(explanationsPoint.id).map((c) => c.value as Explanation).find((e) => e.id === id)
 
-/** Tell `e` now if the project has not heard it: claim its once-only record, and print its line on standard error. */
-function tell(ctx: Context, e: Explanation): boolean {
+/** Tell `e` now if the project has not heard it: record it, and print its line on standard error. The record's file when told, else null. */
+function tell(ctx: Context, e: Explanation): string | null {
   const text = typeof e.text === "function" ? e.text(ctx) : e.text
-  if (!text) return false
+  if (!text) return null
   const file = explainedFile(ctx.trackerRoot, e.id)
   // Told in this project already, here or in another clone that committed its record: never again.
-  if (existsSync(file)) return false
+  if (existsSync(file)) return null
   const dir = tickDir(ctx.root)
-  if (!dir) return false
+  if (!dir) return null
   const notice: Notice = { id: messageId("explained", e.id), level: "info", text }
-  if (!claimShow(dir, notice, ctx.now())) return false
+  if (!claimShow(dir, notice, ctx.now())) return null
   // Written beside the tracker write the command made, or alone where it made none (a refusal in a git hook), straight
   // to the file: the next commit carries it. A record that cannot be written leaves the explanation unsaid.
   try {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, `${JSON.stringify({ format: EXPLAINED_FORMAT })}\n`, { flag: "wx" })
   } catch {
-    return false
+    return null
   }
   ctx.err(messageLine(notice))
-  return true
+  return file
 }
 
 /**
@@ -131,11 +136,14 @@ export function explain(ctx: Context, id: string): boolean {
   try {
     if (!explainsOn(ctx)) return false
     const e = found(ctx, id)
-    return e ? tell(ctx, e) : false
+    return e ? tell(ctx, e) !== null : false
   } catch {
     return false // an explanation never stops a command
   }
 }
+
+const matches = (at: { command: string; args?: string } | undefined, command: string, typed: string): boolean =>
+  at?.command === command && (at.args === undefined || new RegExp(at.args).test(typed))
 
 /** Tell the explanations that wait for `command` run with `args`, after it succeeded. */
 export function explainAfter(ctx: Context, command: string, args: readonly string[]): void {
@@ -144,9 +152,27 @@ export function explainAfter(ctx: Context, command: string, args: readonly strin
     const typed = args.join(" ")
     for (const c of ctx.registry.contributions(explanationsPoint.id)) {
       const e = c.value as Explanation
-      if (e.after?.command === command && (e.after.args === undefined || new RegExp(e.after.args).test(typed))) tell(ctx, e)
+      if (matches(e.after, command, typed)) tell(ctx, e)
     }
   } catch {
     // an explanation never stops a command
   }
+}
+
+/** Tell the explanations that go before `command` runs; the record files written, which the caller commits where it can. */
+export function explainBefore(ctx: Context, command: string, args: readonly string[]): string[] {
+  const written: string[] = []
+  try {
+    if (!explainsOn(ctx)) return written
+    const typed = args.join(" ")
+    for (const c of ctx.registry.contributions(explanationsPoint.id)) {
+      const e = c.value as Explanation
+      if (!matches(e.before, command, typed)) continue
+      const file = tell(ctx, e)
+      if (file) written.push(file)
+    }
+  } catch {
+    // an explanation never stops a command
+  }
+  return written
 }
