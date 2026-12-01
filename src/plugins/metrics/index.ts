@@ -79,6 +79,7 @@ import {
   usageError,
   writeFileAtomic,
   writeJson,
+  type Explanation,
 } from "../../core/api.ts"
 import {
   builtinLanguages,
@@ -2270,6 +2271,13 @@ export default function metrics(options: Record<string, unknown> = {}): Plugin {
     ...(suiteDefs.length ? { uses: { types: ["tests"], fields: ["redSeen", "evidenceKind"] }, fields: TEST_FIELDS } : {}),
     // A gate exists only where the project declares what it reads: metrics, suites.
     contributes: {
+      explanations: [
+        {
+          id: "metrics-first-run",
+          after: { command: "metrics", args: "^run\\b" },
+          text: "Naima measured your project and keeps each number next to the version it was taken at, so you can see whether quality is improving or slipping.",
+        },
+      ] satisfies Explanation[],
       "metric-kinds": builtinKinds,
       "code-measures": builtinMeasures,
       "code-languages": builtinLanguages,

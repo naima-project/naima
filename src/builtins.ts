@@ -10,6 +10,7 @@ import backup from "./plugins/backup/index.ts"
 import betaMarkers from "./plugins/beta-markers/index.ts"
 import discussions from "./plugins/discussions/index.ts"
 import docs from "./plugins/docs/index.ts"
+import explain from "./plugins/explain/index.ts"
 import epics from "./plugins/epics/index.ts"
 import coordination from "./plugins/coordination/index.ts"
 import gates from "./plugins/gates/index.ts"
@@ -71,6 +72,7 @@ export const firstParty: readonly FirstParty[] = [
   { name: "privacy", factory: privacy },
   { name: "adopt", factory: adopt },
   { name: "docs", factory: docs },
+  { name: "explain", factory: explain },
 ]
 
 /** Every first-party plugin's manifest, each made with its options in `options` (by plugin name) or none, an opt-in one only when `options` names it: for tests, which load them without a naima.json. */

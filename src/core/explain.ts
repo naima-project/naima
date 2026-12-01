@@ -1,0 +1,102 @@
+// First-time explanations: each process Naima runs for the owner is told in one plain sentence the first time it
+// happens in the project, and never again. The core knows no explanation: plugins contribute theirs to the point
+// `explanations`, each with the command (and arguments) after which it is told, or told by the plugin itself at a
+// moment only it sees (`explain`). The sentence goes out as the message channel's own line, NAIMA-MESSAGE, which
+// agents relay to the owner at once, and the project's record that it was said is the channel's once-only record in
+// the tick's state (`shown/<id>/once`). The setting is the option `on` of the plugin `explain`: absent means off, so a
+// project made before this existed sees nothing new; `naima init` turns it on.
+
+import { claimShow, messageId, messageLine, type Notice, tickDir } from "./tick.ts"
+import type { Context, ExtensionPoint } from "./types.ts"
+
+/** The plugin that holds the setting: its option `on`. */
+export const EXPLAIN_PLUGIN = "explain"
+
+/** One explanation a plugin contributes. */
+export interface Explanation {
+  /** Letters, digits and dashes: what the once-only record is kept under. */
+  id: string
+  /** What it says, in one plain sentence: what just happened and why it helps the owner. A function may say nothing (null), and then it is not recorded as said. */
+  text: string | ((ctx: Context) => string | null)
+  /** Told after this command succeeds; `args` is a regular expression the command's arguments, joined by spaces, must match. Absent: the plugin tells it itself. */
+  after?: { command: string; args?: string }
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
+
+export const explanationsPoint: ExtensionPoint<Explanation> = {
+  id: "explanations",
+  says:
+    "what Naima tells the owner, in one plain sentence, the first time a process runs in the project: told through the message channel after the command it names (or by the plugin itself), and never again; only while the setting is on (naima explanations)",
+  noun: "explanation",
+  key: (e) => e.id,
+  validate: (v) => {
+    if (!isObject(v)) return "is not an object"
+    if (typeof v["id"] !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(v["id"])) return "has no id of lower-case letters, digits and dashes"
+    if (typeof v["text"] !== "string" && typeof v["text"] !== "function") return "has no text"
+    const after = v["after"]
+    if (after !== undefined && (!isObject(after) || typeof after["command"] !== "string")) return "has an after without a command"
+    if (isObject(after) && after["args"] !== undefined) {
+      try {
+        new RegExp(String(after["args"]))
+      } catch {
+        return "has an after whose args is not a regular expression"
+      }
+    }
+    return null
+  },
+  gaps: (e) => (typeof e.text === "string" && !e.text.trim() ? ["says nothing"] : []),
+  document: (all) => [
+    "",
+    "**Explanations**, told once, the first time the process happens",
+    ...all.map((e) => `- \`${e.id}\`${e.after ? `, after \`${e.after.command}${e.after.args ? ` ${e.after.args}` : ""}\`` : ""}${typeof e.text === "string" ? `: ${e.text}` : ""}`),
+  ],
+}
+
+/** Whether the project has explanations on: the option `on` of the plugin `explain`, true. */
+export function explainsOn(ctx: Context): boolean {
+  return ctx.config.plugins[EXPLAIN_PLUGIN]?.options["on"] === true && ctx.registry.points.has(explanationsPoint.id)
+}
+
+const found = (ctx: Context, id: string): Explanation | undefined =>
+  ctx.registry.contributions(explanationsPoint.id).map((c) => c.value as Explanation).find((e) => e.id === id)
+
+/** Tell `e` now if the project has not heard it: claim its once-only record, and print its line on standard error. */
+function tell(ctx: Context, e: Explanation): boolean {
+  const text = typeof e.text === "function" ? e.text(ctx) : e.text
+  if (!text) return false
+  const dir = tickDir(ctx.root)
+  if (!dir) return false
+  const notice: Notice = { id: messageId("explained", e.id), level: "info", text }
+  if (!claimShow(dir, notice, ctx.now())) return false
+  ctx.err(messageLine(notice))
+  return true
+}
+
+/**
+ * Tell the explanation `id` now, for a plugin that sees the moment itself (a refusal in a git hook, say). Nothing
+ * unless the setting is on, the explanation is contributed, and it was not told before in this project. True when told.
+ */
+export function explain(ctx: Context, id: string): boolean {
+  try {
+    if (!explainsOn(ctx)) return false
+    const e = found(ctx, id)
+    return e ? tell(ctx, e) : false
+  } catch {
+    return false // an explanation never stops a command
+  }
+}
+
+/** Tell the explanations that wait for `command` run with `args`, after it succeeded. */
+export function explainAfter(ctx: Context, command: string, args: readonly string[]): void {
+  try {
+    if (!explainsOn(ctx)) return
+    const typed = args.join(" ")
+    for (const c of ctx.registry.contributions(explanationsPoint.id)) {
+      const e = c.value as Explanation
+      if (e.after?.command === command && (e.after.args === undefined || new RegExp(e.after.args).test(typed))) tell(ctx, e)
+    }
+  } catch {
+    // an explanation never stops a command
+  }
+}

@@ -67,6 +67,7 @@ import { specificationsView, specsRequirementsView } from "./specs-views.ts"
 import { AUDIT_FIELDS, AUDIT_RELATIONS, auditHook, auditsCheck, auditsType } from "./audits.ts"
 import {
   modelFirstCheck,
+  firstStatefulChange,
   modelFirstCommand,
   modelFirstSection,
   modelFirstSettings,
@@ -805,7 +806,11 @@ export default function planning(options: Record<string, unknown> = {}): Plugin 
     summary: [modelFirstSection(modelFirst)],
     hooks: [stamp, proposedRequirements, releasesHook, deliveryHook, auditHook],
     home: import.meta.url,
-    contributes: { rules: { folder: "rules/", settings: modelFirstSettings(modelFirst) }, "ui-views": [specsRequirementsView, specificationsView] },
+    contributes: {
+      rules: { folder: "rules/", settings: modelFirstSettings(modelFirst) },
+      "ui-views": [specsRequirementsView, specificationsView],
+      explanations: [firstStatefulChange(modelFirst)],
+    },
     // The rules are listed by naima rules when the rules plugin is loaded, its views shown when the ui plugin is; without them, planning works the same.
     optional: ["rules", "ui-views"],
   }

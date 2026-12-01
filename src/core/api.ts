@@ -135,6 +135,7 @@ export { closedOnTip, recordsOnTip, type TipRecord } from "./closes.ts"
 export { checkoutAt, contextAt, contextIn, contextOfProject, type IO } from "./context.ts"
 export { type KnownProject, knownProjects, UI_SWITCH, UI_SWITCH_ENV, type UiSwitch } from "./projects.ts"
 export { READY, readyQueue, type ReadyRecord, readyRecord } from "./ready.ts"
+export { EXPLAIN_PLUGIN, explain, explainsOn, type Explanation, explanationsPoint } from "./explain.ts"
 export { groupBy } from "./collections.ts"
 export {
   ALLOW_PRIVATE,

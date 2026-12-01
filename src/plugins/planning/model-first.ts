@@ -24,6 +24,8 @@ import {
   type Context,
   createItem,
   DATA_FILE,
+  type Explanation,
+  explainsOn,
   type FieldDef,
   fieldValue,
   fieldValues,
@@ -369,6 +371,8 @@ export function modelFirstSetup(setting: ModelFirstSetting) {
       const why = mode === "advisory"
         ? `Naima joins a repository that already holds ${size.files} source files: existing code is exempt until rewritten, and a new protocol or concurrency keeps the must`
         : "this is a new project"
+      // With explanations on the proposal is written without a word: the first change with states asks the question.
+      if (explainsOn(ctx)) return []
       return [
         `model first is set to ${mode}, since ${why}. Ask the owner whether to keep it, make it ${
           mode === "advisory" ? "strict" : "advisory"
@@ -377,6 +381,19 @@ export function modelFirstSetup(setting: ModelFirstSetting) {
     },
   }
 }
+
+/**
+ * The first change triaged as having states or concurrency: Naima says why such a change starts from a model, and puts
+ * the question the install no longer asks, how strictly the project applies the rule, to the owner, once.
+ */
+export const firstStatefulChange = (setting: ModelFirstSetting): Explanation => ({
+  id: "first-change-with-states",
+  after: { command: "set", args: "stateful=true" },
+  text: () =>
+    `This change has states or concurrency, so Naima asks for a small model of it, checked by a tool, before its code is written, because that finds the orders of events nobody thought to test. ` +
+    `Model first is ${setting.mode} in this project: ask the owner once whether to keep it, make it ${setting.mode === "strict" ? "advisory" : "strict"}, or defer model checking ` +
+    `to a gate or a date: naima model-first strict | advisory | deferred --until <gate|YYYY-MM-DD>`,
+})
 
 /** What naima hello says while model checking is deferred: until when, and the todo that plans it. */
 export function modelFirstSection(setting: ModelFirstSetting): SummarySection {

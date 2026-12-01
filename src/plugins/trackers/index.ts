@@ -46,6 +46,7 @@ import {
   typeOrThrow,
   usageError,
   type WriteHook,
+  type Explanation,
 } from "../../core/api.ts"
 import { declaredRepositories, type ForeignVerdict, parseForeign, verifyForeign } from "./foreign.ts"
 
@@ -942,7 +943,18 @@ export default function trackers(options: Record<string, unknown> = {}): Plugin 
       excusesItself(phrases),
     ],
     commands: [closeCommand(repositories), retire, bugs],
-    contributes: { "ui-views": [itemsUiView] },
+    contributes: {
+      "ui-views": [itemsUiView],
+      explanations: [
+        { id: "item-filed", after: { command: "new" }, text: "Naima keeps each request, bug or task as an item of its own, so nothing you ask for is lost and everything has a state you can see." },
+        {
+          id: "proof-passed",
+          after: { command: "set", args: "status=passed" },
+          text: "A check that was run has passed and is recorded as proof, so a change counts as done only when something shows it holds.",
+        },
+        { id: "fix-closed", after: { command: "close" }, text: "A fixed and proven item was closed and put in the archive, so what is still open is always what is left to do." },
+      ] satisfies Explanation[],
+    },
     // The items are a view of naima ui when the ui plugin is loaded; without it, nothing is lost.
     optional: ["ui-views"],
     hooks: [retiredOnlyByRetire],

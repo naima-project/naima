@@ -165,6 +165,7 @@ import {
   type TickResult,
   type TickTask,
 } from "./tick.ts"
+import { explainAfter } from "./explain.ts"
 import { startSession } from "./origin.ts"
 import type { TickJob } from "./types.ts"
 import {
@@ -506,7 +507,7 @@ function createData(data: string, opts: CliOptions): { root: string; tracker: st
   const readme = join(tracker, "README.md")
   if (!existsSync(readme)) writeFileSync(readme, trackerReadme(parent, source))
   const formats = formatsFor(opts.firstParty.map((p) => p.factory({}, apiFor(p.name, { rename: {} }))))
-  writeRaw(data, { format: FORMAT, ...(Object.keys(formats).length ? { formats } : {}), source, commit: me.commit, ...installedRelease(me.repo, me.commit) })
+  writeRaw(data, { format: FORMAT, ...(Object.keys(formats).length ? { formats } : {}), plugins: { explain: { options: { on: true } } }, source, commit: me.commit, ...installedRelease(me.repo, me.commit) })
   const program = join(tracker, PROGRAM_DIR)
   ignoreProgram({ tracker, program })
   // A source on this machine's disk goes into the repository with the lock: say so, since it names a private path.
@@ -718,8 +719,12 @@ async function init(args: string[], opts: CliOptions, data: string, io: IO): Pro
   const topic = await topicOffer(made.root, opts)
   if (topic) io.out(topic)
   io.out(await nextStep(place, opts, io))
+  io.out(OWNER_LINE)
   return 0
 }
+
+/** What init leaves the agent to tell the owner: a project made by init has explanations on, so each question and each process comes at its moment. */
+export const OWNER_LINE = "for the owner, in one line: Naima is set up; you'll hear from it when something matters."
 
 /** The topic a public project's repository may carry, so that people can find the projects that use Naima. */
 export const NAIMA_TOPIC = "naima"
@@ -2370,6 +2375,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
     let code: number
     try {
       code = await cmd.run(ordered.rest, ctx)
+      if (code === 0) explainAfter(ctx, command as string, ordered.rest)
     } finally {
       for (const n of (await endTick(tick)).shown) io.err(messageLine(n))
       if (before) { for (const line of commitTrackerWrites(ctx.trackerGit, command as string, before, orderedBy(ctx))) io.err(`naima: ${line}`) }

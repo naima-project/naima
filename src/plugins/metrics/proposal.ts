@@ -9,7 +9,7 @@
 
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { type Context, DATA_FILE, posixRelative, type Setup, writeJson } from "../../core/api.ts"
+import { type Context, DATA_FILE, explainsOn, posixRelative, type Setup, writeJson } from "../../core/api.ts"
 import { type Language, MANIFESTS, workingTreeSource } from "./code.ts"
 
 /** The plugin's key in naima.json's plugins table. */
@@ -64,6 +64,8 @@ export const metricsSetup = (languages: (ctx: Context) => Language[]): Setup => 
     plugins[PLUGIN_KEY] = entry
     writeJson(file, { ...raw, plugins })
     const config = posixRelative(ctx.root, file)
+    // With explanations on, declared without a word: the first run of the metrics explains them.
+    if (explainsOn(ctx)) return []
     return [
       `declared ${Object.keys(metrics).length} code-quality metrics, with no bounds, in ${config} (${
         Object.keys(metrics).join(", ")

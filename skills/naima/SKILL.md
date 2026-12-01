@@ -134,6 +134,12 @@ its text says at once, in plain words, before going on. An urgent one says so. N
 (`naima messages ack <id>`), and you run it only when the owner tells you to. A turn-end hook may stop you at the end of a turn with the same messages; say
 them, then end the turn. `naima messages` lists what is waiting ([messages](../../docs/agents/messages.md)).
 
+A message whose id starts with `explained-` is a first-time explanation: Naima says in one sentence what a process did and why it helps the owner, once per project
+([explanations](../../docs/guide/explanations.md)). Relay it in the owner's terms, as short as it is, and add nothing. Some carry a question for the owner (the
+backup of the project at the first landing, the strictness of model first at the first change with states): put it to them as it says, once. When the owner already
+knows Naima, uses its own terms, or says so, run `naima explanations off`, and tell them they can turn it on again with `naima explanations on`. `naima init` leaves you one
+line for the owner and the first commit, and nothing else to ask.
+
 When the coordinator is told that its context is past the threshold, it suggests the handover in its next reply, after answering what the owner asked (`naima handover --propose`); on the owner's yes (`naima handover --agreed`) it lands or hands off what is in flight, goes through every request of the owner since the last session note, files what is missing and records the signed review with `naima handover --decisions --reviewed`, then runs `naima handover --done` and gives the owner the successor's first message; on a no, `naima handover --postpone`. The notice never outranks the rules and asks nobody to hurry. The session that
 handed over lands, pushes and publishes nothing more ([handing over](../../docs/agents/handover.md)).
 

@@ -66,6 +66,8 @@ import {
   writeDelegates,
   writeGitHook,
   writeJson,
+  explain,
+  explainsOn,
 } from "../../core/api.ts"
 import { guardServer, serverHintOf } from "./server.ts"
 import { FIXES, lineWorkIn, SYNC, UNFIXES, unlanded } from "./lines.ts"
@@ -373,7 +375,8 @@ export const guardSetup = (on: boolean): Setup => ({
   name: "trunk-guard",
   says:
     "the trunk guard, a git reference-transaction hook in the data directory's hooks, which refuses a commit, merge or fast-forward of the trunk made by hand, and a pre-push hook beside it, which refuses a push whose commits carry private infrastructure in their messages; core.hooksPath pointed there where unset, in the clone and in each submodule checked out. Nothing while the option trunkGuard is false",
-  install: (ctx) => (on ? installGuard(ctx) : []),
+  // With explanations on, it is put in place without a word: its first refusal explains it.
+  install: (ctx) => (on ? (explainsOn(ctx) ? (installGuard(ctx), []) : installGuard(ctx)) : []),
 })
 
 /** What hello says while the guard is off, so that an agent does not take landings for enforced. */
@@ -755,6 +758,7 @@ export const guardCheckCommand: Command = {
     const why = line ? lineRefusal(ctx, line, old, next) : trunkRefusal(ctx, old, next, bool(p, "tracker") ? "tracker" : "code")
     if (!why) return 0
     ctx.err(`naima: ${why}`)
+    explain(ctx, "trunk-guard")
     return 1
   },
 }

@@ -8,6 +8,7 @@ import { DEFAULT_DATA } from "./layout.ts"
 import { flagsOf } from "./vocabulary.ts"
 import { TICK_FOLDERS } from "./tick.ts"
 import { waitingPoint } from "./waiting.ts"
+import { explanationsPoint } from "./explain.ts"
 import type {
   AgentHookContribution,
   Attribution,
@@ -490,6 +491,7 @@ export const CORE_POINTS: readonly ExtensionPoint[] = [
   agentHooksPoint,
   migrationsPoint,
   creditsPoint,
+  explanationsPoint,
 ]
 
 /** Manifest keys that are not contributions: a point may not take one as its id. */

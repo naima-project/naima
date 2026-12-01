@@ -28,6 +28,12 @@ what went in. Where the project has a website, it is published too.
 
 ## Everything else
 
+## What Naima tells you as it goes
+
+You don't need a tutorial. The first time a process happens in your project, Naima says in one plain sentence what just happened and why it helps: a request kept
+as an item, a check that passed, a decision written down, a landing, a goal made. It says each only once, and your agent passes it on. If you already know
+Naima, tell your agent, or run `naima explanations off`: from then on it just works ([explanations](explanations.md)).
+
 Behind these three steps there is more: tests that check every change, proofs of the properties that matter most, several agents working side by side, and
 models of how the system behaves. You don't need any of it to start. Ask your agent about any of these when you are curious, and it will explain the part you
 asked about.

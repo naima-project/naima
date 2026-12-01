@@ -40,6 +40,7 @@ Every contribution below has a qualified id, `<plugin>/<name>`, and goes by its 
 - [privacy](#privacy) — the owner's material enters the repository only with their recorded yes, and no secret enters it at all
 - [adopt](#adopt) — adopt a board the project already keeps as items, in reviewed phases, without losing a line of it or deleting it
 - [docs](#docs) — every feature is documented as part of its implementation, and naima check holds it
+- [explain](#explain) — tells the owner, once, in one plain sentence, each process Naima runs the first time it happens in the project
 - [stance-ui](#stance-ui) — the UI stance by makebecome: logic without UI, one store written by transitions, design tokens in light and dark, accessible at WCAG 2.2 AA, a compositional widget set
 
 ## Commands at a glance
@@ -151,6 +152,7 @@ Every command: what it does, and the policy or invariant it enforces — or noth
 | [`privacy`](#naima-privacy) | privacy | show or set what the project does with private data (machine names, addresses, home paths, user names) in its tracker (privacy option privateData): scrub, the default, refuses it; keep lets it through while the tracker is private; what leaves the project is scrubbed either way | the choice is the owner's, asked once the first time private data is refused: an agent sets it only after the owner said which; keep is refused on a tracker that is or may be public unless --despite-public restates why |
 | [`adopt`](#naima-adopt) | adopt | adopt a board the project already keeps (a TODO.md, an issue list in markdown) as items, without losing a line: propose markers, split, audit, links — each a dry run until --write; the source is never deleted | no line of the source is lost and the source is never deleted; nothing is written without --write, and the only edit to the source is adding marker lines |
 | [`docs`](#naima-docs) | docs | print the reference generated from the loaded manifests; write it, or check that a file matches it | with --check, the file is what the manifests generate and every loaded contribution is documented, this field included: exit 1 otherwise |
+| [`explanations`](#naima-explanations) | explain | show or set whether Naima explains each of its processes to the owner, in one plain sentence, the first time it happens in the project: on, or off for an owner who already knows Naima | the setting is the project's: on is what naima init makes, and a project without it has explanations off |
 | [`stance-ui`](#naima-stance-ui) | stance-ui | copies the UI stance into the project, says what the project customized and whether the checks passed since, runs its checks, reruns the fast ones after an agent's edit, builds and drives the app on every platform the machine reaches, or installs the project's pinned Rust into the project | nothing: it copies the stance and reports; the checks hold the rules |
 
 ## Extension points
@@ -159,7 +161,7 @@ Every kind of contribution is an extension point: the core's own, and any a plug
 
 | Point | Declared by | What it is | Contributed by |
 |---|---|---|---|
-| `commands` | core | `naima <name>`: a command, with its usage, options and examples | core, trackers, coordination, triage, gates, epics, discussions, planning, knowledge, roles, announce, loop, beta-markers, verifier, tools, backup, outside-issues, verifier-mcrl2, ui, metrics, schedule, rules, long-work, rule-templates, commit-hooks, privacy, adopt, docs, stance-ui |
+| `commands` | core | `naima <name>`: a command, with its usage, options and examples | core, trackers, coordination, triage, gates, epics, discussions, planning, knowledge, roles, announce, loop, beta-markers, verifier, tools, backup, outside-issues, verifier-mcrl2, ui, metrics, schedule, rules, long-work, rule-templates, commit-hooks, privacy, adopt, docs, explain, stance-ui |
 | `types` | core | item types: a directory of items, their statuses, and the status a new one starts in | core, trackers, epics, discussions, planning, knowledge, verifier, pack-analyses, pack-papers, rules |
 | `fields` | core | typed fields of an item's meta.json, and the types they apply to | core, trackers, triage, gates, discussions, planning, knowledge, roles, announce, verifier, outside-issues, pack-analyses, pack-papers, rules, long-work, privacy, adopt, docs |
 | `relations` | core | link relations between items, each naming its inverse | core, trackers, epics, discussions, planning, knowledge, verifier |
@@ -178,6 +180,7 @@ Every kind of contribution is an extension point: the core's own, and any a plug
 | `agent-hooks` | core | a hook the agent tool runs, which Naima installs in the tool's settings beside its own at `naima init`, `naima update` and `naima stance adopt`, and removes once the plugin is gone: `name`, `says`, `tool` (the agent tool, by adapter id), `event` and optionally `matcher` in that tool's terms, and `command`, the naima command it runs as a list of words | stance-ui |
 | `migrations` | core | a plugin's own data migrations, in order from its format 1, run by `naima update` after the core's | gates |
 | `credits` | core | what a plugin runs or builds on without installing it (a program found on PATH, say), credited by `naima credits`: name, homepage, source, authors, license, version (provisional) | verifier |
+| `explanations` | core | what Naima tells the owner, in one plain sentence, the first time a process runs in the project: told through the message channel after the command it names (or by the plugin itself), and never again; only while the setting is on (naima explanations) | trackers, coordination, gates, discussions, planning, backup, metrics |
 | `landing-reports` | coordination | what `naima land` checks before a branch lands, on the trunk or on a line, and reports once it has: `name`, `says`, and `refuses(ctx, { branch, from, to, changed }) → lines`, what fails on the branch, any line refusing the landing with no flag to let it through; `blocks(ctx, landing) → lines`, what the landing changed whose proofs are not current, any line refusing a landing on the trunk unless --stale-proofs gives the reason; or `report(ctx, landing) → lines`, printed after it, never blocking; `changed` is every file the landing changed, from the project root, and `ctx.root` holds the branch tip's files; `heavy: true` says the check runs heavy work (browsers, a full suite): naima land runs it detached and waits on it, in a checkout of the tip: on the host the coordination option landingHost names, through naima run --host, or on this machine through naima run when none is named or it is `here`; a heavy check may give `covers(ctx, landing) → files`, the files of `changed` it reads, computed where naima land runs without heavy work: when it covers none, the check is not needed and needs no landing host; the landing host is the one the branch tip's configuration names, else the trunk's | coordination, gates, verifier, rules, stance-ui |
 | `claims-reports` | coordination | a section `naima claims` prints after the claims, and gives under `reports` with --json: `name`, `says`, and `lines(ctx) → lines`, none when there is nothing to report | discussions, long-work |
 | `goal-order` | coordination | the order of the goals development lines are tied to: `name`, `says`, `before(ctx, a, b) → boolean`, whether goal a comes before goal b; naima open refuses an item on the line of a goal that comes after the item's own | gates |
@@ -1211,6 +1214,11 @@ Traits: `fixable`, `archive`.
 |---|---|
 | `retired-only-by-retire` | an item's status becomes retired only by naima retire, with the reason and the owner's consent, and a retired item's status is never changed by hand |
 
+**Explanations**, told once, the first time the process happens
+- `item-filed`, after `new`: Naima keeps each request, bug or task as an item of its own, so nothing you ask for is lost and everything has a state you can see.
+- `proof-passed`, after `set status=passed`: A check that was run has passed and is recorded as proof, so a change counts as done only when something shows it holds.
+- `fix-closed`, after `close`: A fixed and proven item was closed and put in the archive, so what is still open is always what is left to do.
+
 **UI views**, shown as tabs of the new UI
 
 | View | Title | What it shows |
@@ -1904,6 +1912,11 @@ naima event 2026-10-05 "The plan was entered" --kind diary --about features/the-
 |---|---|
 | `trunk-guard` | the trunk guard, a git reference-transaction hook in the data directory's hooks, which refuses a commit, merge or fast-forward of the trunk made by hand, and a pre-push hook beside it, which refuses a push whose commits carry private infrastructure in their messages; core.hooksPath pointed there where unset, in the clone and in each submodule checked out. Nothing while the option trunkGuard is false |
 
+**Explanations**, told once, the first time the process happens
+- `worker-started`, after `open`: Naima gave this piece of work its own separate copy of the project, so several agents can work at once without getting in each other's way.
+- `landing`, after `land`: Finished work was merged into the main line and recorded, which is the only way it gets there, so the main line only ever holds work that is complete.
+- `trunk-guard`: Naima refused a commit made straight on the main line by hand, because work reaches it only through a recorded landing, which keeps the main line trustworthy; it never changes your own work.
+
 **Landing reports**, checked by `naima land` before a landing (refuses, or blocks until its proofs are current) or printed after it (reports)
 
 | Report | When | What it says |
@@ -2305,6 +2318,9 @@ naima order first-public
 
 - format 1 → 2: the top-level gates key of naima.json moves to plugins.gates.options.gates
 
+**Explanations**, told once, the first time the process happens
+- `goal-made`, after `gate ^new\b`: A goal, which Naima calls a gate, now says what must be true for a release or milestone, and Naima tells you whether it holds yet.
+
 **Landing reports**, checked by `naima land` before a landing (refuses, or blocks until its proofs are current) or printed after it (reports)
 
 | Report | When | What it says |
@@ -2526,6 +2542,9 @@ Discussions: a question that needs time with a person, not a quick answer: the t
 | Hook | What it does |
 |---|---|
 | `discussion-decided` | a discussion is decided only with its decision recorded |
+
+**Explanations**, told once, the first time the process happens
+- `decision-kept`, after `decide`: Your decision was written down with its reason, so it is never asked again and anyone can find why it was taken.
 
 **Claims reports**, printed by `naima claims` after the claims
 
@@ -2798,6 +2817,9 @@ Audits: an independent check of what was built against what was decided: what it
 | Step | What it puts in place |
 |---|---|
 | `model-first-setting` | at init, when the project has not chosen how strictly it applies model first and has no items yet: write init's proposal (strict for a new project, advisory when the repository already holds substantial code) and say the question to put to the owner, who may keep it, change it or defer it |
+
+**Explanations**, told once, the first time the process happens
+- `first-change-with-states`, after `set stateful=true`
 
 **UI views**, shown as tabs of the new UI
 
@@ -3471,6 +3493,9 @@ naima backup decline --repo tracker
 |---|---|
 | `backup-question` | for each repository Naima relies on that has no remote and was never asked about: the question to put to the owner, once, recorded as asked |
 
+**Explanations**, told once, the first time the process happens
+- `backup-at-first-landing`, after `land`
+
 **Tools**, installed by `naima tools install`
 
 | Tool | Version | Licence | Platforms |
@@ -3923,6 +3948,9 @@ naima metrics presets
 | Step | What it puts in place |
 |---|---|
 | `code-metrics` | the built-in code-quality metrics that fit the project's languages, with no bounds, declared where plugins.metrics.options has no metrics yet: once, so a project whose owner removed them is not proposed them again |
+
+**Explanations**, told once, the first time the process happens
+- `metrics-first-run`, after `metrics ^run\b`: Naima measured your project and keeps each number next to the version it was taken at, so you can see whether quality is improving or slipping.
 
 **UI views**, shown as tabs of the new UI
 
@@ -4562,6 +4590,38 @@ naima docs --check docs/reference.md
 | `reference-current` | with the reference option set, the reference file is what `naima docs` generates from the loaded manifests |
 | `features-documented` | a feature in a documented status names its documentation in `docs`, and every name there resolves to a markdown file, and a heading when it names one |
 | `links-resolve` | every relative link in every markdown file of the project (or under the links option) points at a file, and at an anchor when it names one — a heading's, ATX or setext, in any container, or an HTML id; the markdown is parsed as CommonMark |
+
+## explain
+
+Tells the owner, once, in one plain sentence, each process Naima runs the first time it happens in the project.
+
+Its contributions' qualified ids are `explain/<name>`.
+
+A new user comes to understand how Naima supports their work a little at a time, with no tutorial: the first time a process happens in the project (an item filed, a proof passing, a decision kept, a worker started, a landing, a goal made, the trunk guard refusing a hand commit, the first metrics run, the first change with states), Naima says one plain sentence about what just happened and why it helps, through the message channel an agent relays to the owner at once, and never says it again; the once-only record is the channel's. A question that used to come at install comes at its moment instead: the backup of the project at the first landing, the strictness of model first at the first change with states. The setting is on in a project `naima init` makes and off when missing, so a project made before it sees no change; `naima explanations off` is for an owner who already knows Naima. The plugins whose processes are told contribute their sentences to the point `explanations`; this plugin holds the setting and names none of them.
+
+Options, each with the default it takes when nothing sets it:
+
+| Option | Default | What it does |
+|---|---|---|
+| `on` | `absent (off); naima init writes true` | true: each process is explained the first time it happens; false or absent: nothing is explained |
+
+### naima explanations
+
+Show or set whether Naima explains each of its processes to the owner, in one plain sentence, the first time it happens in the project: on, or off for an owner who already knows Naima.
+
+**Enforces**: The setting is the project's: on is what naima init makes, and a project without it has explanations off.
+
+```sh
+naima explanations [on | off]
+```
+
+Examples:
+
+```sh
+naima explanations
+naima explanations off
+naima explanations on
+```
 
 ## stance-ui
 

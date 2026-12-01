@@ -87,10 +87,14 @@ at most once a day, so that a repository made public later is noticed before the
 repository is left as it is by `init`, which says how to move it out. How the two repositories are kept in step, and how to move an existing tracker out, is in
 [keep the tracker private](private-tracker.md).
 
-Having chosen, `init` says in one sentence which layout it took and that layout's risk. Then, for each repository Naima relies on that has no remote (the
-project's, and the tracker's own when it is kept beside the code), it gives the agent one question for you: whether to create a private GitHub repository for it
-with `naima backup create`, or keep working locally with `naima backup decline`, which `naima hello` then recalls in one line at every session. For the
-project's repository it also says how to do it by hand, and that GitHub takes no file over 100 MB
+Having chosen, `init` says in one sentence which layout it took and that layout's risk. It then gives the agent the first commit to make and one line for you: Naima is
+set up, and you will hear from it when something matters. It asks nothing else. The defaults stand without being announced: the [trunk guard](several-branches.md)
+is on, model first is strict, and the code-quality metrics that fit the project are declared. Each of them is explained, or asked about, when it first
+matters: the trunk guard when it first refuses a commit made by hand, the strictness of model first when the first change with states or concurrency comes, the
+private GitHub repository for the project (and for the tracker's own repository when it is kept beside the code) at the first landing, when there is work to lose,
+and the metrics at the first `naima metrics run` ([what Naima tells you the first time](explanations.md)). The question about a remote is whether to create a
+private GitHub repository for it with `naima backup create`, or keep working locally with `naima backup decline`, which `naima hello` then recalls in one line
+at every session; for the project's repository it also says how to do it by hand, and that GitHub takes no file over 100 MB
 ([a remote for every repository](private-tracker.md#a-remote-for-every-repository)).
 
 `init` only locks something everyone else can fetch. It refuses a clone with uncommitted changes, or one whose commit its origin doesn't have, and it removes

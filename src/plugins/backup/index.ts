@@ -38,6 +38,8 @@ import {
   type SummarySection,
   toolsDir,
   usageError,
+  type Explanation,
+  explainsOn,
 } from "../../core/api.ts"
 
 /** The git config key, in the repository concerned, that records the owner's answer: `asked` or `declined`. */
@@ -427,6 +429,8 @@ export function backupPlugin(world: () => BackupWorld = realWorld, gh: GhDeclara
     name: "backup-question",
     says: "for each repository Naima relies on that has no remote and was never asked about: the question to put to the owner, once, recorded as asked",
     install(ctx) {
+      // With explanations on, nothing is asked at install: the first landing, when there is work to lose, asks.
+      if (explainsOn(ctx)) return []
       const out: string[] = []
       for (const s of subjects(ctx)) {
         if (remoteOf(s.dir) || answerOf(s.dir) !== null) continue
@@ -436,8 +440,29 @@ export function backupPlugin(world: () => BackupWorld = realWorld, gh: GhDeclara
       return out
     },
   }
+  // The question the install no longer asks, put at the first landing: the work that now exists is on this machine only.
+  const atLanding: Explanation = {
+    id: "backup-at-first-landing",
+    after: { command: "land" },
+    text(ctx) {
+      const asks: string[] = []
+      for (const s of subjects(ctx)) {
+        if (remoteOf(s.dir) || answerOf(s.dir) !== null) continue
+        record(s.dir, "asked")
+        asks.push(question(s))
+      }
+      return asks.length ? `Work has just landed, and it lives on this machine only. ${asks.join(" ")}` : null
+    },
+  }
   const section: SummarySection = {
     name: "backup",
+    // A question put to the owner and not answered is a decision that waits on them: hello never says nothing does.
+    atStart: (ctx) => ({
+      said: [],
+      needs: subjects(ctx).filter((s) => answerOf(s.dir) === "asked" && !remoteOf(s.dir)).map((s) =>
+        `The owner has not yet said whether ${s.name} gets a private remote on GitHub: naima backup create --repo ${s.kind}, or naima backup decline --repo ${s.kind}`
+      ),
+    }),
     render: (ctx) => rendered(unbacked(ctx), (list) => list.map(reminder)),
     offers: (ctx) => rendered(unbacked(ctx), (list) => list.map(reminder)),
   }
@@ -454,7 +479,7 @@ export function backupPlugin(world: () => BackupWorld = realWorld, gh: GhDeclara
     commands: [command],
     setup: [ask],
     summary: [section],
-    contributes: { tools: [gh] },
+    contributes: { tools: [gh], explanations: [atLanding] },
     optional: ["tools"],
   }
 }
