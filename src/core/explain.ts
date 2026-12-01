@@ -3,10 +3,15 @@
 // `explanations`, each with the command (and arguments) after which it is told, or told by the plugin itself at a
 // moment only it sees (`explain`). The sentence goes out as the message channel's own line, NAIMA-MESSAGE, which
 // agents relay to the owner at once, and the project's record that it was said is the channel's once-only record in
-// the tick's state (`shown/<id>/once`). The setting reaches the core as a contribution to the point `explain-switch`,
+// the tracker's data: one small file per explanation told, `explained/<id>.json`, committed with the project, so a
+// fresh clone (a cloud session, a colleague) never hears it again; the tick's `shown/<id>/once` keeps the worktrees of
+// one clone from saying it twice before that file is committed. The setting reaches the core as a contribution to the point `explain-switch`,
 // which a plugin makes from its own option: no contribution, or one that is off, means off, so a project made before
 // this existed sees nothing new; `naima init` turns it on.
 
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { formatRefusal } from "./format.ts"
 import { claimShow, messageId, messageLine, type Notice, tickDir } from "./tick.ts"
 import type { Context, ExtensionPoint } from "./types.ts"
 
@@ -18,6 +23,28 @@ export interface Explanation {
   text: string | ((ctx: Context) => string | null)
   /** Told after this command succeeds; `args` is a regular expression the command's arguments, joined by spaces, must match. Absent: the plugin tells it itself. */
   after?: { command: string; args?: string }
+}
+
+/** The folder of the tracker's data that holds the record of what was told: one file per explanation. */
+export const EXPLAINED_DIR = "explained"
+
+/** The format of a record: a file `{ "format": 1 }`. Read exactly: a newer one is refused, as naima.json's is. */
+export const EXPLAINED_FORMAT = 1
+
+/** The file that records the explanation `id` as told, in the tracker data at `trackerRoot`. */
+export const explainedFile = (trackerRoot: string, id: string): string => join(trackerRoot, EXPLAINED_DIR, `${id}.json`)
+
+/** Why the text of a record is not one this Naima reads, or null. */
+export function explainedRefusal(text: string): string | null {
+  let v: unknown
+  try {
+    v = JSON.parse(text)
+  } catch {
+    return "is not JSON"
+  }
+  if (!isObject(v)) return "is not an object"
+  if (Object.keys(v).some((k) => k !== "format")) return "holds more than its format"
+  return formatRefusal(v["format"], EXPLAINED_FORMAT, "explained")
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
@@ -77,10 +104,21 @@ const found = (ctx: Context, id: string): Explanation | undefined =>
 function tell(ctx: Context, e: Explanation): boolean {
   const text = typeof e.text === "function" ? e.text(ctx) : e.text
   if (!text) return false
+  const file = explainedFile(ctx.trackerRoot, e.id)
+  // Told in this project already, here or in another clone that committed its record: never again.
+  if (existsSync(file)) return false
   const dir = tickDir(ctx.root)
   if (!dir) return false
   const notice: Notice = { id: messageId("explained", e.id), level: "info", text }
   if (!claimShow(dir, notice, ctx.now())) return false
+  // Written beside the tracker write the command made, or alone where it made none (a refusal in a git hook), straight
+  // to the file: the next commit carries it. A record that cannot be written leaves the explanation unsaid.
+  try {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, `${JSON.stringify({ format: EXPLAINED_FORMAT })}\n`, { flag: "wx" })
+  } catch {
+    return false
+  }
   ctx.err(messageLine(notice))
   return true
 }

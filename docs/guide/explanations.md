@@ -38,6 +38,7 @@ say you already know it.
 
 ## How it is kept
 
-What was said is recorded in the message channel's own once-only record, in your clone's git directory, so it is never committed and is shared by every worktree
-of the clone. A plugin contributes its explanations to the point `explanations`, each with the command after which it is told
+What was said is recorded in the tracker, one small file `explained/<id>.json` per explanation, holding only its format. It is written by the command that told it,
+beside the tracker change that command made (or alone, where it made none, such as a refusal of a hand commit), and committed with the project. A fresh clone, such as
+a cloud session starts from, already holds it, so nothing is said twice. `naima check` reads the records. A plugin contributes its explanations to the point `explanations`, each with the command after which it is told
 ([extending Naima](extending-naima.md)).

@@ -165,9 +165,9 @@ Every kind of contribution is an extension point: the core's own, and any a plug
 | `types` | core | item types: a directory of items, their statuses, and the status a new one starts in | core, trackers, epics, discussions, planning, knowledge, verifier, pack-analyses, pack-papers, rules |
 | `fields` | core | typed fields of an item's meta.json, and the types they apply to | core, trackers, triage, gates, discussions, planning, knowledge, roles, announce, verifier, outside-issues, pack-analyses, pack-papers, rules, long-work, privacy, adopt, docs |
 | `relations` | core | link relations between items, each naming its inverse | core, trackers, epics, discussions, planning, knowledge, verifier |
-| `checks` | core | invariants `naima check` holds: a problem fails it, a note does not | core, trackers, coordination, triage, gates, epics, discussions, planning, knowledge, announce, beta-markers, verifier, verifier-mcrl2, pack-analyses, pack-papers, metrics, rules, long-work, commit-hooks, privacy, docs, stance-ui |
+| `checks` | core | invariants `naima check` holds: a problem fails it, a note does not | core, trackers, coordination, triage, gates, epics, discussions, planning, knowledge, announce, beta-markers, verifier, verifier-mcrl2, pack-analyses, pack-papers, metrics, rules, long-work, commit-hooks, privacy, docs, explain, stance-ui |
 | `views` | core | `naima view <name>`: a named rendering of derived state | coordination, triage, planning, schedule |
-| `dirs` | core | directories under the tracker root a plugin owns that are not item types | core, coordination, metrics, schedule, rules, commit-hooks, adopt |
+| `dirs` | core | directories under the tracker root a plugin owns that are not item types | core, coordination, metrics, schedule, rules, commit-hooks, adopt, explain |
 | `summary` | core | a block of `naima summary`; one marked `hello` is said by `naima hello` among what waits on the owner, and one with `goals(ctx)` says there where the project is going | core, trackers, coordination, triage, gates, epics, discussions, planning, beta-markers, verifier, backup, ui, metrics, long-work |
 | `guide` | core | a block `naima guide` prints first, inside a project, before the documentation pages | triage, verifier, rules |
 | `facts` | core | lines `naima show` prints of an item under its fields, and in its JSON as `facts`: what a plugin knows of the item that its files do not say | coordination |
@@ -4598,7 +4598,7 @@ Tells the owner, once, in one plain sentence, each process Naima runs the first 
 
 Its contributions' qualified ids are `explain/<name>`.
 
-A new user comes to understand how Naima supports their work a little at a time, with no tutorial: the first time a process happens in the project (an item filed, a proof passing, a decision kept, a worker started, a landing, a goal made, the trunk guard refusing a hand commit, the first metrics run, the first change with states), Naima says one plain sentence about what just happened and why it helps, through the message channel an agent relays to the owner at once, and never says it again; the once-only record is the channel's. A question that used to come at install comes at its moment instead: the backup of the project at the first landing, the strictness of model first at the first change with states. The setting is on in a project `naima init` makes and off when missing, so a project made before it sees no change; `naima explanations off` is for an owner who already knows Naima. The plugins whose processes are told contribute their sentences to the point `explanations`; this plugin holds the setting and names none of them.
+A new user comes to understand how Naima supports their work a little at a time, with no tutorial: the first time a process happens in the project (an item filed, a proof passing, a decision kept, a worker started, a landing, a goal made, the trunk guard refusing a hand commit, the first metrics run, the first change with states), Naima says one plain sentence about what just happened and why it helps, through the message channel an agent relays to the owner at once, and never says it again: what was told is recorded in the tracker, one small file `explained/<id>.json` per explanation, committed with the project, so a fresh clone hears nothing twice. A question that used to come at install comes at its moment instead: the backup of the project at the first landing, the strictness of model first at the first change with states. The setting is on in a project `naima init` makes and off when missing, so a project made before it sees no change; `naima explanations off` is for an owner who already knows Naima. The plugins whose processes are told contribute their sentences to the point `explanations`; this plugin holds the setting and names none of them.
 
 Options, each with the default it takes when nothing sets it:
 
@@ -4623,6 +4623,14 @@ naima explanations
 naima explanations off
 naima explanations on
 ```
+
+**Checks**, run by `naima check`
+
+| Check | What it holds |
+|---|---|
+| `explained-records` | each file of explained/ is the record of an explanation, named by its id, holding only its format, which this Naima reads |
+
+**Directories** it owns under the tracker root: `explained/`.
 
 **Explanation switch**: a plugin says whether explanations are on, from its own option
 
