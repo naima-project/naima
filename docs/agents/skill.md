@@ -35,7 +35,7 @@ Naima ships an agent skill, [`skills/naima/SKILL.md`](../../skills/naima/SKILL.m
   where they are.
 
 It is a thin pointer, never a second copy: the rules are on [the rules page](../guide/rules.md), the procedures in the [flows](README.md#the-flows), the ideas
-in [concepts](../guide/concepts.md), the files in [the format](../reference/format.md), the commands in the [reference](../reference/reference.md), and the
+in [the primer](../guide/primer.md), the files in [the format](../reference/format.md), the commands in the [reference](../reference/reference.md), and the
 skill links them. Its links are checked by `naima check` like every other markdown file in this repository.
 
 ## Loading it

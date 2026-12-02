@@ -123,7 +123,7 @@ directory beside the tick's state, and are never committed.
 
 ## Coordination files
 
-State that belongs to no branch is one file per writer, on the writer's own branch, recombined when read ([concepts](../guide/concepts.md)):
+State that belongs to no branch is one file per writer, on the writer's own branch, recombined when read: from the trunk and every unmerged local branch, each read from the disk of the worktree that has it checked out, uncommitted files included, or from its ref when no worktree does. Remote-tracking refs are not read, so two sessions never edit the same file:
 
 - `claims/<uuid>.json`: `{ "branch", "claimedAt", "note"?, "items": [{ "id", "ref", "title" }] }`;
 - `passes/<date>-<uuid>.md`: front matter `date`, `at` (an ISO instant), `branch`, then the note.

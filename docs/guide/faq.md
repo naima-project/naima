@@ -71,7 +71,7 @@ It is usually one of these:
 ## "Fixed" and "closed" — what is the difference?
 
 Fixed means the code exists. Resolved means it is fixed and proven. Closed means it is resolved and archived. These are three separate states, each with its own
-count, and the counts are never added together ([concepts](concepts.md#fixed-resolved-closed)).
+count, and the counts are never added together ([the rule](rules.md#fixed-resolved-and-closed-are-three-states)).
 
 ## The program folder appeared in my repository. Is that right?
 

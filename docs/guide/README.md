@@ -1,25 +1,19 @@
 # The guide
 
-This guide is for the people whose project Naima runs. Nothing here assumes you read or write code, know git, or have managed a project professionally. An AI
-agent does the machine work, and every step is either a `naima` command or plain text on an [item](glossary.md#item)'s page. The agents run the commands for
-you, although you can run them yourself if you want to. If a word is new to you, it's in the [glossary](glossary.md), and if you're starting out,
-[the primer](primer.md) gives the overview.
-
-[The purpose](../purpose.md) explains what Naima is for. It was born for software, where the agents build it for you with tests, reviews, gates and formal
-methods, and it works for any other project too, with that project's own checks taking the place of tests.
+This guide is for the people whose project Naima runs. Nothing here assumes you read or write code. An AI agent does the machine work, and you can run any
+command it runs. New words are in the [glossary](glossary.md). If you are new, read [Start here](naima-in-one-minute.md) first.
 
 ## First, how the project runs
 
 | Page                                             | What it gives you                                                                                                                                                                                                    |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Naima in one minute](naima-in-one-minute.md)    | what Naima is and why you would use it, in a minute                                                                                                                                                                  |
+| [Start here](naima-in-one-minute.md)             | what Naima is, how to install it, what to say to your agent, and how to open the dashboard                                                                                                                           |
 | [The basics](the-basics.md)                      | the three things to start with: set a goal, reach it in steps, publish                                                                                                                                               |
 | [Naima in ten minutes](naima-in-ten-minutes.md)  | what it does and how, from the everyday parts to the advanced ones, with no commands                                                                                                                                 |
 | [The primer](primer.md)                          | every concept (item, bug, todo, feature, epic, gate, milestone, evidence, the diary, claims) in the order you meet it, each with one example; read it first                                                          |
 | [How the project runs](how-the-project-runs.md)  | the [flow](glossary.md#flow) every piece of work follows (report, file, [triage](glossary.md#triage), claim, work, prove, close), then planning, [gates](glossary.md#gate), long work across sessions, and decisions |
 | [Working with AI agents](working-with-agents.md) | how to get an agent going, what to ask of it, and what it will ask of you                                                                                                                                            |
 | [Rules](rules.md)                                | the rules every project holds to, each marked as checked by Naima or kept by convention                                                                                                                              |
-| [Concepts](concepts.md)                          | the ideas underneath: items, links, fixed / resolved / closed, [evidence](glossary.md#evidence), gates, working across branches                                                                                      |
 
 ## Start
 
@@ -66,7 +60,7 @@ methods, and it works for any other project too, with that project's own checks 
 | make sure a fix doesn't land without its test, or a change without its note                                                         | [Commit hooks and companion records](commit-hooks.md)                                                 |
 | move to a newer Naima                                                                                                               | [Update Naima](update-naima.md)                                                                       |
 | hear, during a long session, of a newer Naima, a long run that is due or an urgent message, and acknowledge one                     | [What Naima tells you while you work](messages.md)                                                    |
-| hear what Naima does for you, one plain sentence the first time each process happens, and turn that off                           | [What Naima tells you the first time](explanations.md)                                                |
+| hear what Naima does for you, one plain sentence the first time each process happens, and turn that off                             | [What Naima tells you the first time](explanations.md)                                                |
 | add a gate, weigh a check, switch a plugin off                                                                                      | [Configure the project](configure-the-project.md)                                                     |
 | take on a set of authored choices and rules, such as the UI stance, and keep it up to date                                          | [Stances](stances.md)                                                                                 |
 | use a plugin a colleague gave me                                                                                                    | [Add a plugin someone gave you](add-a-plugin.md)                                                      |

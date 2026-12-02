@@ -54,7 +54,7 @@ directories that hold something exist. Commands work from any subdirectory, beca
 
 `naima.json` records which Naima runs the project, by its `source` and its `commit`. Every run aligns `naima-tracker/naima/` to exactly that, so two people, or
 a person and an agent, never manage the same tracker with two different versions of Naima. The lock moves only with `naima update`, as one reviewable commit
-([updating](install.md#updating)).
+([updating](update-naima.md)).
 
 ## Migration
 

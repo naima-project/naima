@@ -9,7 +9,7 @@ in your main". But you never have to learn git: the agents do all of it, and you
 
 - [How the project runs](how-the-project-runs.md): the whole flow at once.
 - [The tutorial](tutorial.md): every command, with its real output.
-- [Concepts](concepts.md): the mechanics underneath.
+- [The format](../reference/format.md): how items, links and the rest are stored.
 - [The reference](../reference/reference.md): every command, generated from the code.
 
 ## About this page
@@ -273,5 +273,4 @@ naima check
 - [How the project runs](how-the-project-runs.md) puts these ideas together as one flow, from a report to a closed item.
 - [The tutorial](tutorial.md) goes from an empty repository to a closed bug, showing every command with its real output; then there is
   [a second tutorial](tutorial-2.md).
-- [Concepts](concepts.md) explains the mechanics underneath, the [glossary](glossary.md) defines every term, and the [reference](../reference/reference.md),
-  generated from the code, documents every command.
+- The [glossary](glossary.md) defines every term, and the [reference](../reference/reference.md), generated from the code, documents every command.

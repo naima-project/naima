@@ -71,7 +71,7 @@ private data out before the first commit. Commit small, never force-push, never 
 ## 1. Have Deno
 
 Run `deno --version`. If it is missing, install it with its official installer, once per machine: `curl -fsSL https://deno.land/install.sh | sh`
-([installing](../../docs/guide/install.md#deno-once-per-machine)). The README's "Deno by hand" does the same steps one by one, checking the download, for an
+([installing](../../docs/guide/install.md#deno-once-per-machine)). The install page's [Deno by hand](../../docs/guide/install.md#deno-by-hand) does the same steps one by one, checking the download, for an
 owner who prefers to see each of them; either way is right.
 
 ## 2. Have a project
@@ -207,7 +207,7 @@ Read the rules before acting, then the flow that applies. They are plain files i
 - [the rules](../../docs/guide/rules.md): every rule a project holds to, each marked enforced by a check or kept by convention — read them; they are written
   there and nowhere else
 - [for agents](../../docs/agents/README.md): how an agent learns a project, and the flows, with when each applies
-- [concepts](../../docs/guide/concepts.md): items, links, fixed / resolved / closed
+- [the primer](../../docs/guide/primer.md): the ideas, from items to gates
 - [retire what no longer applies](../../docs/guide/prove-and-close.md#retire-what-no-longer-applies): `naima retire`, only on the owner's yes, for an item of
   any type that stopped applying, such as a property whose model file is gone; there is no delete
 - [the format](../../docs/reference/format.md): every file and field

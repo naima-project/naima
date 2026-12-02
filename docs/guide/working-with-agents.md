@@ -7,11 +7,9 @@ agent itself reads is in [the pages for agents](../agents/README.md).
 
 ## Get an agent going
 
-**On a project without Naima**, give the agent the site's instructions ("install Naima in this repository, following
-https://naima-project.github.io/naima/llms.txt") and it runs the installer itself. It installs git and Deno if they are missing, starts a repository if the
+**On a project without Naima**, follow [Start here](naima-in-one-minute.md). The agent installs git and Deno if they are missing, starts a repository if the
 folder doesn't have one yet ([git, handled for you](../agents/git-for-the-owner.md)), and adds one line to the project's agent instruction file (`AGENTS.md`, or
-whichever one your agent reads), so that every later agent finds Naima and runs `naima hello` when a session starts. For an agent tool that can run a command by
-itself at the start of a session, it also installs a hook that runs `naima hello` for the agent
+whichever one your agent reads), so that every later agent finds Naima and runs `naima hello` when a session starts
 ([running naima hello at every session start](install.md#running-naima-hello-at-every-session-start)).
 
 **On a project with Naima**, point the agent's tool at the [skill](glossary.md#skill), which ships inside the program directory. How depends on the tool. With

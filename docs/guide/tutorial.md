@@ -374,7 +374,7 @@ $ git status --short
 ## Next
 
 - [The guide](README.md) has one page for each everyday task.
-- [Concepts](concepts.md) explains the ideas behind what you just did.
+- [The primer](primer.md) explains the ideas behind what you just did.
 - [Rules](rules.md) lists the rules every project holds to.
 - [Working with AI agents](working-with-agents.md) shows how to let agents do all this for you.
 - `naima guide`, run from inside the project, tells you where the documentation of the copy you run is:

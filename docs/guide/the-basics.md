@@ -1,12 +1,7 @@
 # The basics
 
-Your coding agent runs Naima for you, so you say what you want to it and it runs the commands. A coding agent is a program such as Claude Code, Codex or Cursor
-that works in your project's folder; a chat window in the browser is not one. Name Naima in what you say, for example "Update Naima to the latest beta",
-"Open Naima's dashboard", "Use Naima to file a bug: the login page fails on an empty password" or "Use Naima to set a goal: a first public version by the end of
-January". If you want the commands, `naima hello` greets you, `naima ui` opens the dashboard and `naima help` lists the rest.
-
-Naima can do a lot, but three things are enough to start with. You set a goal, you reach it in steps, and you publish what you made. This page explains each of
-them. Your agent does the work and keeps the records; you decide.
+Naima can do a lot, but three things are enough to start with. You set a goal, you reach it in steps, and you publish what you made. Your agent does the work
+and keeps the records, and you decide. If you have not installed Naima yet, start with [Naima in one minute](naima-in-one-minute.md).
 
 ## Set a goal
 
@@ -33,15 +28,11 @@ what went in. Where the project has a website, it is published too.
 
 ## Everything else
 
-## What Naima tells you as it goes
-
-You don't need a tutorial. The first time a process happens in your project, Naima says in one plain sentence what just happened and why it helps: a request kept
-as an item, a check that passed, a decision written down, a landing, a goal made. It says each only once, and your agent passes it on. If you already know
-Naima, tell your agent, or run `naima explanations off`: from then on it just works ([explanations](explanations.md)).
+The first time a process happens in your project, Naima says in one plain sentence what happened, and your agent passes it on
+([what Naima tells you the first time](explanations.md)).
 
 Behind these three steps there is more: tests that check every change, proofs of the properties that matter most, several agents working side by side, and
 models of how the system behaves. You don't need any of it to start. Ask your agent about any of these when you are curious, and it will explain the part you
 asked about.
 
-**Next:** [Naima in one minute](naima-in-one-minute.md) says what Naima is, and
-[planning with epics, milestones and gates](plan-with-epics-milestones-and-gates.md) goes further into goals and steps.
+**Next:** [planning with epics, milestones and gates](plan-with-epics-milestones-and-gates.md) goes further into goals and steps.

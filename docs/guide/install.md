@@ -1,24 +1,11 @@
 # Installing and updating Naima
 
-Your coding agent installs and updates Naima for you. A coding agent is a program that reads and changes the files of a project and runs commands in its
-folder, such as Claude Code, Codex or Cursor. A chat window such as Claude in the browser cannot do it, because it cannot touch your files. A Claude
-subscription includes Claude Code (instructions at code.claude.com/docs). Open it in your project's folder, or in a new empty one, and say:
+Your coding agent installs and updates Naima for you, and [Start here](naima-in-one-minute.md) shows the sentences to say to it. This page is what the agent
+follows. You need it only to see the steps or to carry them out by hand. To update, see [update Naima](update-naima.md). Terms are in the
+[glossary](glossary.md).
 
-- "Install Naima in this repository: https://github.com/naima-project/naima"
-- "Update Naima to the latest beta."
-- "Open Naima's dashboard."
-- "Use Naima to file a bug: the login page fails on an empty password."
-- "Use Naima to set a goal: a first public version by the end of January."
-
-If you want the commands, the rest of this page gives them, and `naima help` lists what Naima can do.
-
-This page explains how Naima gets into a project and how everyone working on that project ends up running the same version. An agent does all of this for you,
-and this page is what it follows, so you only need it if you want to see the steps or carry them out by hand. [The primer](primer.md) gives the overview of
-Naima itself. If you only want to update, see [update Naima](update-naima.md). Terms are defined in the [glossary](glossary.md).
-
-Naima has no releases, no version numbers and no compiled binaries. A project runs `naima-tracker/naima/`, which is a git clone of Naima's own repository at one
-commit of its `main`. The project locks that commit, and the commit is the version. So installing Naima simply means cloning it, and Deno runs the TypeScript
-directly.
+A project runs `naima-tracker/naima/`, a git clone of Naima made from one release. The project locks that release in `naima.json`, so everyone who works on it
+runs the same version. Installing Naima means putting that clone there, and Deno runs its TypeScript directly.
 
 ## Deno, once per machine
 
@@ -30,7 +17,7 @@ curl -fsSL https://deno.land/install.sh | sh     # macOS, Linux
 irm https://deno.land/install.ps1 | iex          # Windows PowerShell
 ```
 
-The step-by-step version for each system, and how to check that it worked, is in [Deno by hand](../../README.md#deno-by-hand).
+The step-by-step version for each system is [Deno by hand](#deno-by-hand), at the end of this page.
 
 Nothing is installed globally for Naima itself. There is no `deno install -g`, no package and no binary on the path. Each project carries the Naima it runs, so
 two projects on the same machine never share one and can't clash. The tools a plugin needs, such as a model checker, go into a directory that belongs to Naima
@@ -324,26 +311,7 @@ A worktree made with `naima open` has a clone of its own at the trunk's lock, so
 
 ## Updating
 
-```sh
-naima update --check     # is there a newer release? exit 1 when there is
-naima update             # move the lock to it
-```
-
-`update` reads the source's releases, downloads the newest one's archive and checks its checksum, fetches the commit its tag names and checks that the archive
-holds exactly that commit's files, checks it out in the clone, migrates the data forward if its format has changed
-([migrations](../reference/format.md#migrations)), and records the new commit, version and checksum in `naima.json`. A source that publishes no releases, or
-`naima update --main`, moves the lock to the head of the source's `main` instead ([update Naima](update-naima.md#naima-updates-to-releases)). The new checkout
-is made next to the old one and only swapped in once it is complete, so a failed update leaves the previous program in place. The result is one change, which
-you review and commit like any other:
-
-```sh
-git add naima-tracker && git commit -m "Update Naima to version <version>"
-```
-
-Updating is explicit, which means it takes a deliberate command, not that only a person can do it. An agent starts a session with `naima hello`, which checks
-for a newer Naima as the `updates` setting in `naima.json` says. Once the owner has said yes, the agent runs `naima update`, the checks and the commit
-([update Naima](update-naima.md)). When several branches are open, update on a branch of its own and merge that first. The other branches then merge the
-[trunk](glossary.md#trunk) and run `naima update` again, which either finishes migrating their new items or does nothing.
+[Update Naima](update-naima.md) covers updating: what `naima update` does, how a session hears of a newer release, and how to go back.
 
 ## The permissions
 
@@ -424,3 +392,85 @@ by the tests. Deno is the documented runtime because of its permissions. If you 
 (`node naima-tracker/naima/src/cli.ts <command>`), it works on the data, but it doesn't align or update, and nothing restricts what it can do. Node runs the
 TypeScript source from version 22.18 or 23.6; from 22.6 to 22.17 it needs `node --experimental-strip-types`. An older Node, or one built without TypeScript
 support (as some Linux distributions ship it), cannot run it.
+
+## Deno by hand
+
+Naima runs on Deno, one program. To install it yourself, for your user only
+and without administrator rights, do what Deno's own installers
+(`deno.land/install.sh`, `deno.land/install.ps1`) do: download the zip of the
+latest release into `~/.deno/bin`, unpack it there, and put that folder on
+your `PATH`.
+
+**macOS and Linux**, in a terminal. Pick the line for your machine, then run
+the rest (`unzip` is needed; `sudo apt install unzip` on Debian or Ubuntu if
+it is missing):
+
+```sh
+target=aarch64-apple-darwin          # macOS, Apple silicon (M1 and later)
+target=x86_64-apple-darwin           # macOS, Intel
+target=x86_64-unknown-linux-gnu      # Linux, x86_64
+target=aarch64-unknown-linux-gnu     # Linux, arm64
+
+version="$(curl -s https://dl.deno.land/release-latest.txt)"
+mkdir -p "$HOME/.deno/bin"
+curl --fail --location --output "$HOME/.deno/bin/deno.zip" "https://dl.deno.land/release/$version/deno-$target.zip"
+expected="$(curl --fail --silent "https://dl.deno.land/release/$version/deno-$target.zip.sha256sum" | grep -Eo '[0-9a-fA-F]{64}' | head -n 1 | tr 'A-F' 'a-f')"
+actual="$( (shasum -a 256 "$HOME/.deno/bin/deno.zip" 2>/dev/null || sha256sum "$HOME/.deno/bin/deno.zip") | cut -d ' ' -f 1)"
+[ -n "$expected" ] && [ "$expected" = "$actual" ] || { echo "deno.zip does not match its published sha256: stopping" >&2; rm -f "$HOME/.deno/bin/deno.zip"; exit 1; }
+unzip -d "$HOME/.deno/bin" -o "$HOME/.deno/bin/deno.zip"
+chmod +x "$HOME/.deno/bin/deno"
+rm "$HOME/.deno/bin/deno.zip"
+```
+
+Then add this line to your shell's startup file — `~/.zshrc` on macOS,
+`~/.bashrc` on most Linux systems — and open a new terminal:
+
+```sh
+export PATH="$HOME/.deno/bin:$PATH"
+```
+
+(The installer writes the same line into `~/.deno/env` and adds
+`. "$HOME/.deno/env"` to `~/.profile`, `~/.bashrc` and `~/.zshrc`.)
+
+**Windows**, in PowerShell (Windows 10 version 1709 or later, which ships
+`curl.exe` and `tar.exe`). The installer always takes the x86_64 build, which
+Windows on ARM runs emulated:
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$BinDir = "$Home\.deno\bin"
+$Version = curl.exe --ssl-revoke-best-effort -s "https://dl.deno.land/release-latest.txt"
+$Zip = "deno-x86_64-pc-windows-msvc.zip"
+New-Item $BinDir -ItemType Directory -Force | Out-Null
+curl.exe --ssl-revoke-best-effort -Lo "$BinDir\deno.zip" "https://dl.deno.land/release/$Version/$Zip"
+$Expected = ((curl.exe --ssl-revoke-best-effort -s "https://dl.deno.land/release/$Version/$Zip.sha256sum") -join ' ' |
+  Select-String -Pattern '[0-9A-Fa-f]{64}').Matches[0].Value
+if ((Get-FileHash "$BinDir\deno.zip" -Algorithm SHA256).Hash -ne $Expected) {
+  Remove-Item "$BinDir\deno.zip"
+  throw "deno.zip does not match its published sha256: stopping"
+}
+tar.exe xf "$BinDir\deno.zip" -C $BinDir
+Remove-Item "$BinDir\deno.zip"
+$Path = [Environment]::GetEnvironmentVariable('Path', 'User')
+if (($Path -split ';') -notcontains $BinDir) {
+  [Environment]::SetEnvironmentVariable('Path', "$Path;$BinDir", 'User')
+}
+if (($Env:Path -split ';') -notcontains $BinDir) { $Env:Path += ";$BinDir" }
+```
+
+Saved as a `.ps1` file and run rather than pasted, the script needs
+`powershell -ExecutionPolicy Bypass -File <file>`. Run twice, it adds nothing
+to the `PATH` the second time.
+
+**Check it**, in a new terminal:
+
+```sh
+deno --version
+```
+
+It prints `deno 2.x.y` and the versions of V8 and TypeScript. If it says
+`command not found`, the new `PATH` is not read yet: open a new terminal, or
+run `~/.deno/bin/deno --version` (`& "$Home\.deno\bin\deno.exe" --version` on
+Windows) to see that Deno itself works. The steps above already compare the download with the sha256 Deno publishes in
+`https://dl.deno.land/release/<version>/deno-<target>.zip.sha256sum` before
+unpacking it, and stop if they differ.

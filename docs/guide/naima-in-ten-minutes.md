@@ -1,7 +1,6 @@
 # Naima in ten minutes
 
-This page explains what Naima does and how, from the everyday parts to the advanced ones, without asking you to learn any commands. If you have only a minute,
-read [Naima in one minute](naima-in-one-minute.md) instead. If you want every detail, the [full documentation](../README.md) has it.
+This page explains what Naima does and how, from the everyday parts to the advanced ones, without asking you to learn any commands. To install Naima, see [Start here](naima-in-one-minute.md).
 
 ## The problem it solves
 
@@ -108,8 +107,5 @@ nothing in these pages describes them as if they already existed.
 
 ## Where to go next
 
-- [Install it](https://naima-project.github.io/naima/install.html), or simply ask your agent to install Naima in your project.
-- [The primer](primer.md) introduces every concept with an example.
-- [The tutorial](tutorial.md) follows one bug from report to closing, with the real commands and their output.
-- [The glossary](glossary.md) defines every term used in these pages.
-- [The full documentation](../README.md) covers everything else.
+[The primer](primer.md) introduces every concept with an example, and [the tutorial](tutorial.md) follows one bug from report to closing. The
+[glossary](glossary.md) defines every term, and [the full documentation](../README.md) covers everything else.
