@@ -7,8 +7,11 @@ everything it keeps is plain files in your project's folder, under git.
 ## 1. Use a coding agent
 
 Naima works through a coding agent, a program that reads and changes the files of your project and runs commands in its folder. Claude Code and Codex are coding
-agents. A chat window in the browser, such as Claude on the web, is not one, because it cannot touch your files. A Claude subscription includes Claude Code
-(instructions at code.claude.com/docs). You do not need to know git or code, because the agent does that part.
+agents, and so is GitHub Copilot in agent mode, in VS Code or in Copilot CLI. A chat window in the browser, such as Claude on the web, is not one, because it
+cannot touch your files. A Claude subscription includes Claude Code (instructions at code.claude.com/docs). You do not need to know git or code, because the
+agent does that part.
+
+Claude Code runs Naima by itself at the start of each session. Other agents, Copilot among them, do not, so begin each session by saying "Run naima hello."
 
 ## 2. Install it
 

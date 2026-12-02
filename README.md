@@ -8,9 +8,9 @@ files in your project, under git, and it works for programs, data analyses and p
 
 ## Start in two minutes
 
-Naima works through a coding agent, a program that reads and changes the files of your project and runs commands in its folder. Claude Code, Codex and Cursor
-are coding agents. A Claude subscription includes Claude Code (instructions at code.claude.com/docs). A chat window in the browser is not a coding agent,
-because it cannot touch your files.
+Naima works through a coding agent, a program that reads and changes the files of your project and runs commands in its folder. Claude Code, Codex, Cursor and
+GitHub Copilot in agent mode are coding agents. A Claude subscription includes Claude Code (instructions at code.claude.com/docs). A chat window in the browser,
+Copilot's plain chat included, is not a coding agent, because it cannot touch your files.
 
 Open your coding agent in your project's folder, or in a new empty folder, and say:
 
