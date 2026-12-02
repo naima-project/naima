@@ -273,7 +273,7 @@ goal has a development line, the items already fixed on it are not counted as le
 apart in the same words.
 
 Which goal Home shows is yours to choose. Under the river, the words "Current goal" stand before the name of the goal Home shows, with a small chevron; it opens
-the goals that still have work left, in the order the river draws them, and any of them can be picked, a goal with no forecast and no due date among them. Home
+the goals that still have work left, in the order the river draws them (a missed goal too, marked late), and any of them can be picked, a goal with no forecast and no due date among them. Home
 then shows that goal, and what counts as waiting for you follows it. The choice is kept for the project in this browser, so Home opens on that goal again; picking
 the goal Home chooses by itself, the one nearest its expected date, forgets it. The menu is shown only while more than one goal has work left. Dragging the
 mark, clicking a ring or pointing at a goal on the map move Home to a goal for as long as you look, and are not kept. A goal that comes after another is never
