@@ -30,6 +30,13 @@ export interface AgentHook {
   installed(root: string): boolean
   /** Add the hook, or bring an older form of it up to date, keeping everything else the file holds; never twice. */
   install(root: string, program: string): HookInstall
+  /**
+   * The same hook for the settings of a workspace folder that holds the project below it, `folder` being the project's
+   * folder from there: the tool starts in the workspace, so each command first goes into the project.
+   */
+  within?(folder: string): AgentHook
+  /** The hook as the settings file's hooks entry to add by hand, for the launcher at `program`. */
+  add?(program: string): string
 }
 
 /** A hook a plugin contributes, as the adapter writes it: its id (`<plugin>/<name>`), event, matcher and the naima command's words. */

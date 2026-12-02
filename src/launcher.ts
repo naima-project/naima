@@ -90,6 +90,7 @@ import {
   trackerOf,
   transcriptRoots,
   VISIBILITY_HOST,
+  workspaceOf,
   worktrees,
 } from "./core/internal.ts"
 
@@ -649,8 +650,13 @@ function sessionConfigOf(data: string | null): SessionConfig {
 }
 
 /** The host files the run may write outside the tracker folder: only init's and update's, the pointer line and the session-start hooks, init --write-excludes's, and stance adopt's, the settings its hooks go to. */
-export function hostFiles(rest: string[], root: string, data: string | null): string[] {
+export function hostFiles(rest: string[], root: string, data: string | null, env: Record<string, string | undefined> = Deno.env.toObject()): string[] {
   const [command, ...args] = rest
+  // naima hello puts the sub-agent hooks in the settings of the workspace folder the session started in, when there is one above the project.
+  if (command === "hello") {
+    const w = workspaceOf(root, env)
+    return w && !w.settings.includes(",") ? [w.settings] : []
+  }
   // naima stance adopt installs the hooks the stance contributes, and writes nothing else of the host's.
   if (command === "stance" && args[0] === "adopt") return pluginHookPaths(root, sessionConfigOf(data))
   if (command !== "init" && command !== "update") return []

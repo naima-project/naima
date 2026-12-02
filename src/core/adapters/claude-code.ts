@@ -112,7 +112,15 @@ function hook(
   ours: (command: string) => boolean,
   current: (command: string) => boolean,
   matcher?: string,
+  /** The project's folder from the settings' own, when they are a workspace folder's above the project: each command first goes into the project. */
+  into?: string,
 ): AgentHook {
+  if (into !== undefined) {
+    const cd = `cd "$CLAUDE_PROJECT_DIR/${into}" && export CLAUDE_PROJECT_DIR="$PWD" && `
+    // A form written by hand there ends its script call with "; }": it is the same hook, brought to this form in place.
+    const bare = (c: string) => c.replace(/;\s*\}\s*$/, "")
+    return hook(event, kind, why, (program) => cd + command(program), (c) => ours(bare(c)), (c) => c.startsWith(cd) && current(c), matcher)
+  }
   const entries = (root: string): unknown[] | null => {
     const r = read(join(root, SETTINGS))
     if (!("settings" in r)) return null
@@ -122,10 +130,14 @@ function hook(
   }
   const installed = (root: string): boolean =>
     (entries(root) ?? []).some((e) => commandsOf(e).some(current) && (matcher === undefined || (isObject(e) && e["matcher"] === matcher)))
+  const addFor = (program: string): string => {
+    const entry = { ...(matcher !== undefined ? { matcher } : {}), hooks: [{ type: "command", command: command(program) }] }
+    return `"hooks": { "${event}": [ ${JSON.stringify(entry)} ] }`
+  }
   function install(root: string, program: string): HookInstall {
     const path = join(root, SETTINGS)
     const entry = { ...(matcher !== undefined ? { matcher } : {}), hooks: [{ type: "command", command: command(program) }] }
-    const add = `"hooks": { "${event}": [ ${JSON.stringify(entry)} ] }`
+    const add = addFor(program)
     const r = read(path)
     if (!("settings" in r)) return { done: "refused", why: r.why, add }
     if (installed(root)) return { done: "present" }
@@ -142,7 +154,16 @@ function hook(
     writeFileSync(path, JSON.stringify(settings, null, 2) + "\n")
     return { done: at === -1 ? "written" : "updated" }
   }
-  return { file: SETTINGS, kind, why, command, installed, install }
+  return {
+    file: SETTINGS,
+    kind,
+    why,
+    command,
+    installed,
+    install,
+    add: addFor,
+    within: (folder) => hook(event, kind, why, command, ours, current, matcher, folder),
+  }
 }
 
 const sessionStart = hook(

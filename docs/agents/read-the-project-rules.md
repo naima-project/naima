@@ -44,6 +44,23 @@ is not enough, because a brief can leave that out. Where the agent tool has hook
 The marks are kept in the clone's git directory under `naima/subagents/`, outside the repository. That folder also holds `skipped`, a log with one line for each
 sub-agent that stopped without the rules.
 
+### A session that starts above the project
+
+Claude Code reads its hooks from the folder the session starts in. If you start it in a workspace folder that holds the project below it, the project's own
+hooks do not run, and no worker would get the rules. Such a folder has its own `.claude/settings.json` with a `SessionStart` hook that goes into the project
+and runs `naima hello` there:
+
+```sh
+cd "$CLAUDE_PROJECT_DIR/project" && NAIMA_WORKSPACE="$CLAUDE_PROJECT_DIR" CLAUDE_PROJECT_DIR="$PWD" sh naima-tracker/naima.sh hello --hook claude-code
+```
+
+When `naima hello` runs from a session like that, it adds the three sub-agent hooks to the workspace folder's settings. Each one first goes into the project, so
+the workspace gets the same rules and the same guard as the project does. It says in one line that it did, and it leaves every other hook and setting there as
+it was. A second hello changes nothing. `NAIMA_WORKSPACE` tells Naima where the session started. Without it, Naima looks at the folder just above the project, so a
+session-start hook without the variable keeps working. A folder whose `SessionStart` hook does not go into the project is left alone.
+
+If Naima may not write the workspace's settings, hello says so in one line, with the entries to add by hand.
+
 In a tool without hooks for sub-agents, a sub-agent gets the rules only if its brief tells it to run `naima rules --audience agents` first. So when you start a
 worker in one of those tools, put that line at the top of its brief.
 
