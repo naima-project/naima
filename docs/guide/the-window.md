@@ -272,6 +272,14 @@ goal has a development line, the items already fixed on it are not counted as le
 "195 fixed on the line · closes at the release", since they close on main only when the line lands. The ring counts them as done, and What's left says them
 apart in the same words.
 
+Which goal Home shows is yours to choose. Under the river, the words "Current goal" stand before the name of the goal Home shows, with a small chevron; it opens
+the goals that still have work left, in the order the river draws them (a missed goal too, marked late), and any of them can be picked, a goal with no forecast and no due date among them. Home
+then shows that goal, and what counts as waiting for you follows it. The choice is kept for the project in this browser, so Home opens on that goal again; picking
+the goal Home chooses by itself, the one nearest its expected date, forgets it. The menu is shown only while more than one goal has work left. Dragging the
+mark, clicking a ring or pointing at a goal on the map move Home to a goal for as long as you look, and are not kept. A goal that comes after another is never
+drawn before it: a goal with no date takes a day after the goals before it, and one whose own date falls earlier than the goal it comes after is drawn at that
+goal's day, and says so, with "about" in front of a day that is only an estimate.
+
 A click on the ring, or Enter on it, turns the board over. The ring and its words fade out and, in their place, the chart fades in, showing how much of the goal
 was done over time: an orange line of its percent done, on axes in the goal's own unit. Faint lines mark none, half and all of its items, each named by its
 count at the right, the top one with how many are closed ("403 items · 342 closed"); under the plot, the window's first day, today, the expected date and the

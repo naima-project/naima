@@ -72,7 +72,7 @@ questions of the meetings with no date), and `stage.calendar` shows the month as
 `meetingDate.choose` changes a meeting's date: both change the project (they run `naima meeting raise` and `naima meeting date`), so call them only when the
 owner asked for that. `mark.reach` with the gate of a goal ahead (`mark.reach("release-1.5")`), later or earlier than the default, moves Home's focus horizon
 there, so what Home counts as waiting for the owner widens to that goal's events, meetings and questions, or narrows to what comes before it; a missed goal (its
-due day passed) is drawn in the past and is never a horizon. `mark.now` brings it back to the default goal, the next major goal of the line followed.
+due day passed) is drawn in the past and is never a horizon. `mark.now` brings it back to the default goal, the next major goal of the line followed. `mark.choose` with a goal's gate, a missed one too, makes it the project's current goal as the menu under the river does, and keeps the choice for the project in the browser; the owner's choice, so call it only when asked.
 
 ## Showing a place
 
