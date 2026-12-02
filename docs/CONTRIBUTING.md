@@ -36,7 +36,7 @@ first: it may already be on the way.
 ## Sending a fix
 
 1. Fork the repository and branch from `main`. Never change `naima-tracker/naima/` in place: work in a separate clone
-   ([modifying Naima](guide/install.md#modifying-naima)).
+   ([modifying Naima](reference/install-internals.md#modifying-naima)).
 2. Keep the change small and on one subject. Include the test that shows it works, and update the documentation the change touches.
 3. Open the pull request against `main`, saying what it changes and why, and link the issue it answers.
 

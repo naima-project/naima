@@ -14,7 +14,7 @@ Naima ships an agent skill, [`skills/naima/SKILL.md`](../../skills/naima/SKILL.m
   project, and run its `naima init` from the project, which copies `naima/` into `naima-tracker/naima/`
   ([bootstrap a project](../guide/install.md#bootstrap-a-project)). In a project with one, every run aligns the program itself.
 - **Announce Naima at the start of a session.** Run `naima hello`, unless a session-start hook already ran it and its output is in front of the agent
-  ([running naima hello at every session start](../guide/install.md#running-naima-hello-at-every-session-start)). When a hook ran it, the owner has seen its one
+  ([running naima hello at every session start](../reference/install-internals.md#running-naima-hello-at-every-session-start)). When a hook ran it, the owner has seen its one
   line: answer the owner's message, without repeating the greeting, and pass on, one plain line each, what waits on the owner's decision. Otherwise, or when the
   owner's message is only a greeting, open the first reply with its first line: Naima introducing itself by its full name, "**I'm Naima**, the No-guesswork
   Artificial Intelligence Meta-Agent", the name in bold where bold renders, active in this repository, with its version and commit. Pass on what it found about
@@ -35,7 +35,7 @@ Naima ships an agent skill, [`skills/naima/SKILL.md`](../../skills/naima/SKILL.m
   where they are.
 
 It is a thin pointer, never a second copy: the rules are on [the rules page](../guide/rules.md), the procedures in the [flows](README.md#the-flows), the ideas
-in [concepts](../guide/concepts.md), the files in [the format](../reference/format.md), the commands in the [reference](../reference/reference.md), and the
+in [the primer](../guide/primer.md), the files in [the format](../reference/format.md), the commands in the [reference](../reference/reference.md), and the
 skill links them. Its links are checked by `naima check` like every other markdown file in this repository.
 
 ## Loading it

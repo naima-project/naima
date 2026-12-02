@@ -31,7 +31,7 @@ rule marked `enforcedBy` is also upheld by that check or [gate](../guide/glossar
 
 A worker or any other sub-agent follows the same rules as the agent that started it, and it has to read them before it does anything. Telling it to in the brief
 is not enough, because a brief can leave that out. Where the agent tool has hooks for sub-agents, `naima init` and `naima update` install three of them
-([which tools have them](../guide/install.md#running-naima-hello-at-every-session-start)):
+([which tools have them](../reference/install-internals.md#running-naima-hello-at-every-session-start)):
 
 - When a sub-agent starts, a hook runs `naima subagent --hook <tool>`. This puts the project's rules for agents in the sub-agent's context before its first
   prompt and marks it, by its id, as having them.

@@ -1,7 +1,7 @@
 // A worktree that runs another Naima than the trunk's, or whose program is not
 // a clone of its own: Naima moves nothing there, and hello and the long
 // commands print a prompt to give a conversation on the main checkout, which
-// is where the fix is decided (docs/guide/install.md#worktrees-and-the-lock).
+// is where the fix is decided (docs/reference/install-internals.md#worktrees-and-the-lock).
 //
 // Moving the program in such a worktree is what pulled one clone between
 // several locks: a worktree whose program was a link to the trunk's moved the

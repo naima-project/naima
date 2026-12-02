@@ -1,7 +1,7 @@
 # The Naima format
 
 The public specification of every file Naima reads and writes in a project: its files, their fields and the invariants `naima check` holds. It is the
-compatibility boundary between forks. Change Naima however you like ([modifying Naima](../guide/install.md#modifying-naima)); a fork that reads and writes this
+compatibility boundary between forks. Change Naima however you like ([modifying Naima](install-internals.md#modifying-naima)); a fork that reads and writes this
 format works on the same data as every other.
 
 This page specifies **format 3**, the one this Naima reads. The format is a number, `format` in `naima.json`; it moves only with a migration (below). Each
@@ -29,7 +29,7 @@ naima-tracker/
 
 Naima writes nothing in the project outside this folder, with these exceptions: the marker lines `naima adopt propose --write` inserts into the board being
 adopted, which only add lines ([adopt an existing board](../guide/adopt-an-existing-board.md)); the pointer line and the session-start hooks `naima init` and
-`naima update` write ([running naima hello at every session start](../guide/install.md#running-naima-hello-at-every-session-start)); and the host files
+`naima update` write ([running naima hello at every session start](install-internals.md#running-naima-hello-at-every-session-start)); and the host files
 `naima init --write-excludes` names. Nothing is written outside the project.
 
 The program finds its data beside itself: `naima-data/`, the sibling of the program directory, whatever the current directory; `naima --data <dir>` or the
@@ -60,15 +60,15 @@ program directory of data named elsewhere is `program` in `naima.json`. The anch
 | `version`        | no                                                                        | the release of `source` that `commit` is, such as `1.2.0`, without the `v`; present with `sha256` when the project runs a release ([update Naima](../guide/update-naima.md#naima-updates-to-releases))                                                                                                                                                                                         |
 | `sha256`         | no                                                                        | the SHA-256 of that release's archive, `naima-<version>.tar.gz`: a later download of it must match                                                                                                                                                                                                                                                                                             |
 | `channel`        | no                                                                        | `stable` or `beta`: the releases `naima update`, the daily update check and `naima hello` follow; stable is the newest release proper, beta the newest pre-release or release, whichever is newer; written by the installers and by `naima update`, and switched by `naima update --channel`                                                                                                   |
-| `verify`         | no                                                                        | `"signed"`: run a locked commit only when git verifies its signature ([install](../guide/install.md#every-run-aligns-the-program))                                                                                                                                                                                                                                                             |
+| `verify`         | no                                                                        | `"signed"`: run a locked commit only when git verifies its signature ([install](install-internals.md#every-run-aligns-the-program))                                                                                                                                                                                                                                                            |
 | `program`        | no, `../naima`                                                            | the program directory, relative to the data directory                                                                                                                                                                                                                                                                                                                                          |
 | `plugins`        | no, `{}`                                                                  | plugin name → `{ "options", "enabled", "replacedBy", "source", "checks" }`, first-party plugins included: their options (the project's gates are the `gates` plugin's), switched off, replaced, added from a pinned source — a path inside the program, `{ "path", "sha256" }` or `{ "git", "commit", "path" }` — their checks weighed ([configuration](../guide/config.md#the-plugins-table)) |
 | `rename`         | no, `{}`                                                                  | kind → `{ "<plugin>/<name>": "<short name>" }`: the name a third-party plugin's contribution goes by, when two plugins would store the same one ([names](plugin-contract.md#names))                                                                                                                                                                                                            |
 | `extends`        | no, `[]`                                                                  | the project's own additive changes to the loaded plugins' types and fields: `{ "type", "statuses", "traits", "transitions" }` or `{ "field", "values", "appliesTo", "traits" }` ([extending](plugin-contract.md#extending-another-plugins-types-and-fields))                                                                                                                                   |
 | `updates`        | no, `check`                                                               | what a session start, `naima hello`, does about a newer Naima: `off`, `check` or `update`; set with `naima update --mode` ([update Naima](../guide/update-naima.md#what-happens-when-a-session-starts))                                                                                                                                                                                        |
 | `privateRemotes` | no, `[]`                                                                  | the remotes the owner said are private when Naima could not tell, each by its key: the first 16 hex digits of the sha-256 of its address, never the address; written by `naima init --remote-private` ([keep the tracker private](../guide/private-tracker.md#the-tracker-is-never-exposed))                                                                                                   |
-| `entryFiles`     | no, sensible defaults                                                     | the agent-harness entry files (`AGENTS.md`, `CLAUDE.md`, …) `naima check`, `naima init` and `naima update` act on, project-root relative ([the agent-harness entry point](../guide/install.md#the-agent-harness-entry-point))                                                                                                                                                                  |
-| `agents`         | no, the tools whose files the project holds and the one Naima runs inside | the agent tools the project uses, by their adapter's id, as the table of hooks lists them: `naima init` and `naima update` install the session-start hook of each that has one, and `naima check` notes one missing; `[]` installs none ([running naima hello at every session start](../guide/install.md#running-naima-hello-at-every-session-start))                                         |
+| `entryFiles`     | no, sensible defaults                                                     | the agent-harness entry files (`AGENTS.md`, `CLAUDE.md`, …) `naima check`, `naima init` and `naima update` act on, project-root relative ([the agent-harness entry point](install-internals.md#the-agent-harness-entry-point))                                                                                                                                                                 |
+| `agents`         | no, the tools whose files the project holds and the one Naima runs inside | the agent tools the project uses, by their adapter's id, as the table of hooks lists them: `naima init` and `naima update` install the session-start hook of each that has one, and `naima check` notes one missing; `[]` installs none ([running naima hello at every session start](install-internals.md#running-naima-hello-at-every-session-start))                                        |
 
 Any other key is an error. `source`, `commit`, `version`, `sha256`, `channel`, `verify` and `program` are the lock: they keep these names and meanings in every
 format, so that any Naima can align itself and update whatever the format of the data.
@@ -79,7 +79,7 @@ format, so that any Naima can align itself and update whatever the format of the
 that commit is, and the checksum of its archive. Every run aligns the program directory — a git clone of `source`, checked out at `commit`, ignored by
 `naima-tracker/.gitignore` — to exactly that source and commit first: everyone on the project, and CI, runs the same Naima. No run pulls on its own;
 `naima update` is the only command that asks the source anything, and it moves the lock in one reviewable change. How alignment behaves, and when it refuses:
-[installing and updating](../guide/install.md#every-run-aligns-the-program).
+[installing and updating](install-internals.md#every-run-aligns-the-program).
 
 Code runs only from the program, never from the data: a plugin is a path inside the program, and a project that wants one carries it in its fork.
 
@@ -124,7 +124,9 @@ directory beside the tick's state, and are never committed.
 
 ## Coordination files
 
-State that belongs to no branch is one file per writer, on the writer's own branch, recombined when read ([concepts](../guide/concepts.md)):
+State that belongs to no branch is one file per writer, on the writer's own branch, recombined when read: from the trunk and every unmerged local branch, each
+read from the disk of the worktree that has it checked out, uncommitted files included, or from its ref when no worktree does. Remote-tracking refs are not
+read, so two sessions never edit the same file:
 
 - `claims/<uuid>.json`: `{ "branch", "claimedAt", "note"?, "items": [{ "id", "ref", "title" }] }`;
 - `passes/<date>-<uuid>.md`: front matter `date`, `at` (an ISO instant), `branch`, then the note.

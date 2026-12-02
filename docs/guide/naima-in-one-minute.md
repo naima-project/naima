@@ -1,19 +1,44 @@
-# Naima in one minute
+# Start here: Naima in one minute
 
-When you build something by asking an AI, the first version usually comes quickly. The trouble starts later. A fix breaks something that used to work, the AI
-says "fixed" when it isn't, and the next session has forgotten what the last one decided.
+Naima is a way of working that you add to a project you build by asking an AI. It writes down what you ask for, checks every change with a test before it counts
+as done, and remembers what was decided, so a new session does not start from nothing. It is free and open source, it needs no account and no server, and
+everything it keeps is plain files in your project's folder, under git.
 
-Naima is a way of working that you add to your project, so the AI you already use works like a careful software team. You keep talking to your agent as usual.
-Behind the scenes, every request becomes a written item, every change is checked by a test before it counts as done, and every decision you make is kept, so you
-are never asked the same question twice. Different agents build and check the work, so nobody judges their own. When there is something only you can decide, you
-are asked, one question at a time.
+## 1. Use a coding agent
 
-Everything lives in a folder of your project, kept tidy and versioned with state-of-the-art tools such as git, without you even having to know them. There is no
-account, no server and no subscription, and you can change agent or model whenever you like. Naima is free and open source.
+Naima works through a coding agent, a program that reads and changes the files of your project and runs commands in its folder. Claude Code and Codex are coding
+agents. A chat window in the browser, such as Claude on the web, is not one, because it cannot touch your files. A Claude subscription includes Claude Code
+(instructions at code.claude.com/docs). You do not need to know git or code, because the agent does that part.
 
-It was born for software, and it works for other long-lived work too, such as a data analysis or a paper written with colleagues.
+## 2. Install it
 
-To start, open an agent that can run commands in your project's folder and ask it to install Naima ([how](https://naima-project.github.io/naima/install.html)).
+Open your agent in your project's folder, or in a new empty folder, and say:
 
-**Next:** [Naima in ten minutes](naima-in-ten-minutes.md) explains what it does in more depth, including the advanced parts. [The primer](primer.md) introduces
-every concept with an example, the [glossary](glossary.md) defines every term, and the [full documentation](../README.md) covers everything else.
+> Install Naima in this repository: https://github.com/naima-project/naima
+
+The agent installs what is missing (git and Deno, the program Naima runs on), adds a `naima-tracker/` folder to the project and changes nothing else. When it
+finishes, it tells you what it did.
+
+This is the beta channel of Naima 1.2. It gets frequent updates. The first public release will be 1.2.0, and after it beta becomes a channel you choose, with
+stable the default from then on. To take an update, say "Update Naima to the latest beta."
+
+## 3. Say what you want
+
+Name Naima in your sentences, so the agent knows what you mean. For example:
+
+- "Use Naima to set a goal: a first public version by the end of January."
+- "Use Naima to file a bug: the login page fails on an empty password."
+- "Ask Naima where the project stands."
+
+## 4. Open the dashboard
+
+Say "Open Naima's dashboard." The agent runs `naima ui`, which opens a window on your project with its goals, its open work and the proof behind each finished
+piece. Run by hand, the command is `sh naima-tracker/naima.sh ui` on macOS and Linux, and `naima-tracker\naima.cmd ui` on Windows. [The window](the-window.md)
+describes what it shows.
+
+## Where to go next
+
+- [The basics](the-basics.md) explains the three things to start with: a goal, the steps to it, and a release.
+- [Naima in ten minutes](naima-in-ten-minutes.md) says what else it does.
+- [Questions](faq.md) answers the ones people ask first, and the [glossary](glossary.md) defines every term.
+- [The guide](README.md) lists a page for each task.
