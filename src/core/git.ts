@@ -187,7 +187,20 @@ export function runGit(cwd: string, args: string[], opts: GitOptions = {}): GitR
 function runGitNow(cwd: string, args: string[], opts: GitOptions): GitRun {
   const r = spawnGit(cwd, args, opts, "utf8")
   const notInstalled = (r.error as { code?: string } | undefined)?.code === "ENOENT"
-  return { ok: r.status === 0, out: String(r.stdout ?? "").replace(/\r?\n$/, ""), err: String(r.stderr ?? "").trim(), notInstalled, status: r.status }
+  const run = { ok: r.status === 0, out: String(r.stdout ?? "").replace(/\r?\n$/, ""), err: String(r.stderr ?? "").trim(), notInstalled, status: r.status }
+  return !run.ok && http2Refused(args, run.err) ? runGitNow(cwd, ["-c", "http.version=HTTP/1.1", ...args], opts) : run
+}
+
+/**
+ * Whether a failed git run over https is one GitHub refused over HTTP/2: some git versions (2.43, the one Ubuntu 24.04
+ * and so Claude's cloud sessions ship) get an authentication challenge for an anonymous protocol v2 request over
+ * HTTP/2, even on a public repository, and then fail on the prompt they may not show. The same request over HTTP/1.1
+ * goes through, so such a run is made once more that way.
+ */
+export function http2Refused(args: readonly string[], err: string): boolean {
+  if (args.some((a) => a.startsWith("http.version="))) return false
+  if (!args.some((a) => /^(clone|fetch|ls-remote|pull|submodule)$/.test(a))) return false
+  return /could not read Username for 'https:|expected flush after ref listing/.test(err)
 }
 
 /**
@@ -197,7 +210,8 @@ function runGitNow(cwd: string, args: string[], opts: GitOptions): GitRun {
 export async function runGitAsync(cwd: string, args: string[], timeoutMs: number): Promise<GitRun> {
   await takeSlot()
   try {
-    return await spawnGitAsync(cwd, args, timeoutMs)
+    const r = await spawnGitAsync(cwd, args, timeoutMs)
+    return !r.ok && http2Refused(args, r.err) ? await spawnGitAsync(cwd, ["-c", "http.version=HTTP/1.1", ...args], timeoutMs) : r
   } finally {
     freeSlot()
   }
