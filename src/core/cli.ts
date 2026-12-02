@@ -66,17 +66,7 @@ import {
 import { byOption, orderedBy } from "./people.ts"
 import { waitingOn } from "./waiting.ts"
 import { exclusions } from "./excludes.ts"
-import {
-  ALLOW_PRIVATE,
-  allowPrivateOption,
-  applyPrivateData,
-  findPrivate,
-  guardPrivate,
-  privateContext,
-  REVISED,
-  revisedOption,
-  revisedPath,
-} from "./private.ts"
+import { allowPrivateOption, applyPrivateData, findPrivate, guardPrivate, privateContext, revisedOption, revisedPath } from "./private.ts"
 import { announceProgramMoved } from "./program-moved.ts"
 import { DATA_DIR, DATA_FILE, DEFAULT_DATA, findData, globalOptions, PROGRAM_DIR, real, RELAUNCH, runtimeOf, trackerOf, trackerReadme } from "./layout.ts"
 import { SH_LAUNCHER } from "./launchers.ts"
