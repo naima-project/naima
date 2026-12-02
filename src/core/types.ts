@@ -605,6 +605,8 @@ export interface Config {
   version?: string
   /** The SHA-256 of that release's archive, as installed: what a later download of it must match. */
   sha256?: string
+  /** The channel `naima update` follows: stable (the newest release) or beta (the newest pre-release or release). Absent: the one the version shows, or the default. */
+  channel?: "stable" | "beta"
   /** `"signed"`: run a locked commit only when git verifies its signature. Absent: no signature is asked for. */
   verify?: "signed"
   /** The branch of `source` the lock follows instead of its main and its releases, such as a development line: set by `naima update --branch`. */

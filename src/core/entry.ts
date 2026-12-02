@@ -62,7 +62,7 @@ export const cliCommands: Omit<Command, "run">[] = [
     enforces:
       "the lock moves only to a release whose archive matches its checksum and its tag's commit, or, for a source without releases or with --main, to a commit of the source's main, with the data migrated forward in the same change; never back past a migration, which runs forward only; a source naima.json names other than the program's origin is refused, by every command, until --accept-source; with the tracker in a repository of its own, an update that moves the lock is refused on the code's trunk while the trunk guard runs there, before anything moves, and is made in an item's worktree, the tracker moved first to the branch that pairs with the code's, so that its two halves land together with naima land",
     usage:
-      "update [--check [--rehearse | --rehearse-in-background] | --no-rehearse | --to <version|commit> | --main | --branch <name> [--to <commit>] | --pre | --mode off|check|update | --accept-source]",
+      "update [--check [--rehearse | --rehearse-in-background] | --no-rehearse | --to <version|commit> | --main | --branch <name> [--to <commit>] | --pre | --channel stable|beta | --mode off|check|update | --accept-source]",
     options: [
       {
         name: "--check",
@@ -101,7 +101,13 @@ export const cliCommands: Omit<Command, "run">[] = [
       },
       {
         name: "--pre",
-        says: "include pre-releases (1.2.0-rc.1) when choosing the newest release; a project that already runs a pre-release includes them without it",
+        says:
+          "this once, follow the beta channel: pre-releases (1.2.0-beta.1) are included when choosing the newest release; --channel beta does the same and records it",
+      },
+      {
+        name: "--channel",
+        says:
+          "follow a channel, and record it in naima.json: stable (the newest release proper) or beta (the newest pre-release or release, whichever is newer); a project that names none stays on the channel its release shows, and the first public release, 1.2.0, makes stable the default for new installs; also what the daily update check and naima hello follow",
       },
       {
         name: "--mode",

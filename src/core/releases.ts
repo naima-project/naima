@@ -243,33 +243,73 @@ export type UpdatePlan =
   | { kind: "main" }
   | { kind: "none" }
   | { kind: "missing"; version: string }
-  | { kind: "current"; release: Release }
-  | { kind: "move"; release: Release; migrating: boolean }
+  | { kind: "current"; release: Release; channel: Channel }
+  | { kind: "move"; release: Release; migrating: boolean; channel: Channel }
+
+/** The channels a project follows: stable (the newest release proper) or beta (the newest pre-release or release, whichever is newer). */
+export const CHANNELS = ["stable", "beta"] as const
+export type Channel = (typeof CHANNELS)[number]
+
+/** Whether `text` names a channel. */
+export const isChannel = (text: unknown): text is Channel => typeof text === "string" && (CHANNELS as readonly string[]).includes(text)
+
+/**
+ * The first version whose stable release makes stable the default channel. Until a stable release at or above it
+ * exists, the default is beta; it flips by itself when it ships (the installers hold the same rule, in
+ * site/install.sh and site/install.ps1).
+ */
+export const STABLE_DEFAULT_FROM = "1.2.0"
+
+/** The channel installs and updates follow when nothing names one: beta while no stable release at or above STABLE_DEFAULT_FROM exists. */
+export function defaultChannel(releases: readonly Pick<Release, "version" | "prerelease">[]): Channel {
+  return releases.some((r) => !r.prerelease && compareVersions(r.version, STABLE_DEFAULT_FROM) >= 0) ? "stable" : "beta"
+}
+
+/**
+ * The channel a plan follows: the one asked for (--channel; --pre is beta), else the one the lock records, else the
+ * one its version shows (a lock on a stable release stays stable, one on a pre-release is beta), else, for a lock on
+ * a commit of main, the default. `explicit` is whether the lock or the owner named it.
+ */
+export function channelOf(
+  lock: { version?: string | undefined; channel?: Channel | undefined },
+  releases: readonly Pick<Release, "version" | "prerelease">[],
+  ask: { channel?: Channel | undefined; pre?: boolean | undefined } = {},
+): { channel: Channel; explicit: boolean } {
+  if (ask.channel) return { channel: ask.channel, explicit: true }
+  if (ask.pre) return { channel: "beta", explicit: true }
+  if (lock.channel) return { channel: lock.channel, explicit: true }
+  if (lock.version !== undefined) return { channel: isPrerelease(lock.version) ? "beta" : "stable", explicit: false }
+  return { channel: defaultChannel(releases), explicit: false }
+}
 
 /**
  * Plan an update. No release: the source's main is followed (a fork, a mirror, a repository on this disk). A
- * named version moves there, forward or back. Otherwise the newest release from FIRST_ARCHIVE_RELEASE on: the
- * newest stable one, pre-releases included when asked, when the project already runs one, or while no stable
- * release qualifies; none when no release qualifies. A lock with no version, a commit of main, migrates to
- * releases.
+ * named version moves there, forward or back. Otherwise the newest release from FIRST_ARCHIVE_RELEASE on, by the
+ * channel (channelOf): on stable the newest stable release, on beta the newest of all; none when no release
+ * qualifies. A channel nobody named falls back to pre-releases while no stable release qualifies. A lock with no
+ * version, a commit of main, migrates to releases.
  */
 export function planUpdate(
-  lock: { version?: string | undefined },
+  lock: { version?: string | undefined; channel?: Channel | undefined },
   releases: readonly Release[],
-  ask: { version?: string | undefined; pre?: boolean | undefined } = {},
+  ask: { version?: string | undefined; pre?: boolean | undefined; channel?: Channel | undefined } = {},
 ): UpdatePlan {
   if (!releases.length) return { kind: "main" }
   if (ask.version !== undefined) {
     const named = pickRelease(releases, { version: ask.version })
     if (!named) return { kind: "missing", version: bareVersion(ask.version) }
-    return lock.version === named.version ? { kind: "current", release: named } : { kind: "move", release: named, migrating: lock.version === undefined }
+    const channel = ask.channel ?? lock.channel ?? (named.prerelease ? "beta" : "stable")
+    return lock.version === named.version
+      ? { kind: "current", release: named, channel }
+      : { kind: "move", release: named, migrating: lock.version === undefined, channel }
   }
   const qualifying = releases.filter((r) => compareVersions(r.version, FIRST_ARCHIVE_RELEASE) >= 0)
-  const pre = ask.pre === true || (lock.version !== undefined && isPrerelease(lock.version)) || !qualifying.some((r) => !r.prerelease)
+  const { channel, explicit } = channelOf(lock, releases, ask)
+  const pre = channel === "beta" || (!explicit && !qualifying.some((r) => !r.prerelease))
   const release = pickRelease(qualifying, { pre })
   if (!release) return { kind: "none" }
-  if (lock.version !== undefined && release.version === lock.version) return { kind: "current", release }
-  return { kind: "move", release, migrating: lock.version === undefined }
+  if (lock.version !== undefined && release.version === lock.version) return { kind: "current", release, channel }
+  return { kind: "move", release, migrating: lock.version === undefined, channel }
 }
 
 /** The archive of `name` at `version`: what the release step builds and installs download. */

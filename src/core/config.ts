@@ -17,10 +17,11 @@ import { DATA_FILE, DEFAULT_PROGRAM } from "./layout.ts"
 import { refuseConfigOnLine } from "./trunk-only.ts"
 import { FORMAT, formatRefusal, formatsOf } from "./format.ts"
 import { DEFAULT_ENTRY_FILES } from "./pointer.ts"
+import { CHANNELS, isChannel } from "./releases.ts"
 import type { Config, Extension, PluginConfig, PluginOptions, PluginSource, Severity } from "./types.ts"
 
 /** The lock's keys: the same names and meanings in every format, the core's own words. */
-export const LOCK_KEYS = ["source", "commit", "version", "sha256", "verify", "branch", "program"] as const
+export const LOCK_KEYS = ["source", "commit", "version", "sha256", "channel", "verify", "branch", "program"] as const
 const CORE_KEYS = ["format", "formats", ...LOCK_KEYS, "plugins", "rename", "extends", "agents", "entryFiles", "updates"]
 /** Every key naima.json may hold: the core's, and the owner's answers about the tracker's remotes (core/exposure.ts). */
 const KEYS = new Set([...CORE_KEYS, "privateRemotes"])
@@ -28,7 +29,7 @@ const COMMIT = /^[0-9a-f]{40}$/
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
 
-export type Lock = Pick<Config, "source" | "commit" | "version" | "sha256" | "verify" | "branch" | "program">
+export type Lock = Pick<Config, "source" | "commit" | "version" | "sha256" | "channel" | "verify" | "branch" | "program">
 
 /**
  * Why a naima.json's `carry`, which data before format 3 may hold, keeps the
@@ -97,10 +98,19 @@ export function parseLock(raw: Record<string, unknown>): Lock {
   if (sha256 !== undefined && (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256))) {
     throw new Error(`${DATA_FILE}: sha256 must be the SHA-256 of the release's archive, 64 hex digits`)
   }
+  const channel = raw["channel"]
+  if (channel !== undefined && !isChannel(channel)) {
+    throw new Error(
+      `${DATA_FILE}: channel is ${
+        CHANNELS.join(" or ")
+      }, or absent: the releases naima update follows (stable: the newest release; beta: the newest pre-release or release)`,
+    )
+  }
   return {
     source,
     commit,
     ...(typeof version === "string" && typeof sha256 === "string" ? { version, sha256 } : {}),
+    ...(channel !== undefined ? { channel } : {}),
     ...(verify ? { verify } : {}),
     ...(typeof branch === "string" ? { branch } : {}),
     program,

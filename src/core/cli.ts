@@ -103,10 +103,14 @@ import {
 import { PROMPTED, worktreeHold } from "./worktree-lock.ts"
 import {
   bareVersion,
+  type Channel,
+  CHANNELS,
   CHECKSUM_MISMATCH,
   clearDownloads,
   fetchRelease,
   FIRST_ARCHIVE_RELEASE,
+  isChannel,
+  isPrerelease,
   isVersion,
   listReleases,
   planUpdate,
@@ -316,16 +320,18 @@ interface News {
   migrating: boolean
   /** The lock is a commit of main past the newest release. */
   ahead: boolean
+  /** The channel the lock follows: what "newest" means in the lines that say it. */
+  channel: Channel
 }
 
 /** The news of the source's releases for this lock; null when the source publishes none, and its main is what is followed. */
-async function releaseNews(t: Target, lock: Lock, timeoutMs?: number): Promise<News | null> {
+async function releaseNews(t: Target, lock: Lock, timeoutMs?: number, channel?: Channel): Promise<News | null> {
   const found = await releasesOfSource(lock.source, timeoutMs)
   if (!found) return null
-  const plan = planUpdate(lock, found.releases)
+  const plan = planUpdate(lock, found.releases, { channel })
   if (plan.kind === "main" || plan.kind === "none" || plan.kind === "missing") return null
   const version = plan.release.version
-  const base = { from: lockLabel(lock), to: `version ${version}`, version }
+  const base = { from: lockLabel(lock), to: `version ${version}`, version, channel: plan.channel }
   if (plan.kind === "current") return { ...base, current: true, commit: lock.commit, migrating: false, ahead: false }
   const commit = tagCommit(t, plan.release.tag)
   const ahead = !lock.version && commit !== null && commit !== lock.commit && isAncestor(t.program, commit, lock.commit)
@@ -334,9 +340,12 @@ async function releaseNews(t: Target, lock: Lock, timeoutMs?: number): Promise<N
 
 /** The lines that say the news. */
 function newsLines(n: News): string[] {
+  const newest = n.channel === "beta" ? "the newest beta or release" : "the newest release"
   if (n.ahead) return [`Naima is at ${n.from}, a commit of the source's main past its newest release, ${n.to}: the next release after it is the next update.`]
-  if (n.current && !n.migrating) return [`Naima is current: ${n.to}, the newest release.`]
-  const out = n.current ? [`Naima is at ${n.to}, the newest release.`] : [`A newer Naima is available: ${n.from} → ${n.to}.`]
+  if (n.current && !n.migrating) return [`Naima is current: ${n.to}, ${newest}${n.channel === "beta" ? " (beta channel)" : ""}.`]
+  const out = n.current
+    ? [`Naima is at ${n.to}, ${newest}.`]
+    : [`A newer Naima is available${n.channel === "beta" ? " on the beta channel" : ""}: ${n.from} → ${n.to}.`]
   if (n.migrating) {
     out.push(
       `Naima now updates only to releases: naima update moves this project's lock from a commit of the source's main to ${n.to}, with its archive's checksum, once.`,
@@ -449,13 +458,14 @@ function existing(path: string): string {
 /** The marker the installer leaves in the program's git directory when it installed a release: what the lock records of it. */
 export const RELEASE_MARKER = "naima-release.json"
 
-/** The release the installer unpacked into the program, when it is the commit that runs: its version and checksum. */
-function installedRelease(repo: string, commit: string): { version: string; sha256: string } | Record<never, never> {
+/** The release the installer unpacked into the program, when it is the commit that runs: its version, checksum and channel. */
+function installedRelease(repo: string, commit: string): { version: string; sha256: string; channel: Channel } | Record<never, never> {
   try {
     const m = JSON.parse(readFileSync(join(repo, ".git", RELEASE_MARKER), "utf8")) as Record<string, unknown>
     const { version, sha256 } = m
     if (m["commit"] === commit && typeof version === "string" && isVersion(version) && typeof sha256 === "string" && /^[0-9a-f]{64}$/.test(sha256)) {
-      return { version: bareVersion(version), sha256 }
+      const channel = isChannel(m["channel"]) ? m["channel"] : isPrerelease(bareVersion(version)) ? "beta" : "stable"
+      return { version: bareVersion(version), sha256, channel }
     }
   } catch {
     // no marker: a clone of a branch, locked by its commit
@@ -960,7 +970,7 @@ async function moveLock(
   raw: Record<string, unknown>,
   io: IO,
   to: string,
-  release?: { version: string; sha256: string },
+  release?: { version: string; sha256: string; channel?: Channel },
 ): Promise<number> {
   const { release: _was, ...t } = targetOf(place, lock, opts)
   // A release's commit was checked against its archive; any other must be of the branch the lock follows: its main, or `branch`.
@@ -984,7 +994,7 @@ async function moveLock(
     )
   }
   if (change.unknown && change.back) throw new Error(`cannot tell which data format ${short(to)} reads: ${change.unknown}`)
-  const { version: _v, sha256: _s, ...rest } = change.rewritten
+  const { version: _v, sha256: _s, channel: _c, ...rest } = change.rewritten
   let next: Record<string, unknown> = { ...rest, commit: to, ...(release ?? {}) }
   const notes: string[] = []
   if (change.config) {
@@ -1032,7 +1042,7 @@ async function toRelease(
   lock: Lock,
   raw: Record<string, unknown>,
   io: IO,
-  ask: { version?: string | undefined; pre: boolean },
+  ask: { version?: string | undefined; pre: boolean; channel?: Channel | undefined },
   progress: Progress,
 ): Promise<ReleaseStep> {
   const t = targetOf(place, lock, opts)
@@ -1063,7 +1073,13 @@ async function toRelease(
     return { kind: "stay", failed: false }
   }
   if (plan.kind === "current") {
-    io.out(`Naima is at version ${plan.release.version}, the ${ask.version !== undefined ? "version named" : "newest release"}`)
+    const says = ask.version !== undefined ? "version named" : plan.channel === "beta" ? "newest beta or release" : "newest release"
+    io.out(`Naima is at version ${plan.release.version}, the ${says}`)
+    // The channel is recorded all the same: a switch to the channel the lock is already on, or a first record of it.
+    if (raw["channel"] !== plan.channel && (ask.channel !== undefined || (raw["channel"] === undefined && ask.version === undefined))) {
+      writeValidatedRaw(place.data, { ...readRaw(place.data), channel: plan.channel })
+      io.out(`channel: ${plan.channel}, recorded in ${DATA_FILE}`)
+    }
     return { kind: "stay", failed: false }
   }
   // A lock of main past the release stays, decided before anything is downloaded: the release is older than what runs.
@@ -1106,7 +1122,7 @@ async function toRelease(
   } finally {
     clearDownloads(dir)
   }
-  const release = { version: plan.release.version, sha256: got.sha256 }
+  const release = { version: plan.release.version, sha256: got.sha256, channel: plan.channel }
   if (!lock.version && ask.version === undefined && commit !== lock.commit && isAncestor(t.program, commit, lock.commit)) {
     io.out(
       `Naima stays at ${
@@ -1124,7 +1140,7 @@ async function toRelease(
   }
   if (commit === lock.commit) {
     writeRaw(place.data, { ...raw, ...release })
-    io.out(`locked version ${release.version}, the commit already locked (${short(commit)})`)
+    io.out(`locked version ${release.version} on the ${release.channel} channel, the commit already locked (${short(commit)})`)
     return { kind: "stay", failed: false }
   }
   return { kind: "moved", code: await moveLock(opts, place, lock, raw, io, commit, release) }
@@ -1141,6 +1157,7 @@ async function update(args: string[], opts: CliOptions, place: Place, given: Loc
     mode: { type: "string" },
     main: { type: "boolean" },
     pre: { type: "boolean" },
+    channel: { type: "string" },
     rehearse: { type: "boolean" },
     "no-rehearse": { type: "boolean" },
     "rehearse-in-background": { type: "boolean" },
@@ -1154,13 +1171,17 @@ async function update(args: string[], opts: CliOptions, place: Place, given: Loc
   const main = bool(p, "main")
   const followBranch = str(p, "branch")
   const pre = bool(p, "pre")
+  const channelName = str(p, "channel")
+  if (channelName !== undefined && !isChannel(channelName)) throw new Error(`--channel is ${CHANNELS.join(" or ")}, not ${channelName}`)
+  const channel = channelName as Channel | undefined
   const accept = bool(p, "accept-source")
   const exclusive = [check, accept, to !== undefined, mode !== undefined].filter((x) => x).length > 1
   const mainWith = main && (accept || to !== undefined || mode !== undefined)
-  const preWith = pre && (main || accept || mode !== undefined)
+  const preWith = pre && (main || accept || mode !== undefined || channel !== undefined)
+  const channelWith = channel !== undefined && (main || accept || mode !== undefined || followBranch !== undefined)
   const branchWith = followBranch !== undefined && (main || check || accept || pre || mode !== undefined)
   const rehearsalWith = (rehearsing && (!check || skipRehearsal || inBackground)) || (inBackground && !check) || (skipRehearsal && check)
-  if (exclusive || mainWith || preWith || branchWith || rehearsalWith || p.positionals.length) {
+  if (exclusive || mainWith || preWith || channelWith || branchWith || rehearsalWith || p.positionals.length) {
     throw new Error(usage("update"))
   }
   const progress = progressFor((l) => io.err(l))
@@ -1214,7 +1235,7 @@ async function update(args: string[], opts: CliOptions, place: Place, given: Loc
   const byCommit = main || lock.branch !== undefined || (to !== undefined && named === undefined)
   if (check) {
     if (!byCommit) {
-      const news = await releaseNews(t, lock)
+      const news = await releaseNews(t, lock, undefined, channel)
       if (news) {
         for (const line of newsLines(news)) io.out(line)
         if (!news.current && news.commit) {
@@ -1248,7 +1269,7 @@ async function update(args: string[], opts: CliOptions, place: Place, given: Loc
   let failed = false
   let followMain = byCommit
   if (!byCommit) {
-    const step = await toRelease(opts, place, lock, raw, io, { version: named, pre }, progress)
+    const step = await toRelease(opts, place, lock, raw, io, { version: named, pre, channel }, progress)
     if (step.kind === "moved") return step.code
     if (step.kind === "stay") failed = step.failed
     followMain = step.kind === "main"

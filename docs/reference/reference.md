@@ -246,7 +246,7 @@ Move the lock to the newest release of the source, or to the version or commit -
 **Enforces**: The lock moves only to a release whose archive matches its checksum and its tag's commit, or, for a source without releases or with --main, to a commit of the source's main, with the data migrated forward in the same change; never back past a migration, which runs forward only; a source naima.json names other than the program's origin is refused, by every command, until --accept-source; with the tracker in a repository of its own, an update that moves the lock is refused on the code's trunk while the trunk guard runs there, before anything moves, and is made in an item's worktree, the tracker moved first to the branch that pairs with the code's, so that its two halves land together with naima land.
 
 ```sh
-naima update [--check [--rehearse | --rehearse-in-background] | --no-rehearse | --to <version|commit> | --main | --branch <name> [--to <commit>] | --pre | --mode off|check|update | --accept-source]
+naima update [--check [--rehearse | --rehearse-in-background] | --no-rehearse | --to <version|commit> | --main | --branch <name> [--to <commit>] | --pre | --channel stable|beta | --mode off|check|update | --accept-source]
 ```
 
 | Option | Default | What it does |
@@ -258,7 +258,8 @@ naima update [--check [--rehearse | --rehearse-in-background] | --no-rehearse | 
 | `--to` |  | move the lock to this release (1.2.0 or v1.2.0), or to this commit of the source's main, forward or back; back across a data format is refused, naming the commit to revert; the option updates is removed when that commit does not know it, and said |
 | `--branch` |  | follow the head of another branch of the source, such as a development line (line/release-1.2), rather than its main and its releases, recorded as branch in naima.json so that every later naima update follows it, with --to naming a commit of that branch; naima update --main goes back to the main; the tracker's history is kept, as for any move of the lock |
 | `--main` |  | follow the head of the source's main rather than its releases, as for Naima's own development or a fork that publishes no releases; the lock then names a commit, with no version, and is not counted as an install of a release |
-| `--pre` |  | include pre-releases (1.2.0-rc.1) when choosing the newest release; a project that already runs a pre-release includes them without it |
+| `--pre` |  | this once, follow the beta channel: pre-releases (1.2.0-beta.1) are included when choosing the newest release; --channel beta does the same and records it |
+| `--channel` |  | follow a channel, and record it in naima.json: stable (the newest release proper) or beta (the newest pre-release or release, whichever is newer); a project that names none stays on the channel its release shows, and the first public release, 1.2.0, makes stable the default for new installs; also what the daily update check and naima hello follow |
 | `--mode` | `check` | set naima.json's updates, what naima hello does at a session start: off (nothing asked of the source), check (say when a newer Naima exists), update (say what it changes, and offer it; applied only after the owner's yes) |
 | `--accept-source` |  | trust the source naima.json now names, after reviewing why it changed: every other command refuses to run a program from a source other than its origin; points the program's origin at the new source, checks out the locked commit, and moves nothing else |
 
