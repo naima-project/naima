@@ -26,8 +26,11 @@
 # naima/docs/guide/install.md#bootstrap-a-project.
 #
 #   NAIMA_SOURCE           the repository (default: Naima's on GitHub)
-#   NAIMA_VERSION          the release to install, such as 1.2.0 (default: the newest from 1.1.0-beta.4 on, the first
-#                          built for archive installs; a pre-release only while no such stable release exists, or when named)
+#   NAIMA_CHANNEL          stable (the newest release proper) or beta (the newest pre-release or release, whichever is newer);
+#                          the project records it, and naima update follows it. Default: beta until a stable release at or
+#                          above 1.2.0 exists, stable from then on; a NAIMA_VERSION alone gives the channel its suffix shows
+#   NAIMA_VERSION          the release to install, such as 1.2.0 (default: the newest of the channel, from 1.1.0-beta.4 on,
+#                          the first built for archive installs)
 #   NAIMA_RELEASES         where the releases' assets are downloaded from (default: the source's releases on GitHub)
 #   NAIMA_REF              install this branch or tag with git instead of a release, as for developing Naima:
 #                          nothing is downloaded, so nothing is counted; also what a source without releases gets
@@ -40,6 +43,38 @@
 #
 # Run with `irm | iex` it runs in your session, so it never calls `exit`: a
 # refusal is an error, and your window stays open.
+
+function Install-NaimaCommand {
+  # The naima command, once for the user: naima.cmd in the user's own programs folder, on the user's PATH, that runs the
+  # Naima of the project it is typed in (that project's naima-tracker launcher, with its own locked Naima). No admin rights.
+  $Bin = if ($env:NAIMA_BIN) { $env:NAIMA_BIN } else { Join-Path $env:LOCALAPPDATA 'Programs\naima' }
+  $Cmd = Join-Path $Bin 'naima.cmd'
+  if ((Test-Path $Cmd) -and -not (Select-String -Path $Cmd -SimpleMatch 'naima-tracker\naima.cmd' -Quiet)) {
+    Say "a naima command that is not Naima's is at ${Cmd}: left as it is"
+    return
+  }
+  New-Item -ItemType Directory -Force $Bin | Out-Null
+  @'
+@echo off
+rem naima: runs the Naima of the project this folder is in, through that project's own launcher (naima-tracker\naima.cmd).
+set "NAIMA_ROOT="
+for /f "delims=" %%r in ('git rev-parse --show-toplevel 2^>nul') do set "NAIMA_ROOT=%%r"
+if defined NAIMA_ROOT if exist "%NAIMA_ROOT%\naima-tracker\naima.cmd" (
+  call "%NAIMA_ROOT%\naima-tracker\naima.cmd" %*
+  exit /b %errorlevel%
+)
+echo naima: this folder is in no project that uses Naima. To install Naima in a project, from its folder: 1>&2
+echo     irm https://naima-project.github.io/naima/install.ps1 ^| iex 1>&2
+exit /b 2
+'@ | Set-Content -Encoding ascii $Cmd
+  $UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+  if (-not (($UserPath -split ';') -contains $Bin)) {
+    [Environment]::SetEnvironmentVariable('Path', ($(if ($UserPath) { "$UserPath;" } else { '' }) + $Bin), 'User')
+    Say "the naima command is installed in $Bin, now on your PATH: open a new terminal, then type naima in any project that uses Naima"
+  } else {
+    Say "the naima command is installed in ${Bin}: type naima in any project that uses Naima"
+  }
+}
 
 function Install-Naima {
   $ErrorActionPreference = 'Stop'
@@ -99,12 +134,15 @@ function Install-Naima {
   # layout this installer unpacks, so it is never chosen as the newest (naima update holds to the same
   # floor, FIRST_ARCHIVE_RELEASE in src/core/releases.ts).
   $FirstArchiveRelease = '1.1.0-beta.4'
+  # The first version whose stable release makes stable the default channel (STABLE_DEFAULT_FROM in src/core/releases.ts).
+  $StableDefaultFrom = '1.2.0'
   # Which release is the newest, from the source's tags that git lists, picked by Deno: install.sh runs the same script.
-  # Releases from $FirstArchiveRelease on; the newest stable one, or, while no stable
-  # one qualifies, the newest pre-release.
+  # Releases from $FirstArchiveRelease on. The channel: the one asked for, else beta while no stable release at or
+  # above $StableDefaultFrom exists (the same rule as defaultChannel in src/core/releases.ts), else stable. On beta the
+  # newest of all, on stable the newest stable one. It prints the channel and the version, a space between.
   # BEGIN newest-release
   $NewestRelease = @'
-const [source, floor] = Deno.args
+const [source, floor, asked, from] = Deno.args
 const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
 const compare = (a, b) => {
   const x = VERSION.exec(a), y = VERSION.exec(b)
@@ -135,23 +173,29 @@ const qualifying = new TextDecoder().decode(listed.stdout).split("\n")
   .map((tag) => ({ version: tag.replace(/^v/, ""), pre: VERSION.exec(tag)[4] !== undefined }))
   .filter((r) => compare(r.version, floor) >= 0)
 const stable = qualifying.filter((r) => !r.pre)
-const newest = (stable.length ? stable : qualifying).sort((a, b) => compare(b.version, a.version))[0]
+const channel = asked !== "auto" ? asked : (stable.some((r) => compare(r.version, from) >= 0) ? "stable" : "beta")
+const newest = (channel === "beta" ? qualifying : stable).sort((a, b) => compare(b.version, a.version))[0]
 if (!newest) Deno.exit(1)
-console.log(newest.version)
+console.log(channel + " " + newest.version)
 '@
   # END newest-release
   # The program from a release: the archive downloaded and checked, unpacked, and made a git clone at its commit.
   function Get-Release {
+    $Channel = $env:NAIMA_CHANNEL
+    if ($Channel -and $Channel -ne 'stable' -and $Channel -ne 'beta') { throw "naima: NAIMA_CHANNEL is stable or beta, not $Channel" }
     $Version = $env:NAIMA_VERSION
     if (-not $Version) {
       $Script = Join-Path ([System.IO.Path]::GetTempPath()) ("naima-newest-" + [guid]::NewGuid() + '.js')
       Set-Content -Path $Script -Value $NewestRelease -Encoding UTF8
-      try { $Version = (& $DenoExe run --quiet --allow-run=git --allow-env $Script $Source $FirstArchiveRelease | Select-Object -Last 1) }
+      try { $Version = (& $DenoExe run --quiet --allow-run=git --allow-env $Script $Source $FirstArchiveRelease $(if ($Channel) { $Channel } else { 'auto' }) $StableDefaultFrom | Select-Object -Last 1) }
       finally { Remove-Item -Force $Script -ErrorAction SilentlyContinue }
       if ($LASTEXITCODE -ne 0 -or -not $Version) { throw "naima: cannot find a release of $Source from $FirstArchiveRelease on: check the network, or name one with NAIMA_VERSION" }
-      $Version = $Version.Trim()
+      $Found = $Version.Trim() -split ' '
+      $Channel = $Found[0]
+      $Version = $Found[1]
     }
     $Version = $Version -replace '^v', ''
+    if (-not $Channel) { $Channel = if ($Version -match '-') { 'beta' } else { 'stable' } }
     $Name = Split-Path -Leaf ($Source -replace '\.git$', '')
     $Archive = "$Name-$Version.tar.gz"
     $Tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("naima-install-" + [guid]::NewGuid())
@@ -188,8 +232,8 @@ console.log(newest.version)
         Remove-Item -Recurse -Force $Program
         throw
       }
-      Set-Content -NoNewline -Path (Join-Path $Program '.git/naima-release.json') -Value "{ `"version`": `"$Version`", `"sha256`": `"$Got`", `"commit`": `"$Commit`" }`n"
-      Say "installed release v$Version, SHA-256 $Got checked"
+      Set-Content -NoNewline -Path (Join-Path $Program '.git/naima-release.json') -Value "{ `"version`": `"$Version`", `"sha256`": `"$Got`", `"commit`": `"$Commit`", `"channel`": `"$Channel`" }`n"
+      Say "installed release v$Version on the $Channel channel, SHA-256 $Got checked"
     } finally {
       Remove-Item -Recurse -Force $Tmp
     }
@@ -247,6 +291,7 @@ console.log(newest.version)
         Invoke-Naima @('check')
       }
       Say "up to date? naima update --check; to update: naima update (docs: $Program/docs/guide/install.md#updating)"
+      Install-NaimaCommand
       return
     }
     if (-not (Test-Path $Program)) { Install-Program }
@@ -258,6 +303,7 @@ console.log(newest.version)
     }
     Invoke-Naima (@('init') + $Tracker)
     Invoke-Naima @('check')
+    Install-NaimaCommand
     $SetupPaths = Get-SetupPaths
     Write-Host @"
 
@@ -265,7 +311,7 @@ Naima is installed in $Root.
 
 Next:
   git add $SetupPaths; git commit -m "Track this project with Naima" -m "Naima-Setup: install"
-  function naima { deno run -A "`$(git rev-parse --show-toplevel)/naima-tracker/naima/naima.ts" @args }
+  naima hello     # in this project, or any other that uses Naima
 
 Agents: read $Program/skills/naima/SKILL.md
 "@

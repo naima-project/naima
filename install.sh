@@ -28,8 +28,11 @@
 # naima/docs/guide/install.md#bootstrap-a-project.
 #
 #   NAIMA_SOURCE           the repository (default: Naima's on GitHub)
-#   NAIMA_VERSION          the release to install, such as 1.2.0 (default: the newest from 1.1.0-beta.4 on, the first
-#                          built for archive installs; a pre-release only while no such stable release exists, or when named)
+#   NAIMA_CHANNEL          stable (the newest release proper) or beta (the newest pre-release or release, whichever is newer);
+#                          the project records it, and naima update follows it. Default: beta until a stable release at or
+#                          above 1.2.0 exists, stable from then on; a NAIMA_VERSION alone gives the channel its suffix shows
+#   NAIMA_VERSION          the release to install, such as 1.2.0 (default: the newest of the channel, from 1.1.0-beta.4 on,
+#                          the first built for archive installs)
 #   NAIMA_RELEASES         where the releases' assets are downloaded from (default: the source's releases on GitHub);
 #                          the archive is $NAIMA_RELEASES/download/v<version>/naima-<version>.tar.gz
 #   NAIMA_REF              install this branch or tag with git instead of a release, as for developing Naima:
@@ -133,11 +136,12 @@ sha256() {
 FIRST_ARCHIVE_RELEASE=1.1.0-beta.4
 
 # Which release is the newest, from the source's tags that git lists, picked by Deno: install.ps1 runs the same script.
-# Releases from FIRST_ARCHIVE_RELEASE on; the newest stable one, or, while no stable
-# one qualifies, the newest pre-release.
+# Releases from FIRST_ARCHIVE_RELEASE on. The channel: the one asked for, else beta while no stable release at or
+# above STABLE_DEFAULT_FROM exists (the same rule as defaultChannel in src/core/releases.ts), else stable. On beta the
+# newest of all, on stable the newest stable one. It prints the channel and the version, a space between.
 # BEGIN newest-release
 NEWEST_RELEASE=$(cat <<'EOF'
-const [source, floor] = Deno.args
+const [source, floor, asked, from] = Deno.args
 const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
 const compare = (a, b) => {
   const x = VERSION.exec(a), y = VERSION.exec(b)
@@ -168,25 +172,43 @@ const qualifying = new TextDecoder().decode(listed.stdout).split("\n")
   .map((tag) => ({ version: tag.replace(/^v/, ""), pre: VERSION.exec(tag)[4] !== undefined }))
   .filter((r) => compare(r.version, floor) >= 0)
 const stable = qualifying.filter((r) => !r.pre)
-const newest = (stable.length ? stable : qualifying).sort((a, b) => compare(b.version, a.version))[0]
+const channel = asked !== "auto" ? asked : (stable.some((r) => compare(r.version, from) >= 0) ? "stable" : "beta")
+const newest = (channel === "beta" ? qualifying : stable).sort((a, b) => compare(b.version, a.version))[0]
 if (!newest) Deno.exit(1)
-console.log(newest.version)
+console.log(channel + " " + newest.version)
 EOF
 )
 # END newest-release
 
+# The first version whose stable release makes stable the default channel (STABLE_DEFAULT_FROM in src/core/releases.ts).
+STABLE_DEFAULT_FROM=1.2.0
+
+# The channel and the newest version on it, as "<channel> <version>".
 newest_version() {
-  "$DENO" eval "$NEWEST_RELEASE" "$SOURCE" "$FIRST_ARCHIVE_RELEASE"
+  "$DENO" eval "$NEWEST_RELEASE" "$SOURCE" "$FIRST_ARCHIVE_RELEASE" "${CHANNEL:-auto}" "$STABLE_DEFAULT_FROM"
 }
 
 # The program from a release: the archive downloaded and checked, unpacked, and made a git clone at its commit.
 install_release() {
   command -v tar >/dev/null 2>&1 || die "tar is missing: it unpacks Naima's release; install it, then run this again"
+  CHANNEL=${NAIMA_CHANNEL:-}
+  case "$CHANNEL" in
+    "" | stable | beta) ;;
+    *) die "NAIMA_CHANNEL is stable or beta, not $CHANNEL" ;;
+  esac
   VERSION=${NAIMA_VERSION:-}
   if [ -z "$VERSION" ]; then
-    VERSION=$(newest_version) || die "cannot find a release of $SOURCE from $FIRST_ARCHIVE_RELEASE on: check the network, or name one with NAIMA_VERSION"
+    FOUND=$(newest_version) || die "cannot find a ${CHANNEL:-beta or stable} release of $SOURCE from $FIRST_ARCHIVE_RELEASE on: check the network, or name one with NAIMA_VERSION"
+    CHANNEL=${FOUND% *}
+    VERSION=${FOUND#* }
   fi
   VERSION=${VERSION#v}
+  if [ -z "$CHANNEL" ]; then
+    case "$VERSION" in
+      *-*) CHANNEL=beta ;;
+      *) CHANNEL=stable ;;
+    esac
+  fi
   NAME=$(basename "${SOURCE%.git}")
   ARCHIVE="$NAME-$VERSION.tar.gz"
   TMP=$(mktemp -d "${TMPDIR:-/tmp}/naima-install.XXXXXX")
@@ -228,8 +250,8 @@ install_release() {
     rm -rf "$PROGRAM"
     die "the files of $ARCHIVE are not those of v$VERSION: refused, nothing installed"
   fi
-  printf '{ "version": "%s", "sha256": "%s", "commit": "%s" }\n' "$VERSION" "$GOT" "$COMMIT" >"$PROGRAM/.git/naima-release.json"
-  say "installed release v$VERSION, SHA-256 $GOT checked"
+  printf '{ "version": "%s", "sha256": "%s", "commit": "%s", "channel": "%s" }\n' "$VERSION" "$GOT" "$COMMIT" "$CHANNEL" >"$PROGRAM/.git/naima-release.json"
+  say "installed release v$VERSION on the $CHANNEL channel, SHA-256 $GOT checked"
 }
 
 # The program: a release, unless a branch or tag is asked for, or the source publishes no releases.
@@ -275,10 +297,37 @@ Naima is installed in $ROOT.
 
 Next:
   git add $(setup_paths) && git commit -m "Track this project with Naima" -m "Naima-Setup: install"
-  alias naima='deno run -A "\$(git rev-parse --show-toplevel)/naima-tracker/naima/naima.ts"'
+  naima hello     # in this project, or any other that uses Naima
 
 Agents: read $PROGRAM/skills/naima/SKILL.md
 EOF
+}
+
+install_command() {
+  # The naima command, once for the user: a small script in ~/.local/bin that runs the Naima of the project it is typed in
+  # (that project's naima-tracker launcher, with its own locked Naima). Written only when absent or Naima's own.
+  bin="${NAIMA_BIN:-$HOME/.local/bin}"
+  cmd="$bin/naima"
+  if [ -e "$cmd" ] && ! grep -q "naima-tracker/naima.sh" "$cmd" 2>/dev/null; then
+    say "a naima command that is not Naima's is at $cmd: left as it is"
+    return 0
+  fi
+  mkdir -p "$bin" || { say "could not make $bin: no naima command installed"; return 0; }
+  cat > "$cmd" <<'SHIM'
+#!/bin/sh
+# naima: runs the Naima of the project this folder is in, through that project's own launcher (naima-tracker/naima.sh).
+root=$(git rev-parse --show-toplevel 2>/dev/null) || root=""
+if [ -n "$root" ] && [ -f "$root/naima-tracker/naima.sh" ]; then exec sh "$root/naima-tracker/naima.sh" "$@"; fi
+echo "naima: this folder is in no project that uses Naima. To install Naima in a project, from its folder:" >&2
+echo "    curl -fsSL https://naima-project.github.io/naima/install.sh | sh" >&2
+exit 2
+SHIM
+  chmod +x "$cmd"
+  case ":$PATH:" in
+    *":$bin:"*) say "the naima command is installed in $bin: type naima in any project that uses Naima" ;;
+    *) say "the naima command is installed in $bin, which is not on your PATH: add this line to your shell's profile (~/.zshrc or ~/.bashrc), then open a new terminal:"
+       say "    export PATH=\"$bin:\$PATH\"" ;;
+  esac
 }
 
 main() {
@@ -302,6 +351,7 @@ main() {
       naima check
     fi
     say "up to date? naima update --check; to update: naima update (docs: $PROGRAM/docs/guide/install.md#updating)"
+    install_command
     return 0
   fi
 
@@ -313,6 +363,7 @@ main() {
     *) naima init --tracker "$NAIMA_TRACKER" ;;
   esac
   naima check
+  install_command
   next_steps
 }
 

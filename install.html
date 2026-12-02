@@ -108,7 +108,7 @@
   <div>
     <h1>Use it now</h1>
   </div>
-  <p class="lead">NAIMA lives in a git repository: the folder that keeps your project and all its history. You don’t need to know git: your AI agent creates the repository if there is none yet, and installs NAIMA in it.</p>
+  <p class="lead">This page installs the 1.2 beta channel, which is updated often. 1.2.0 will be the first public release; from then on new installs get the stable channel, and beta stays available as a choice. NAIMA lives in a git repository: the folder that keeps your project and all its history. You don’t need to know git: your AI agent creates the repository if there is none yet, and installs NAIMA in it.</p>
 
   <section aria-labelledby="agent">
     <h2 id="agent">Ask your agent</h2>
@@ -137,6 +137,7 @@
       <pre><code id="ps">irm https://naima-project.github.io/naima/install.ps1 | iex</code></pre>
       <div class="tools"><button type="button" class="copy" data-copy="ps">Copy</button></div>
     </div>
+    <p class="note" style="margin-top: 14px">To install the stable channel instead, which today means the 1.1 line, set <code>NAIMA_CHANNEL=stable</code> before the command (in PowerShell, <code>$env:NAIMA_CHANNEL = 'stable'</code>). A project records its channel, and <code>naima update --channel stable</code> or <code>--channel beta</code> switches it later. When the install has finished, type <code>naima ui</code> in the project to open the dashboard.</p>
     <p class="note" style="margin-top: 14px">Then your agent runs <code>deno run -A naima-tracker/naima/naima.ts check</code> and works by NAIMA from the next session on. NAIMA writes only in its own folder, <code>naima-tracker/</code>, and one line in your agent’s instruction file, so everything it does is in git and can be undone.</p>
   </section>
 </main>

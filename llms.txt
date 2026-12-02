@@ -28,6 +28,10 @@ root with `git init`):
 1. Run the installer for this system:
    - macOS, Linux: `curl -fsSL https://naima-project.github.io/naima/install.sh | sh`
    - Windows (PowerShell): `irm https://naima-project.github.io/naima/install.ps1 | iex`
+   This installs the 1.2 beta channel, which is updated often; 1.2.0 will be
+   the first public release, and from then on the default is stable.
+   `NAIMA_CHANNEL=stable` (or `beta`) in the environment names the channel,
+   and `naima update --channel stable|beta` switches it later.
    If the installer stops saying "this project looks public", ask the owner
    once whether to keep the tracker private beside the code, recommending
    yes, and run it again with `NAIMA_TRACKER=private` (yes) or
@@ -51,4 +55,4 @@ root with `git init`):
 - The primer, every concept in the order a person meets it: https://github.com/naima-project/naima/blob/main/docs/guide/primer.md
 - The documentation: https://github.com/naima-project/naima/tree/main/docs
 - Code-quality metrics (complexity, duplication, coverage and more), per
-  commit, in a native window: `naima ui`
+  commit, in the window `naima ui` opens in a browser
