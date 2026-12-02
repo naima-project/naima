@@ -84,8 +84,12 @@ interface Show {
 /** How often an open UI says it is open, and looks for a show, in ms. */
 export const BEAT_MS = 2000
 export const POLL_MS = 400
-/** How old an open UI's file may be before the UI is taken as closed. */
-export const STALE_MS = 3 * BEAT_MS
+/**
+ * How old an open UI's file may be before the UI is taken as closed. A UI that stops removes its file, so this only
+ * matters for one that ended without saying so; it is wide enough that a UI on a loaded machine, whose beat comes
+ * late, is not taken as closed between two shows.
+ */
+export const STALE_MS = 5 * BEAT_MS
 
 const dirOf = (root: string): string | null => {
   const s = stateDir(root)
