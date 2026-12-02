@@ -48,7 +48,7 @@ export const hooksOf = (a: AgentAdapter): AgentHook[] =>
   [a.sessionStart, a.turnEnd, a.subagentStart, a.subagentTool, a.subagentStop, a.timeoutGuard].filter((h): h is AgentHook => h !== undefined)
 
 /** The program's launcher, from the project root, as a hook names it. */
-const programPath = (root: string, tracker: string): string => posixRelative(root, join(tracker, PROGRAM_DIR, "naima.ts"))
+export const programPath = (root: string, tracker: string): string => posixRelative(root, join(tracker, PROGRAM_DIR, "naima.ts"))
 
 /** What is missing for naima hello to run at every session start, each said with what adds it. */
 export function sessionStartGaps(root: string, tracker: string, config: SessionConfig): string[] {

@@ -144,7 +144,8 @@ import { shortOrId } from "./names.ts"
 import { apiFor, FETCHED } from "./plugins.ts"
 import { actionsAtSessionStart, atSessionStart, goalsAtSessionStart, greetingsAtSessionStart, offersAtSessionStart } from "./base.ts"
 import { installPluginHooks } from "./plugin-hooks.ts"
-import { committedLock as lockOfLastCommit, type SessionConfig, sessionStartGaps, startSessions, unfinishedUpdate } from "./session-start.ts"
+import { installWorkspaceHooks } from "./workspace-hooks.ts"
+import { committedLock as lockOfLastCommit, programPath, type SessionConfig, sessionStartGaps, startSessions, unfinishedUpdate } from "./session-start.ts"
 import { adapter, ADAPTERS, setupPaths } from "./adapters/index.ts"
 import { itemStore } from "./messages.ts"
 import {
@@ -1658,6 +1659,14 @@ async function hello(args: string[], opts: CliOptions, place: Located, io: IO): 
       if (dir) record(UPDATE_CHECK, dir, now(), outcome)
     } catch {
       // the tick's state cannot be written here: the next command's tick checks again
+    }
+  }
+  // A session that starts in a workspace folder above the project reads its hooks there: the sub-agent ones are put in them.
+  if (tool?.id === "claude-code") {
+    try {
+      lines.push(...installWorkspaceHooks(place.root, programPath(place.root, trackerOf(place.data)), process.env))
+    } catch {
+      // the workspace's settings cannot be read or written here: the next hello tries again
     }
   }
   // An update an older launcher started, and could not finish: what the next naima update writes.
