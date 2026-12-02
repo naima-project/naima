@@ -71,7 +71,7 @@ private data out before the first commit. Commit small, never force-push, never 
 ## 1. Have Deno
 
 Run `deno --version`. If it is missing, install it with its official installer, once per machine: `curl -fsSL https://deno.land/install.sh | sh`
-([installing](../../docs/guide/install.md#deno-once-per-machine)). The install page's [Deno by hand](../../docs/guide/install.md#deno-by-hand) does the same steps one by one, checking the download, for an
+([installing](../../docs/guide/install.md#deno-once-per-machine)). The [Deno by hand](../../docs/reference/install-internals.md#deno-by-hand) does the same steps one by one, checking the download, for an
 owner who prefers to see each of them; either way is right.
 
 ## 2. Have a project
@@ -79,7 +79,7 @@ owner who prefers to see each of them; either way is right.
 When the repository has `naima-tracker/naima-data/naima.json` but no `naima-tracker/naima/` (a fresh clone, a new worktree), run the launcher of any Naima at
 hand from inside the project — the main worktree's, or a shallow clone of the `source` that `naima.json` names, outside the project. The run clones the locked
 commit into the program by itself; a project that has its program is served only by its own launcher, so another project's launcher run by its path acts on that
-other project ([fresh clones and worktrees](../../docs/guide/install.md#fresh-clones-and-worktrees)).
+other project ([fresh clones and worktrees](../../docs/reference/install-internals.md#fresh-clones-and-worktrees)).
 
 When there is none and the work is to be tracked here:
 
@@ -135,7 +135,7 @@ its text says at once, in plain words, before going on. An urgent one says so. N
 them, then end the turn. `naima messages` lists what is waiting ([messages](../../docs/agents/messages.md)).
 
 A message whose id starts with `explained-` is a first-time explanation: Naima says in one sentence what a process did and why it helps the owner, once per project
-([explanations](../../docs/guide/explanations.md)). Relay it in the owner's terms, as short as it is, and add nothing. Some carry a question for the owner (the
+([explanations](../../docs/guide/messages.md#what-naima-tells-you-the-first-time)). Relay it in the owner's terms, as short as it is, and add nothing. Some carry a question for the owner (the
 backup of the project at the first landing, the strictness of model first at the first change with states): put it to them as it says, once. When the owner already
 knows Naima, uses its own terms, or says so, run `naima explanations off`, and tell them they can turn it on again with `naima explanations on`. `naima init` leaves you one
 line for the owner and the first commit, and nothing else to ask.

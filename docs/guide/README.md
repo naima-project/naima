@@ -7,65 +7,64 @@ command it runs. New words are in the [glossary](glossary.md). If you are new, r
 
 | Page                                             | What it gives you                                                                                                                                                                                                    |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Start here](naima-in-one-minute.md)             | what Naima is, how to install it, what to say to your agent, and how to open the dashboard                                                                                                                           |
-| [The basics](the-basics.md)                      | the three things to start with: set a goal, reach it in steps, publish                                                                                                                                               |
-| [Naima in ten minutes](naima-in-ten-minutes.md)  | what it does and how, from the everyday parts to the advanced ones, with no commands                                                                                                                                 |
-| [The primer](primer.md)                          | every concept (item, bug, todo, feature, epic, gate, milestone, evidence, the diary, claims) in the order you meet it, each with one example; read it first                                                          |
-| [How the project runs](how-the-project-runs.md)  | the [flow](glossary.md#flow) every piece of work follows (report, file, [triage](glossary.md#triage), claim, work, prove, close), then planning, [gates](glossary.md#gate), long work across sessions, and decisions |
-| [Working with AI agents](working-with-agents.md) | how to get an agent going, what to ask of it, and what it will ask of you                                                                                                                                            |
-| [Rules](rules.md)                                | the rules every project holds to, each marked as checked by Naima or kept by convention                                                                                                                              |
+| [Start here](naima-in-one-minute.md) | what Naima is and how to start |
+| [The basics](the-basics.md) | the three first things: set a goal, reach it, publish |
+| [Naima in ten minutes](naima-in-ten-minutes.md) | an overview with no commands |
+| [The primer](primer.md) | every concept in the order you meet it |
+| [How the project runs](how-the-project-runs.md) | the flow every piece of work follows |
+| [Working with AI agents](working-with-agents.md) | what to ask of an agent and what it asks of you |
+| [Rules](rules.md) | the rules every project holds to |
 
 ## Start
 
 | Page                               | What it gives you                                                                                                                             |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Tutorial](tutorial.md)            | from an empty repository to a closed bug, every command with its real output                                                                  |
-| [A second tutorial](tutorial-2.md) | the project running itself: a feature, the owner's go, a coordinator and a worker, a property proven by a verifier, a release gate that holds |
-| [Install](install.md)              | installing, the copy of Naima a project runs, keeping it aligned, the permissions                                                             |
+| [Tutorial](tutorial.md) | from an empty repository to a closed bug |
+| [A second tutorial](tutorial-2.md) | the project running itself, with a release gate |
+| [Install](install.md) | installing, and the copy of Naima a project runs |
 
 ## Everyday tasks
 
 | I want to…                                                                                                                          | Page                                                                                                  |
 | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| bring in the TODO.md or issue list the project already keeps                                                                        | [Adopt an existing board](adopt-an-existing-board.md)                                                 |
+| bring in the TODO.md or issues you already keep | [Adopt an existing board](adopt-an-existing-board.md) |
 | say something is broken                                                                                                             | [File a bug](file-a-bug.md)                                                                           |
 | handle an issue someone outside opened on GitHub                                                                                    | [Outside issues](outside-issues.md)                                                                   |
 | ask for something new                                                                                                               | [File a feature](file-a-feature.md)                                                                   |
 | set a rule only this project has                                                                                                    | [Write a project rule](write-a-project-rule.md)                                                       |
 | rank what is open                                                                                                                   | [Triage](triage.md)                                                                                   |
 | see where things stand                                                                                                              | [Read the board, the queue and the gates](read-the-board.md)                                          |
-| see the project in a window: the summary, the boards, each item with its evidence                                                   | [The Naima window](the-window.md)                                                                     |
-| group work, declare a release, give it a date                                                                                       | [Plan with epics, milestones and gates](plan-with-epics-milestones-and-gates.md)                      |
-| gather the questions that need time with me into a meeting, and record what we decide                                               | [Discussions and meetings](discussions-and-meetings.md)                                               |
-| run the first-commit checklist on a new project (language, modularity, data out of code)                                            | [Structuring a project from the start](structuring-a-project.md)                                      |
-| say what must hold, how it must behave, and what I decided                                                                          | [Plan with requirements, specifications and decisions](plan-with-requirements-specs-and-decisions.md) |
-| plan an analysis, a report or a figure, deliver it, and know when it is out of date                                                 | [Make and keep artifacts](artifacts.md)                                                               |
-| check what was built against what I decided, and record the findings and a verdict                                                  | [Audit what was built](audits.md)                                                                     |
-| keep what the project knows (facts, findings, hypotheses, lessons) with what each one rests on                                      | [Keep what the project knows](knowledge.md)                                                           |
-| have behaviour with states (a lifecycle, a protocol, a retry loop) designed from a model and checked over every order of events     | [Design with a model](design-with-a-model.md)                                                         |
-| study a model step by step: play its environment, branch, replay a path or a counterexample                                         | [Study a model in the Models tab](study-a-model.md)                                                   |
-| build a study of my own model by hand, with no agent: the stepper, the declaration, the observer and the view                       | [Write a study by hand](write-a-study-by-hand.md)                                                     |
-| leave agents working and come back to only my part                                                                                  | [What happens while you are away](while-you-are-away.md)                                              |
-| know why the agent I talk to starts a fresh session after a long day, and how to change when                                        | [When the coordinator's session gets long](handover.md)                                               |
-| run a benchmark or a batch that takes hours, here or on another machine, and clean up after it                                      | [Long work: run it, wait for it, clean up after it](long-work.md)                                     |
+| see the project in a window | [The Naima window](the-window.md) |
+| group work and declare a release | [Plan with epics, milestones and gates](plan-with-epics-milestones-and-gates.md) |
+| gather questions into a meeting and record decisions | [Discussions and meetings](discussions-and-meetings.md) |
+| start a new project on the right footing | [Structuring a project from the start](structuring-a-project.md) |
+| say what must hold and record decisions | [Plan with requirements, specifications and decisions](plan-with-requirements-specs-and-decisions.md) |
+| plan and deliver an analysis, report or figure | [Make and keep artifacts](artifacts.md) |
+| check what was built against what you decided | [Audit what was built](audits.md) |
+| keep facts and findings with what they rest on | [Keep what the project knows](knowledge.md) |
+| design behaviour with states from a checked model | [Design with a model](design-with-a-model.md) |
+| study a model step by step | [Study a model in the Models tab](study-a-model.md) |
+| build a study of your own model by hand | [Write a study by hand](write-a-study-by-hand.md) |
+| leave agents working and return to only your part | [What happens while you are away](while-you-are-away.md) |
+| know why a long session starts fresh | [When the coordinator's session gets long](handover.md) |
+| run work that takes hours, here or elsewhere | [Long work: run it, wait for it, clean up after it](long-work.md) |
 | prove a fix and close it                                                                                                            | [Prove and close](prove-and-close.md)                                                                 |
-| install the model checkers a plugin needs (mCRL2, Storm), here or on another machine                                                | [Tools: what a plugin needs, installed by Naima](tools.md)                                            |
-| know what may be announced, and keep the README true                                                                                | [Announce only what is true](announce.md)                                                             |
-| measure the work (test time, coverage, warnings, complexity), hold it to a budget, and see how the code's quality changes over time | [Metrics and budgets](metrics-and-budgets.md)                                                         |
-| see when each piece of work was planned, is expected and really ran, how far it drifted, and how far the forecasts can be trusted   | [Planned, expected and actual schedules](schedules.md)                                                |
+| install the model checkers a plugin needs | [Tools: what a plugin needs, installed by Naima](tools.md) |
+| know what may be announced | [Announce only what is true](announce.md) |
+| measure the work and hold it to a budget | [Metrics and budgets](metrics-and-budgets.md) |
+| compare planned, expected and actual schedules | [Planned, expected and actual schedules](schedules.md) |
 | work on several things at once                                                                                                      | [Work on several branches at once](several-branches.md)                                               |
-| own a project with other people, each with their own agents                                                                         | [Several people own a project](several-owners.md)                                                     |
-| work for a later goal on its own long-lived branch while the trunk finishes the current one                                         | [Development lines](lines.md)                                                                         |
-| keep the tracker private while the code is public                                                                                   | [Keep the tracker private](private-tracker.md)                                                        |
-| make sure a fix doesn't land without its test, or a change without its note                                                         | [Commit hooks and companion records](commit-hooks.md)                                                 |
+| own a project with other people | [Several people own a project](several-owners.md) |
+| work for a later goal on its own long-lived branch | [Development lines](lines.md) |
+| keep the tracker private while the code is public | [Keep the tracker private](private-tracker.md) |
+| stop a fix landing without its test | [Commit hooks and companion records](commit-hooks.md) |
 | move to a newer Naima                                                                                                               | [Update Naima](update-naima.md)                                                                       |
-| hear, during a long session, of a newer Naima, a long run that is due or an urgent message, and acknowledge one                     | [What Naima tells you while you work](messages.md)                                                    |
-| hear what Naima does for you, one plain sentence the first time each process happens, and turn that off                             | [What Naima tells you the first time](explanations.md)                                                |
+| hear of updates and due work during a session | [What Naima tells you while you work](messages.md) |
 | add a gate, weigh a check, switch a plugin off                                                                                      | [Configure the project](configure-the-project.md)                                                     |
-| take on a set of authored choices and rules, such as the UI stance, and keep it up to date                                          | [Stances](stances.md)                                                                                 |
+| take on a set of authored choices and rules | [Stances](stances.md) |
 | use a plugin a colleague gave me                                                                                                    | [Add a plugin someone gave you](add-a-plugin.md)                                                      |
-| write a plugin, or adopt Naima outside software                                                                                     | [Extending Naima](extending-naima.md)                                                                 |
-| track a paper's sections and a co-author's reviews                                                                                  | [Writing a paper: sections and reviews](paper-sections-and-reviews.md)                                |
+| write a plugin, or use Naima outside software | [Extending Naima](extending-naima.md) |
+| track a paper's sections and reviews | [Writing a paper: sections and reviews](paper-sections-and-reviews.md) |
 
 ## Look up
 
