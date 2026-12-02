@@ -189,7 +189,7 @@ do, the items the agents hold, and how many items closed a day lately. A click o
 When the goal has a development line, items already fixed on it are not counted as left. A line such as "195 fixed on the line · closes at the release" says how many,
 since they close on main only when the line lands.
 
-To show another goal, use "Current goal" under the river. It lists the goals that still have work left, in river order, and the choice is kept for the project in this
+To show another goal, use "Change goal" beside the goal's name at the top of Home, or "Current goal" under the river: both open the same menu. It lists the goals that still have work left, in river order, and the choice is kept for the project in this
 browser. Dragging the focus line or pointing at a goal on the map changes Home only while you look.
 
 A click on the ring turns the board over to a chart of how much of the goal was done over time, with a faint band ahead from the percent now to 100% at the expected
@@ -206,8 +206,10 @@ your choice for each project.
 **The river.** It shows time, with today near the left edge and the goals ahead drawn as rings with their dates, for example "1.2" over "26 Dec · in 5 weeks". A due date
 is a ring with a dot at its heart, a forecast date a dashed ring, and a date projected at the present pace a dotted ring. Long empty stretches are drawn shorter, with two
 small slashes. A missed goal has a red ring, named "overdue since 17 Nov". A closed goal is a small grey crown on the day it was released. Under the river you choose how much
-of the future it shows (a week, a month, a quarter, up to the next deadline or everything). Ctrl or Cmd with the wheel, or a pinch, zooms around the pointer. Dragging moves
-sideways through time, and up or down to zoom.
+of the future it shows (a week, a month, a quarter, up to the next deadline or everything). Ctrl or Cmd with the wheel, a pinch, a double-click, or the − and + beside the dates under it zoom, and a zoom never moves the start of the window: it opens at today and stays
+there, and a window you moved keeps the start you gave it. Dragging moves sideways through time, and up or down to zoom. Only that sideways drag, the marker of the goals
+missed or a window you choose changes where the window starts. Goals ahead stay in full colour unless the board shows a moment of the past.
+A click on a goal on the river shows its detail, with the goal's name; a second click on the same goal leaves it shown. The detail closes with its Close button or Escape.
 
 Commits on main are grey dots on one line, larger when they changed more lines. Each green lane under the line leads from today to the goal whose work the agents hold, named
 for example "4 agents towards 1.2". Meetings with a date stand on the river as two small rings. A click on one holds the meeting in the stage, one question at a time, and a
