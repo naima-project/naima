@@ -1,5 +1,17 @@
 # Installing and updating Naima
 
+Your coding agent installs and updates Naima for you. A coding agent is a program that reads and changes the files of a project and runs commands in its
+folder, such as Claude Code, Codex or Cursor. A chat window such as Claude in the browser cannot do it, because it cannot touch your files. A Claude
+subscription includes Claude Code (instructions at code.claude.com/docs). Open it in your project's folder, or in a new empty one, and say:
+
+- "Install Naima in this repository: https://github.com/naima-project/naima"
+- "Update Naima to the latest beta."
+- "Open Naima's dashboard."
+- "Use Naima to file a bug: the login page fails on an empty password."
+- "Use Naima to set a goal: a first public version by the end of January."
+
+If you want the commands, the rest of this page gives them, and `naima help` lists what Naima can do.
+
 This page explains how Naima gets into a project and how everyone working on that project ends up running the same version. An agent does all of this for you,
 and this page is what it follows, so you only need it if you want to see the steps or carry them out by hand. [The primer](primer.md) gives the overview of
 Naima itself. If you only want to update, see [update Naima](update-naima.md). Terms are defined in the [glossary](glossary.md).

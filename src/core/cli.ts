@@ -135,6 +135,7 @@ import {
   pageRules,
   rehearse,
   RULES_FIRST,
+  UI_LINE,
   versionOf,
   withCommit,
   withoutOptional,
@@ -699,6 +700,7 @@ async function init(args: string[], opts: CliOptions, data: string, io: IO): Pro
     sayLeft(startAgents(found.root, trackerOf(found.data), config, hooks, io).left, io)
     await setUp(found, opts, io)
     io.out(await nextStep(found, opts, io))
+    io.out(UI_LINE)
     return 0
   }
   const made = createData(resolve(data), opts)
@@ -726,6 +728,7 @@ async function init(args: string[], opts: CliOptions, data: string, io: IO): Pro
   const topic = await topicOffer(made.root, opts)
   if (topic) io.out(topic)
   io.out(await nextStep(place, opts, io))
+  io.out(UI_LINE)
   io.out(OWNER_LINE)
   return 0
 }
@@ -1760,7 +1763,7 @@ async function hello(args: string[], opts: CliOptions, place: Located, io: IO): 
   if (!waits && !decisions.length) lines.push(NOTHING_WAITS)
   // The banner first, read after the check: a fetch brings the tags that name the version.
   const head = bannerLine(me, lock)
-  const detail = [...lines, RULES_FIRST, ...offers, OFFERS, BASICS_OFFER]
+  const detail = [...lines, RULES_FIRST, ...offers, OFFERS, UI_LINE, BASICS_OFFER]
   // As a hook, the owner sees one line and the agent the rest, every command in it written as it runs here.
   if (tool?.greeting) {
     const shown = greetingLine(head, waits || decisions.length > 0, done)
@@ -1987,27 +1990,134 @@ async function guide(opts: CliOptions, data: string, io: IO): Promise<number> {
   return 0
 }
 
-function help(ctx: Context | null, data: string, io: IO): number {
-  io.out(`usage: naima [--data <dir>] <command> [args] [${ALLOW_PRIVATE} "<reason>"] [${REVISED} <checklist>]\n`)
-  const entry = cliCommands.filter((c) => c.name !== "help")
-  for (const c of entry) io.out(`  ${c.name.padEnd(10)} ${c.says}\n  ${"".padEnd(10)} naima ${c.usage}`)
+/** The edit distance between two words: how many single-letter changes turn one into the other. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min((next[j - 1] as number) + 1, (row[j] as number) + 1, (row[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1))
+    }
+    row = next
+  }
+  return row[b.length] as number
+}
+
+/** One line for a command that does not exist: the closest command when there is one, else where the commands are listed. */
+function unknownCommand(command: string, names: Iterable<string>): string {
+  let best: string | null = null
+  let nearest = Infinity
+  for (const n of names) {
+    const d = n.startsWith(command) || command.startsWith(n) ? 1 : distance(command, n)
+    if (d < nearest) [best, nearest] = [n, d]
+  }
+  const close = best !== null && nearest <= Math.max(1, Math.floor(command.length / 3))
+  return `unknown command "${command}" — ${close ? `did you mean "${best}"? ` : ""}naima help lists them`
+}
+
+/**
+ * The short help: what a new user wants first, in groups, one line per command. A command the groups do not name is
+ * listed by name under "everything else", so the list is always complete; `naima help <command>` has the full text.
+ */
+const HELP_GROUPS: { title: string; commands: [string, string][] }[] = [
+  {
+    title: "Start here",
+    commands: [
+      ["hello", "say hello: the version, what is waiting, what to do next"],
+      ["ui", "open the dashboard, in its window or in the browser"],
+      ["guide", "where the documentation is"],
+    ],
+  },
+  {
+    title: "Work",
+    commands: [
+      ["new", "open an item: a bug, a feature, a todo"],
+      ["list", "list the items, most urgent first"],
+      ["show", "print one item with its history and its links"],
+      ["open", "start work on items, in a worktree of its own"],
+      ["land", "put a finished branch on the trunk"],
+      ["verify", "run the verifiers and keep each run as evidence"],
+    ],
+  },
+  {
+    title: "Goals and releases",
+    commands: [
+      ["gates", "the goals of the project and what each still needs"],
+      ["plan", "the plan of a goal: open items, waves, critical path"],
+      ["line", "a branch of parallel development for one goal"],
+      ["beta", "what is shipped without proof, and the state of each proof"],
+    ],
+  },
+  {
+    title: "Project setup",
+    commands: [
+      ["init", "make this git repository a Naima project"],
+      ["update", "move Naima to a newer release, a version or a commit"],
+      ["plugin", "enable, disable or set a plugin"],
+      ["rules", "print the project's rules"],
+    ],
+  },
+]
+
+const HELP_WIDTH = 100
+
+/** Names wrapped to the width, each line indented by two spaces. */
+function wrapped(names: string[]): string[] {
+  const lines: string[] = []
+  let line = " "
+  for (const n of names) {
+    if (line.length + 1 + n.length > HELP_WIDTH) {
+      lines.push(line)
+      line = " "
+    }
+    line += ` ${n}`
+  }
+  return line.trim() ? [...lines, line] : lines
+}
+
+function help(ctx: Context | null, data: string, io: IO, args: string[] = []): number {
+  const loaded = new Map<string, Omit<Command, "run">>()
+  for (const c of cliCommands) if (c.name !== "help") loaded.set(c.name, c)
+  if (ctx) {
+    for (const c of ctx.registry.contributions("commands")) {
+      const cmd = c.value as Command
+      if (!cmd.hidden) loaded.set(shortOrId(ctx, "commands", c), cmd)
+    }
+  }
+  if (args.length) {
+    // naima help <command>: the full usage and explanation, as <command> --help prints them.
+    const cmd = loaded.get(args[0] as string) ?? (ctx?.registry.find<Command>("commands", args[0] as string)?.value)
+    if (!cmd || args.length > 1) throw new Error(unknownCommand(args.join(" "), loaded.keys()))
+    return commandHelp(cmd, io)
+  }
+  io.out(`usage: naima [--data <dir>] <command> [args]\n`)
+  const shown = new Set<string>()
+  for (const g of HELP_GROUPS) {
+    const rows = g.commands.filter(([name]) => loaded.has(name))
+    if (!rows.length) continue
+    io.out(`${g.title}:`)
+    for (const [name, says] of rows) {
+      shown.add(name)
+      io.out(`  ${name.padEnd(8)} ${says}`)
+    }
+    io.out("")
+  }
   if (!ctx) {
-    io.out(`\nno ${DATA_FILE} in ${data} — run naima init, or name the data with --data <dir>`)
+    io.out(`no ${DATA_FILE} in ${data} — run naima init, or name the data with --data <dir>`)
     return 0
   }
-  for (const c of ctx.registry.contributions("commands")) {
-    const cmd = c.value as Command
-    if (cmd.hidden) continue
-    const name = shortOrId(ctx, "commands", c)
-    io.out(`  ${name.padEnd(10)} ${cmd.says}\n  ${"".padEnd(10)} naima ${name === c.name ? cmd.usage : cmd.usage.replace(c.name, name)}`)
-  }
+  const rest = [...loaded.keys()].filter((n) => !shown.has(n))
+  io.out("Everything else:")
+  for (const line of wrapped(rest)) io.out(line)
+  io.out("")
+  io.out("The documentation: naima guide. One command in full: naima help <command> or naima <command> --help.")
   return 0
 }
 
 const isHelp = (command: string | undefined): boolean => !command || command === "help" || command === "--help" || command === "-h"
 
 /** `naima <command> --help`: the command's usage, what it does, its options and examples -- what the reference says of it. */
-function commandHelp(cmd: Command, io: IO): number {
+function commandHelp(cmd: Omit<Command, "run">, io: IO): number {
   io.out(`usage: naima ${cmd.usage}`)
   io.out(cmd.says)
   if (cmd.options?.length) {
@@ -2238,8 +2348,24 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
     // Launched, NAIMA_DATA is the data the launcher found from the same flag, resolved as Deno grants it.
     const given = opts.launched && opts.data ? opts.data : flag ?? opts.data
     const data = findData(opts.cwd, real(opts.programRoot), given)
+    // naima <command> --help (or -h) only prints that command's help: nothing is run, made, moved or written, whatever else is given.
+    // After a lone `--` the arguments belong to the command a run starts, not to naima.
+    const helpArgs = args.slice(0, args.includes("--") ? args.indexOf("--") : undefined)
+    if (command && command !== "help" && !command.startsWith("-") && (helpArgs.includes("--help") || helpArgs.includes("-h"))) {
+      const core = cliCommands.find((c) => c.name === command)
+      if (core) return commandHelp(core, io)
+      const at = locate(data)
+      if (!at) throw new Error(`no ${DATA_FILE} in ${data} — run naima init, or name the data with --data <dir>`)
+      const found = (await openProject(at, opts, io)).registry.find<Command>("commands", command)?.value
+      if (!found) {
+        throw new Error(unknownCommand(command, [
+          ...cliCommands.map((c) => c.name),
+          ...(await openProject(at, opts, io)).registry.contributions("commands").map((c) => c.name),
+        ]))
+      }
+      return commandHelp(found, io)
+    }
     if (command === "init") {
-      if (args.includes("--help") || args.includes("-h")) return commandHelp(cliCommands.find((c) => c.name === "init") as Command, io)
       const known = [
         "--write-excludes",
         "--write-agent-pointer",
@@ -2262,7 +2388,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
       place = locate(data)
     }
     if (!place) {
-      if (isHelp(command)) return help(null, data, io)
+      if (isHelp(command)) return help(null, data, io, command === "help" ? args : [])
       const folder = trackerOf(data)
       const top = readSiblingMarker(folder) ? toplevel(existing(folder)) : null
       if (top) throw new Error(missingTracker(nativePath(top), folder))
@@ -2332,7 +2458,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
       return await committingTracker(data, "stance", io, () => stanceCommand(args, opts, at, io))
     }
     const ctx = await openProject(place, opts, io)
-    if (isHelp(command)) return help(ctx, data, io)
+    if (isHelp(command)) return help(ctx, data, io, command === "help" ? args : [])
     if (ctx.sibling) {
       // Work on code branch X writes to tracker branch X: paired before any command reads or writes the tracker.
       try {
@@ -2350,7 +2476,9 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
     const { path: revised, rest: commandArgs } = revisedOption(unsigned)
     if (revised !== undefined) ctx.revised = revisedPath(revised, opts.cwd, ctx.root)
     const cmd = ctx.registry.find<Command>("commands", command as string)?.value
-    if (!cmd) throw new Error(`unknown command "${command}" — naima help`)
+    if (!cmd) {
+      throw new Error(unknownCommand(command as string, [...cliCommands.map((c) => c.name), ...ctx.registry.contributions("commands").map((c) => c.name)]))
+    }
     if (args.includes("--help") || args.includes("-h")) return commandHelp(cmd, io)
     // Who ordered what this command writes: --by on any command; a command that declares --by reads it too.
     const ordered = byOption(commandArgs, !!cmd.options?.some((o) => o.name === "--by"))
@@ -2405,7 +2533,10 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
     return EXIT.FAILED
   } catch (e) {
     if (!isInternal(e)) {
-      io.err(`naima: ${message(e)}`)
+      // A wrong option is one line: what is wrong, and where the command's options are.
+      const said = message(e)
+      const named = globalOptions(argv).rest[0]
+      io.err(`naima: ${named && /^(Unknown option|Option ')/.test(said) ? `${said} — naima ${named} --help` : said}`)
       return EXIT.USAGE
     }
     const name = e instanceof Error ? `${e.name}: ` : ""

@@ -13,8 +13,8 @@
 // properties say that two hellos never leave two UIs open and that a hello always returns.
 //
 // It is off where nobody looks: on CI, with NAIMA_NO_UI set, in a worker's worktree (a linked worktree of the clone)
-// or under NAIMA_DATA; and off by choice with the ui plugin's option atStart=false, or "atStart": false in the user's
-// <config>/naima/ui.json.
+// or under NAIMA_DATA; it is off unless asked: the ui plugin's option atStart=true, or "atStart": true in the user's
+// <config>/naima/ui.json, turns it on, and "atStart": false in that file keeps it off everywhere.
 
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -153,25 +153,29 @@ export function unregister(at: { dir: string; gen: number } | null, pid = proces
 
 const writeDirs = (dir: string): void => void mkdirSync(dir, { recursive: true })
 
-/** Why hello opens no UI here, or null when it may: CI, NAIMA_NO_UI, NAIMA_DATA, a worker's worktree, or the options. */
-export function offReason(root: string, env: Record<string, string | undefined>, projectOn: boolean, userOn: boolean): string | null {
+/**
+ * Why hello opens no UI here, or null when it may: CI, NAIMA_NO_UI, NAIMA_DATA, a worker's worktree, or the options.
+ * It opens only when asked: the project's option or the user's ui.json says true; the user's false wins.
+ */
+export function offReason(root: string, env: Record<string, string | undefined>, projectOn: boolean, userSays: boolean | undefined): string | null {
   if (env["NAIMA_NO_UI"]) return "NAIMA_NO_UI is set"
   if (env["CI"]) return "this is CI"
   if (env["NAIMA_DATA"]) return "NAIMA_DATA is set: an agent's run on another checkout's data"
-  if (!projectOn) return "the ui plugin's option atStart is false"
-  if (!userOn) return "the user's ui.json says atStart false"
+  if (userSays === false) return "the user's ui.json says atStart false"
+  if (!projectOn && userSays !== true) return "nothing asks for it: the ui plugin's option atStart is not true"
   const r = runGit(root, ["rev-parse", "--git-dir", "--git-common-dir"])
   const [gitDir, common] = r.ok ? r.out.split("\n") : []
   if (gitDir && common && gitDir !== common) return "this is a worktree of the clone, not its main checkout"
   return null
 }
 
-/** Whether the user's config leaves opening at a session start on: `{"atStart": false}` in <config>/naima/ui.json turns it off. */
-export function userAtStart(env: Record<string, string | undefined>, os: string): boolean {
+/** What the user's config says of opening at a session start: `{"atStart": true}` in <config>/naima/ui.json asks for it, false forbids it, anything else says nothing. */
+export function userAtStart(env: Record<string, string | undefined>, os: string): boolean | undefined {
   try {
-    return (JSON.parse(readFileSync(join(userConfigDir(env, os), "ui.json"), "utf8")) as { atStart?: unknown }).atStart !== false
+    const v = (JSON.parse(readFileSync(join(userConfigDir(env, os), "ui.json"), "utf8")) as { atStart?: unknown }).atStart
+    return typeof v === "boolean" ? v : undefined
   } catch {
-    return true
+    return undefined
   }
 }
 

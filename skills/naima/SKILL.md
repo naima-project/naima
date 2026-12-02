@@ -216,7 +216,7 @@ Read the rules before acting, then the flow that applies. They are plain files i
   trend, a table or a chart
 - [glossary](../../docs/guide/glossary.md): every term, defined once
 
-`naima help` lists the commands of the Naima in use; `naima summary` says where the project stands.
+`naima help` lists the commands of the Naima in use on one screen, and `naima help <command>` or `naima <command> --help` gives one in full; `naima summary` says where the project stands.
 
 ## 6. Report to Naima itself
 

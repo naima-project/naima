@@ -2,6 +2,25 @@
 
 **Website: [naima-project.github.io/naima](https://naima-project.github.io/naima/)**
 
+## Your agent runs Naima for you
+
+Naima works through a coding agent: a program that reads and changes the files of your project and runs commands in its folder. Claude Code, Codex and Cursor
+are coding agents. A chat window, such as Claude in the browser, is not, because it cannot touch your files. A Claude subscription includes Claude Code
+(instructions at code.claude.com/docs). Open it in your project's folder, or in a new empty folder, and say:
+
+> Install Naima in this repository: https://github.com/naima-project/naima
+
+After that you say what you want, in your own words, and name Naima so the agent knows what you mean:
+
+- "Update Naima to the latest beta."
+- "Open Naima's dashboard."
+- "Use Naima to file a bug: the login page fails on an empty password."
+- "Use Naima to set a goal: a first public version by the end of January."
+- "Ask Naima where the project stands."
+
+If you want the commands, `naima hello` greets you and says what waits, `naima ui` opens the dashboard, `naima help` lists the commands on one screen, and
+`naima <command> --help` explains one of them.
+
 Naima is for people who build software by asking an AI, and want what they
 built to keep working. You keep using the AI you already have. Naima gives it
 a way of working: it writes down what you asked for, tests every change before
@@ -31,14 +50,12 @@ Naima is in beta while version 1.1 is stabilized for its first public release.
 - **Not only software**: a data analysis checked by reproducible runs, a paper
   checked by reviews.
 
-You don't need to know git, code or project management. You need an AI agent
-that can run commands in your project's folder, such as the Code tab of the
-Claude desktop app, Claude Code, Codex or Cursor. Chat-only assistants and
-browser app builders can't install it.
+You don't need to know git, code or project management. Chat-only assistants
+and browser app builders can't install Naima, as said at the top.
 
 ## Install
 
-Open your AI agent in your project's folder, or in a new empty one, and ask
+Open your coding agent in your project's folder, or in a new empty one, and ask
 it:
 
 > Please install https://github.com/naima-project/naima in the root of this repository; create a repository at the root if missing.

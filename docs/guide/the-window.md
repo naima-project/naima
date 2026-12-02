@@ -28,12 +28,12 @@ then installing. It builds in Naima's folder of your caches (`~/Library/Caches/n
 compiles only what changed; the build's output is in `build.log` there. Run it again after updating Naima to install the app that goes with it. The app takes
 the project it shows from its first argument too, so `open -a Naima --args <project folder>` opens it on a project from the Finder's side.
 
-You rarely need to type it. When an agent session starts, `naima hello` opens the window on the project by itself, in the background, and its one-line greeting
-says so, with the address: the desktop app when it is installed (on macOS, Naima.app in an Applications folder), otherwise `naima ui` in a window of the
-system's webview. If a window is already open on the project, it is reused rather than opened a second time. It stays closed on CI, with `NAIMA_NO_UI` or
-`NAIMA_DATA` set, and in a worktree other than the clone's main checkout, so agents working in their own worktrees never open one. To turn it off for a project,
-run `naima plugin set ui atStart=false`; to turn it off for yourself everywhere, put `{"atStart": false}` in `ui.json` in your Naima config folder
-(`~/.config/naima/` on macOS and Linux).
+Ask your agent "open Naima's dashboard", or type `naima ui`. `naima hello` does not open it; its greeting says in one line that `naima ui` does. If you want the
+window opened at every session start, run `naima plugin set ui atStart=true` for a project, or put `{"atStart": true}` in `ui.json` in your Naima config folder
+(`~/.config/naima/` on macOS and Linux) for every project. It then opens in the background, and the greeting says so, with the address: the desktop app when it is
+installed (on macOS, Naima.app in an Applications folder), otherwise `naima ui` in a window of the system's webview. If a window is already open on the project, it
+is reused rather than opened a second time. It stays closed on CI, with `NAIMA_NO_UI` or `NAIMA_DATA` set, and in a worktree other than the clone's main checkout,
+so agents working in their own worktrees never open one. `{"atStart": false}` in `ui.json` keeps it closed everywhere.
 
 Each project has an app window of its own, and the app tells them apart. Its icon is the Naima logo (a rounded square, with the margin macOS icons have; a plain
 square on Windows and Linux). The window's title is the project's name, and the icon in the Dock (macOS) or the taskbar (Windows, Linux) carries a round badge

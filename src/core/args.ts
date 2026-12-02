@@ -20,7 +20,9 @@ export function parse(args: string[], flags: Flags = {}): Parsed {
     // flag missing its value: that is a mistake in the command line, not a bug, and
     // it is reported as a usage error rather than an internal one.
     const code = (e as { code?: unknown } | null)?.code
-    if (typeof code === "string" && code.startsWith("ERR_PARSE_ARGS_")) throw new NaimaError((e as Error).message, "usage")
+    if (typeof code === "string" && code.startsWith("ERR_PARSE_ARGS_")) {
+      throw new NaimaError((e as Error).message.replace(/\. To specify a positional argument.*$/s, ""), "usage")
+    }
     throw e
   }
 }

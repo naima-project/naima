@@ -1,5 +1,10 @@
 # The basics
 
+Your coding agent runs Naima for you, so you say what you want to it and it runs the commands. A coding agent is a program such as Claude Code, Codex or Cursor
+that works in your project's folder; a chat window in the browser is not one. Name Naima in what you say, for example "Update Naima to the latest beta",
+"Open Naima's dashboard", "Use Naima to file a bug: the login page fails on an empty password" or "Use Naima to set a goal: a first public version by the end of
+January". If you want the commands, `naima hello` greets you, `naima ui` opens the dashboard and `naima help` lists the rest.
+
 Naima can do a lot, but three things are enough to start with. You set a goal, you reach it in steps, and you publish what you made. This page explains each of
 them. Your agent does the work and keeps the records; you decide.
 

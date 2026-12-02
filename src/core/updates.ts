@@ -56,6 +56,9 @@ export const INTRODUCTION_BOLD = "**I'm Naima**, the No-guesswork Artificial Int
 /** What `naima hello` says when nothing waits on the owner's decision. */
 export const NOTHING_WAITS = "Nothing needs your decision."
 
+/** The one line that tells a new user how to open the dashboard; said by naima init and naima hello. */
+export const UI_LINE = "The dashboard: naima ui opens it, in a window or in the browser."
+
 /** The greeting's last line: the offer to explain what Naima can do, from the basics. */
 export const BASICS_OFFER =
   "If you like, I can explain what Naima can do, starting from the basics: set a goal, reach it in steps, publish (the basics page, listed by naima guide)."
