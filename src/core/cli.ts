@@ -54,6 +54,7 @@ import {
   naimaHooks,
   pairTracker,
   pointHooksPath,
+  pointSubmoduleHooksPaths,
   projectRootOf,
   readSiblingMarker,
   SIBLING_FILE,
@@ -2445,7 +2446,12 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
       // Said by the run that goes on, once: a held program at another commit than the lock runs as it is.
       if (held?.note && !PROMPTED.has(command ?? "")) io.err(held.note)
       // A fresh clone has the project's git hooks, committed, and not core.hooksPath, which git keeps per clone.
-      if (naimaHooks(place.data).length) { for (const line of pointHooksPath(place.root, place.data, { quietWhenSet: true })) io.err(`naima: ${line}`) }
+      // So has each submodule it checked out: the product's pushes from a worktree are read for private infrastructure like the rest.
+      if (naimaHooks(place.data).length) {
+        for (const line of [...pointHooksPath(place.root, place.data, { quietWhenSet: true }), ...pointSubmoduleHooksPaths(place.root, place.data)]) {
+          io.err(`naima: ${line}`)
+        }
+      }
     }
     // The commands the entry point runs itself answer --help as every other command does.
     const own = cliCommands.find((c) => c.name === command)

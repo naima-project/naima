@@ -263,6 +263,7 @@ export {
   workerTranscript,
 } from "./adapters/index.ts"
 export {
+  checkedOutSubmodules,
   CLI_TRAILER,
   cliCommitMessage,
   CODE_TRAILER,
@@ -277,6 +278,7 @@ export {
   pairedBranch,
   pairTracker,
   pointHooksPath,
+  pointSubmoduleHooksPaths,
   SIBLING_FILE,
   TRACKER_TRAILER,
   trackerChanges,

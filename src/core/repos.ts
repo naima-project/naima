@@ -223,6 +223,21 @@ export function pointHooksPath(root: string, data: string, opts: { quietWhenSet?
   ]
 }
 
+/** The submodules checked out in `root`, by path from it. */
+export function checkedOutSubmodules(root: string): string[] {
+  const out = gitOrNull(root, "ls-files", "--stage", "-z") ?? ""
+  return out.split("\0").filter((e) => e.startsWith("160000 ")).map((e) => e.slice(e.indexOf("\t") + 1)).filter((p) => existsSync(join(root, p, ".git")))
+}
+
+/**
+ * Point core.hooksPath of each submodule checked out in `root` at the data directory's hooks, where unset. A submodule is a clone
+ * of its own, and a worktree gets a fresh one with no setting: without it the product's pushes from a worker's worktree run no
+ * pre-push hook, and the check of commit messages never sees them. Returns what it did, a line each.
+ */
+export function pointSubmoduleHooksPaths(root: string, data: string): string[] {
+  return checkedOutSubmodules(root).flatMap((sub) => pointHooksPath(join(root, sub), data, { quietWhenSet: true }).map((l) => `${sub}: ${l}`))
+}
+
 /** Every hook name git runs: a stub of each that Naima does not write itself keeps the clone's own hook running. */
 export const GIT_HOOKS: readonly string[] = [
   "applypatch-msg",

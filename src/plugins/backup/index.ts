@@ -220,14 +220,23 @@ export function tooLarge(dir: string): { path: string; size: number }[] {
 export function findGh(world: BackupWorld, gh: GhDeclaration): string | null {
   const file = programFile("gh", world.os)
   for (const d of (world.env["PATH"] ?? "").split(delimiter)) {
-    if (d && existsSync(join(d, file))) return join(d, file)
+    if (d && seen(join(d, file))) return join(d, file)
   }
   const dir = toolsDir(world.env, world.os)
   const source = gh.platforms[platformKey(world.os, world.arch)]
   if (!dir || !source || "unavailable" in source) return null
   const root = installDirOf(dir, gh)
   const path = join(root, source.bin, file)
-  return existsSync(join(root, RECEIPT)) && existsSync(path) ? path : null
+  return seen(join(root, RECEIPT)) && seen(path) ? path : null
+}
+
+/** Whether a file is there; false for one the launcher's fence does not let this program look at, which only running it can tell. */
+function seen(path: string): boolean {
+  try {
+    return existsSync(path)
+  } catch {
+    return false
+  }
 }
 
 function subjectOf(ctx: Context, repo: string | undefined): Subject {

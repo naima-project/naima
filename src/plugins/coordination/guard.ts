@@ -34,6 +34,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import {
   bool,
+  checkedOutSubmodules,
   CLI_TRAILER,
   type Command,
   type Context,
@@ -331,11 +332,7 @@ export function projectGuardHook(ctx: Context): string {
 const hookFile = (ctx: Context): string => join(ctx.trackerRoot, HOOKS_DIR, GUARD_HOOK)
 const pushHookFile = (ctx: Context): string => join(ctx.trackerRoot, HOOKS_DIR, PUSH_HOOK)
 
-/** The submodules checked out in `root`, by path from it. */
-function submodulesOf(root: string): string[] {
-  const out = gitOrNull(root, "ls-files", "--stage", "-z") ?? ""
-  return out.split("\0").filter((e) => e.startsWith("160000 ")).map((e) => e.slice(e.indexOf("\t") + 1)).filter((p) => existsSync(join(root, p, ".git")))
-}
+const submodulesOf = checkedOutSubmodules
 const hooksPathOf = (ctx: Context): string => `${posixRelative(ctx.root, ctx.trackerRoot) || "."}/${HOOKS_DIR}`
 /** Whether the guard itself is in the hooks folder, not absent nor the stub that only runs the clone's own hook. */
 const hasGuard = (ctx: Context): boolean => existsSync(hookFile(ctx)) && readFileSync(hookFile(ctx), "utf8").includes(MARK)
