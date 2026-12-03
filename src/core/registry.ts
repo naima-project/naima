@@ -18,6 +18,7 @@
 import { deepFreeze, FrozenMap, FrozenSet } from "./collections.ts"
 import { inOrder } from "./format.ts"
 import { contributionsOf, migrationsOf } from "./manifest.ts"
+import { isProgramName } from "./program-name.ts"
 import { CORE_POINTS, MANIFEST_KEYS } from "./points.ts"
 import { vocabulary } from "./vocabulary.ts"
 import type { Check, Command, Contribution, ExtensionPoint, Plugin, RankTerm, Registry, Severity, SummarySection, View, WriteHook } from "./types.ts"
@@ -67,9 +68,7 @@ function runsRefusal(c: unknown): string | null {
   if (!Array.isArray(runs)) {
     return "declares runs that is not a list of programs"
   }
-  // A space is allowed only inside an absolute path (a Windows home such as C:\Users\Ada Lovelace\.deno\bin\deno.exe); a command line such as "deno --allow-all" is not a program.
-  const absolute = /^(?:[A-Za-z]:[\\/]|\/|\\\\)(?!.*\s-)[^,]+$/
-  const bad = runs.find((tool) => typeof tool !== "string" || !(/^[^\s,]+$/.test(tool) || absolute.test(tool)))
+  const bad = runs.find((tool) => !isProgramName(tool))
   return bad === undefined
     ? null
     : `runs ${JSON.stringify(bad)}: a program is named by one word or an absolute path, with no comma, and no space unless in an absolute path`

@@ -52,6 +52,7 @@ import { PROJECTS_ENV, rememberProject, switchTarget, UI_SWITCH, UI_SWITCH_ENV, 
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs"
 import { buildDir, desktopAppDirs, installedApp } from "./plugins/ui/desktop.ts"
 import { commandDir } from "./core/command.ts"
+import { isProgramName } from "./core/program-name.ts"
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
@@ -642,7 +643,7 @@ function declaredRuns(entry: string, cwd: string, read: string, write: string, e
   if (!r.success) return []
   try {
     const list: unknown = JSON.parse(new TextDecoder().decode(r.stdout))
-    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string" && /^[^\s,]+$/.test(x)) : []
+    return Array.isArray(list) ? list.filter((x): x is string => isProgramName(x)) : []
   } catch {
     return []
   }

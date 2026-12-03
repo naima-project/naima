@@ -44,6 +44,7 @@ import {
 } from "../../core/api.ts"
 import type { TestFormat, TestResult } from "./formats.ts"
 import { SUITE_PRESETS } from "./presets.ts"
+import { isProgramName } from "../../core/program-name.ts"
 
 /** What a run of a command left: what a metric's kind and a suite's format read. */
 export interface RunOutput {
@@ -85,12 +86,12 @@ export function runCommand(program: string, args: string[], cwd: string): RunOut
   }
 }
 
-/** A command as a configuration gives it: a list, the program first, with no space or comma in the program. */
+/** A command as a configuration gives it: a list, the program first, named as a contribution's `runs` names one. */
 export function checkCommand(at: string, key: string, raw: unknown): void {
   if (!Array.isArray(raw) || !raw.length || !raw.every((w) => typeof w === "string" && w.length)) {
     throw new Error(`${at}: ${key} is the command as a list, the program first: ["deno", "task", "test"]`)
   }
-  if (!/^[^\s,]+$/.test(raw[0] as string)) throw new Error(`${at}: the program, ${JSON.stringify(raw[0])}, has a space or a comma`)
+  if (!isProgramName(raw[0])) throw new Error(`${at}: the program, ${JSON.stringify(raw[0])}, has a comma, or a space and is not an absolute path`)
 }
 
 export interface SuiteConfig {
