@@ -4,7 +4,6 @@
 // A failed run blocks the gate through the record and files, or updates, a bug.
 import {
   type CheckpointRecord,
-  checkpointRef,
   type CheckpointRun,
   type CheckpointRunSpec,
   checkpointTrunkRef,
