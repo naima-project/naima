@@ -85,7 +85,7 @@ function hostLine(ctx: Context, host: string, tip: string, command: string): str
     h,
     tip,
     lowPriority(command, windows),
-    tracker && !tracker.startsWith("..") ? { trackerDir: tracker, source: lockSource(ctx, tip, tracker) } : {},
+    tracker && !tracker.startsWith("..") ? { trackerDir: tracker, ...sourceOf(ctx, tip, tracker) } : {},
   )
 }
 
@@ -98,6 +98,11 @@ function lockSource(ctx: Context, tip: string, tracker: string): string | undefi
   } catch {
     return undefined
   }
+}
+
+const sourceOf = (ctx: Context, tip: string, tracker: string): { source?: string } => {
+  const source = lockSource(ctx, tip, tracker)
+  return source ? { source } : {}
 }
 
 /** Start one run through `naima run`; its record, started or failed at once. */
