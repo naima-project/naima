@@ -223,6 +223,7 @@ export function scrubRecord<T extends Partial<CheckpointRecord>>(r: T): T {
     ...r,
     ...(r.ran ? { ran: r.ran.map(clean) } : {}),
     ...(r.failed ? { failed: r.failed.map(clean) } : {}),
+    ...(r.results ? { results: r.results.map((x) => ({ ...x, ...(x.why ? { why: x.why.map(clean) } : {}) })) } : {}),
     ...(r.runs ? { runs: r.runs.map((x) => ({ ...x, what: clean(x.what), ...(x.why !== undefined ? { why: clean(x.why) } : {}) })) } : {}),
   }
 }
