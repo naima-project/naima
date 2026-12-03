@@ -12,8 +12,8 @@ commit. By hand, use the commands in [fresh clones and worktrees](#fresh-clones-
 ## Data discovery
 
 `naima` finds its data directory from `--data <dir>`, then `NAIMA_DATA`, then the folder `naima-data` next to the program directory. If that folder is missing,
-the program creates it on its first run, as `init` does, but only inside a git work tree. So a plain `git clone` of Naima into `naima-tracker/naima/` followed
-by any `naima` command gives the same result as the installer.
+the program creates it on its first run, as `init` does, but only inside a git work tree. So a plain `git clone` of Naima into `naima-tracker/naima/`
+followed by any `naima` command gives the same result as the installer.
 
 ## The clone
 
@@ -56,8 +56,8 @@ tests.
 The installer, and `naima hello` when the command is missing, also install a `naima` command once, without administrator rights: a small script in
 `~/.local/bin` on macOS and Linux (the installer prints the line to add to your profile when that folder is not on your PATH), and `naima.cmd` in
 `%LOCALAPPDATA%\Programs\naima` on Windows, which is added to your PATH. A `naima` command that is not Naima's is left alone. Typed in a project that uses
-Naima, it runs that project's own launcher, so each project keeps the Naima its lock names. The rest of the documentation writes `naima <command>`. Without the
-command, `sh naima-tracker/naima.sh <command>` (on Windows `naima-tracker\naima.cmd <command>`) is the same.
+Naima, it runs that project's own launcher, so each project keeps the Naima its lock names. The rest of the documentation writes `naima <command>`.
+Without the command, `sh naima-tracker/naima.sh <command>` (on Windows `naima-tracker\naima.cmd <command>`) is the same.
 
 ## The agent-harness entry point
 
@@ -75,19 +75,19 @@ line".
 ### Running naima hello at every session start
 
 An agent may still skip that line. For tools that can run a command when a session starts, an adapter installs a session-start hook running `naima hello`, so
-its greeting reaches you and the agent before the first message. For tools that can also run a command when the agent ends its turn, it installs a turn-end hook
-that runs Naima's tick, so you see what Naima has for you during a long session (a newer Naima, a long run that is due, an urgent message). The hook never makes
-the model run again ([what Naima tells you while you work](../guide/messages.md)). Naima works with any agent. An adapter only knows how one tool is configured.
+its greeting reaches you and the agent before the first message. For tools that can also run a command when the agent ends its turn, it installs a turn-end
+hook that runs Naima's tick, so you see what Naima has for you during a long session (a newer Naima, a long run that is due, an urgent message). The hook never
+makes the model run again ([what Naima tells you while you work](../guide/messages.md)). Naima works with any agent. An adapter only knows how one tool is configured.
 
 | Tool        | Its id in `agents` | Hooks                                                                                                                                                                                                                                                                                                                                                                                                                        | Where                                                                                        |
 | ----------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Claude Code | `claude-code`      | a `SessionStart` hook running `sh "$CLAUDE_PROJECT_DIR/naima-tracker/naima.sh" hello --hook claude-code`, whose greeting Claude Code shows you directly as one line, with the rest, and every command written as it runs in the project, given to the agent; and a `Stop` hook running a small shell script shipped with Naima, which starts Naima only when something can be due and then has the agent tell you what it is | `.claude/settings.json`, merged into what the file holds: every other setting and hook stays |
 
 Claude Code also gets three hooks on sub-agents, so that every sub-agent has the project's rules before it acts
-([sub-agents get the rules too](../agents/read-the-project-rules.md#sub-agents-get-the-rules-too)). A `SubagentStart` hook runs
-`naima subagent --hook claude-code`, which puts the rules in the sub-agent's context. A `PreToolUse` hook on Bash, Write, Edit, MultiEdit and NotebookEdit runs
-a small script shipped with Naima, which holds a sub-agent's call until it has the rules. A `SubagentStop` hook runs the same script and only logs a sub-agent
-that never had them. Cursor, GitHub Copilot and Gemini CLI have no sub-agent hooks, so there a worker's brief has to tell it to read the rules.
+([sub-agents get the rules too](../agents/read-the-project-rules.md#sub-agents-get-the-rules-too)). A `SubagentStart` hook runs `naima subagent --hook claude-code`,
+which puts the rules in the sub-agent's context. A `PreToolUse` hook on Bash, Write, Edit, MultiEdit and NotebookEdit runs a small script shipped with Naima,
+which holds a sub-agent's call until it has the rules. A `SubagentStop` hook runs the same script and only logs a sub-agent that never had them. Cursor,
+GitHub Copilot and Gemini CLI have no sub-agent hooks, so there a worker's brief has to tell it to read the rules.
 
 `naima init` installs the hooks of each tool the project uses: the tools `agents` in `naima.json` names, or, without it, the tools whose files the project holds
 (Claude Code's `CLAUDE.md` or `.claude/`) and the tool Naima is running inside. The `Stop` hook also reminds the agent, once, to file what you settled when a
@@ -96,15 +96,14 @@ and the hook to add by hand is printed.
 
 `naima update` adds whatever is missing to a project set up before, and says each thing it writes outside `naima-tracker/` in one sentence. These files go in
 the update's commit. An update started by a version whose launcher doesn't allow them asks to be run once more
-([update](../guide/update-naima.md#when-the-update-asks-to-be-run-once-more)). `naima check` notes a missing line and each tool whose hooks are missing or out
-of date.
+([update](../guide/update-naima.md#when-the-update-asks-to-be-run-once-more)). `naima check` notes a missing line and each tool whose hooks are missing or out of date.
 
 ### The committed launchers
 
 Every hook, the entry-file line and Git's hooks run Naima through a launcher committed in `naima-tracker/`: `naima.sh` on macOS and Linux (and under Git Bash on
-Windows, where it hands over to `naima.ps1`), and `naima.cmd`, which runs `naima.ps1`, on Windows. `naima init` writes the three files, `naima update` rewrites
-them when the program holds a newer copy, and `naima check` notes one that is missing or edited by hand. CRLF line endings from `core.autocrlf` count as current
-for `naima.ps1` and `naima.cmd`. `naima.sh` must keep LF.
+Windows, where it hands over to `naima.ps1`), and `naima.cmd`, which runs `naima.ps1`, on Windows. `naima init` writes the three files, `naima update`
+rewrites them when the program holds a newer copy, and `naima check` notes one that is missing or edited by hand. CRLF line endings from `core.autocrlf` count
+as current for `naima.ps1` and `naima.cmd`. `naima.sh` must keep LF.
 
 When Deno and the program are both there, the launcher runs Naima and says nothing. A fresh clone or a machine set up from scratch has neither, because the
 program is gitignored. The launcher then repairs both and says each repair in one line on standard error:
@@ -122,15 +121,15 @@ archive, checked against the checksum in `naima.json` and the commit its tag nam
 ## Fresh clones and worktrees
 
 A fresh clone of a project that uses Naima has `naima-data/` but no `naima/`. Any command through the committed launcher, such as
-`sh naima-tracker/naima.sh check`, restores it. Running the installer again also works, as does this command from the tracker's own `README.md`, followed by any
-`naima` command, which aligns the clone with the lock:
+`sh naima-tracker/naima.sh check`, restores it. Running the installer again also works, as does this command from the tracker's own `README.md`, followed by
+any `naima` command, which aligns the clone with the lock:
 
 ```sh
 git clone <source> naima-tracker/naima
 ```
 
-A new [worktree](../guide/glossary.md#worktree) is the same case. `naima open` makes its program a local clone of the current one (`git clone --local`, then a
-checkout of the lock), so opening a worktree never touches the network.
+A new [worktree](../guide/glossary.md#worktree) is the same case. `naima open` makes its program a local clone of the current one (`git clone --local`, then a checkout
+of the lock), so opening a worktree never touches the network.
 
 A launcher run by its path from inside another project serves that project only while it has no program of its own, and then clones the program there at the
 lock. Once that project has a program, the launcher always serves its own project, wherever it is run from.
@@ -138,13 +137,13 @@ lock. Once that project has a program, the launcher always serves its own projec
 ## Every run aligns the program
 
 Before anything else, every run makes `naima-tracker/naima/` match the `source` and `commit` in `naima.json`. It clones the program if it is missing and checks
-out the locked commit if another one is checked out. So a fresh clone, a new worktree, a colleague and CI all run the same Naima. If the project has no program
-yet, it has no launcher either: run the launcher of any Naima you have, such as the main worktree's, from inside the project.
+out the locked commit if another one is checked out. So a fresh clone, a new worktree, a colleague and CI all run the same Naima. If the project has no
+program yet, it has no launcher either: run the launcher of any Naima you have, such as the main worktree's, from inside the project.
 
 - **It never overwrites work.** A clone changed in place is refused. Publish the change as a fork and set `source` ([modifying Naima](#modifying-naima)).
 - **It refuses a commit it can't reach**, naming the source and the commit, as with a rewritten history or a deleted fork.
-- **It mirrors the source's tags.** A release is checked against its archive's checksum, the commit the archive records and that commit's files, never against a
-  tag in the program.
+- **It mirrors the source's tags.** A release is checked against its archive's checksum, the commit the archive records and that commit's files, never against
+  a tag in the program.
 - **It needs the network once per commit and machine**, to fetch the commit. It says so in one line when nothing is reachable. A commit already checked out
   somewhere on this disk needs no network ([offline](../guide/install.md#offline)).
 - **It repairs the program, and says so.** Deleted files are restored from git. A clone git can't read is moved aside, never deleted, and cloned again. Each
@@ -161,15 +160,15 @@ yet, it has no launcher either: run the launcher of any Naima you have, such as 
   `naima update --check` still answers meanwhile.
 - **It checks signatures, if asked to.** With `"verify": "signed"` in `naima.json`, a commit is run or updated to only if `git verify-commit` verifies it with
   the keys git trusts (gpg, or ssh with `gpg.ssh.allowedSignersFile`). Otherwise it is refused and the program stays where it was.
-- **It leaves a worktree that differs from the trunk alone** ([below](#worktrees-and-the-lock)). In the main checkout, a program that is a link is never moved,
-  and every run says when it is not at the lock.
+- **It leaves a worktree that differs from the trunk alone** ([below](#worktrees-and-the-lock)). In the main checkout, a program that is a link is never
+  moved, and every run says when it is not at the lock.
 - **It never pulls.** Only `naima update` asks the source for anything, since running whatever lands on a branch would be a supply chain risk.
 
 ## Worktrees and the lock
 
 Each worktree runs the Naima its own lock names, in its own clone. A worktree whose branch predates the trunk's last `naima update` runs the older Naima until
-the trunk is merged into it. A worktree whose `naima-tracker/naima` is a symbolic link shares another checkout's clone, and aligning it would move that clone to
-the worktree's lock.
+the trunk is merged into it. A worktree whose `naima-tracker/naima` is a symbolic link shares another checkout's clone, and aligning it would move that clone
+to the worktree's lock.
 
 In both cases Naima moves nothing. `naima hello`, `naima verify` and `naima run` print a prompt instead, ready to paste into a conversation on the main
 checkout, naming the worktree, its branch and the two Naimas, with what to do:
@@ -187,25 +186,28 @@ A worktree made with `naima open` has a clone of its own at the trunk's lock, so
 
 Change Naima on a full checkout of `main`, never in `naima-tracker/naima/`, where alignment refuses local changes. Publish your change as a fork, then set
 `source` in `naima.json` to the fork and `commit` to your commit (or run `naima update` once the fork's `main` has it). The whole team then runs that fork at
-that commit. A plugin of your own lives in the fork's `naima/`, and `plugins` names it by its path there. Without a fork, a plugin can live in the project or in
-its own git repository, pinned by its hash or commit ([third-party plugins](../guide/config.md#third-party-plugins)). The data stays compatible as long as the
-fork keeps [the format](../reference/format.md). Improvements go back through pull requests.
+that commit. A plugin of your own lives in the fork's `naima/`, and `plugins` names it by its path there. Without a fork, a plugin can live in the project or
+in its own git repository, pinned by its hash or commit ([third-party plugins](../guide/config.md#third-party-plugins)). The data stays compatible as long as the fork
+keeps [the format](../reference/format.md). Improvements go back through pull requests.
 
 ## Other runtimes
 
 The code uses only standard APIs that Deno, Node and Bun share, and has no dependencies. Its tests run on all three on macOS and Linux, not on Windows. Deno is
-the documented runtime because of its permissions. Run directly with Node or Bun (`node naima-tracker/naima/src/cli.ts <command>`), Naima works on the data, but
-it doesn't align or update, and nothing restricts what it can do. Node runs the TypeScript source from version 22.18 or 23.6, and from 22.6 to 22.17 with
+the documented runtime because of its permissions. Run directly with Node or Bun (`node naima-tracker/naima/src/cli.ts <command>`), Naima works on the data,
+but it doesn't align or update, and nothing restricts what it can do. Node runs the TypeScript source from version 22.18 or 23.6, and from 22.6 to 22.17 with
 `node --experimental-strip-types`. An older Node, or one built without TypeScript support, cannot run it.
 
 ## Deno by hand
 
-Naima runs on Deno, one program. To install it yourself, for your user only and without administrator rights, do what Deno's own installers
-(`deno.land/install.sh`, `deno.land/install.ps1`) do: download the zip of the latest release into `~/.deno/bin`, unpack it there, and put that folder on your
-`PATH`.
+Naima runs on Deno, one program. To install it yourself, for your user only
+and without administrator rights, do what Deno's own installers
+(`deno.land/install.sh`, `deno.land/install.ps1`) do: download the zip of the
+latest release into `~/.deno/bin`, unpack it there, and put that folder on
+your `PATH`.
 
-**macOS and Linux**, in a terminal. Pick the line for your machine, then run the rest (`unzip` is needed; `sudo apt install unzip` on Debian or Ubuntu if it is
-missing):
+**macOS and Linux**, in a terminal. Pick the line for your machine, then run
+the rest (`unzip` is needed; `sudo apt install unzip` on Debian or Ubuntu if
+it is missing):
 
 ```sh
 target=aarch64-apple-darwin          # macOS, Apple silicon (M1 and later)
@@ -224,16 +226,19 @@ chmod +x "$HOME/.deno/bin/deno"
 rm "$HOME/.deno/bin/deno.zip"
 ```
 
-Then add this line to your shell's startup file (`~/.zshrc` on macOS, `~/.bashrc` on most Linux systems) and open a new terminal:
+Then add this line to your shell's startup file (`~/.zshrc` on macOS,
+`~/.bashrc` on most Linux systems) and open a new terminal:
 
 ```sh
 export PATH="$HOME/.deno/bin:$PATH"
 ```
 
-(The installer writes the same line into `~/.deno/env` and adds `. "$HOME/.deno/env"` to `~/.profile`, `~/.bashrc` and `~/.zshrc`.)
+(The installer writes the same line into `~/.deno/env` and adds
+`. "$HOME/.deno/env"` to `~/.profile`, `~/.bashrc` and `~/.zshrc`.)
 
-**Windows**, in PowerShell (Windows 10 version 1709 or later, which ships `curl.exe` and `tar.exe`). The installer always takes the x86_64 build, which Windows
-on ARM runs emulated:
+**Windows**, in PowerShell (Windows 10 version 1709 or later, which ships
+`curl.exe` and `tar.exe`). The installer always takes the x86_64 build, which
+Windows on ARM runs emulated:
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -257,8 +262,9 @@ if (($Path -split ';') -notcontains $BinDir) {
 if (($Env:Path -split ';') -notcontains $BinDir) { $Env:Path += ";$BinDir" }
 ```
 
-Saved as a `.ps1` file and run rather than pasted, the script needs `powershell -ExecutionPolicy Bypass -File <file>`. Run twice, it adds nothing to the `PATH`
-the second time.
+Saved as a `.ps1` file and run rather than pasted, the script needs
+`powershell -ExecutionPolicy Bypass -File <file>`. Run twice, it adds nothing
+to the `PATH` the second time.
 
 **Check it**, in a new terminal:
 
@@ -266,6 +272,9 @@ the second time.
 deno --version
 ```
 
-It prints `deno 2.x.y` and the versions of V8 and TypeScript. If it says `command not found`, the new `PATH` is not read yet: open a new terminal, or run
-`~/.deno/bin/deno --version` (`& "$Home\.deno\bin\deno.exe" --version` on Windows) to see that Deno itself works. The steps above already compare the download
-with the sha256 Deno publishes in `https://dl.deno.land/release/<version>/deno-<target>.zip.sha256sum` before unpacking it, and stop if they differ.
+It prints `deno 2.x.y` and the versions of V8 and TypeScript. If it says
+`command not found`, the new `PATH` is not read yet: open a new terminal, or
+run `~/.deno/bin/deno --version` (`& "$Home\.deno\bin\deno.exe" --version` on
+Windows) to see that Deno itself works. The steps above already compare the download with the sha256 Deno publishes in
+`https://dl.deno.land/release/<version>/deno-<target>.zip.sha256sum` before
+unpacking it, and stop if they differ.

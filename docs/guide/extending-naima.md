@@ -1,7 +1,7 @@
 # Extending Naima: writing a plugin
 
-This page is for programmers who want Naima to do something specific to their project: a new [item](glossary.md#item) type, a field, a check, a command or a way
-of proving something. To use a [plugin](glossary.md#plugin) someone else wrote, see [add a plugin someone gave you](add-a-plugin.md). Terms are in the
+This page is for programmers who want Naima to do something specific to their project: a new [item](glossary.md#item) type, a field, a check, a command or a
+way of proving something. To use a [plugin](glossary.md#plugin) someone else wrote, see [add a plugin someone gave you](add-a-plugin.md). Terms are in the
 [glossary](glossary.md).
 
 Almost everything in Naima is a plugin. The eight that ship with it ([first-party](glossary.md#first-party-plugin): `trackers`, `coordination`, `triage`,
@@ -18,8 +18,8 @@ declare new extension points too. Each one says what a contribution looks like a
 
 ## Rules a plugin ships
 
-A plugin can ship [rules](rules.md) that apply in every project that loads it. `naima rules` lists them beside the project's own. Each rule is a Markdown file
-in a folder of the plugin, and the manifest names the folder:
+A plugin can ship [rules](rules.md) that apply in every project that loads it. `naima rules` lists them beside the project's own. Each rule is a Markdown file in
+a folder of the plugin, and the manifest names the folder:
 
 ```ts
 export default (): Plugin => ({ name: "mine", says: "…", home: import.meta.url, contributes: { rules: "rules/" } })
@@ -187,8 +187,8 @@ A manifest is what a module returns, so reading it means running the module. A p
 - `examples` and `attribution` are optional and say what the manifest's say.
 
 The file and the module must agree. When a project loads a plugin from git and the checkout has a `naima-plugin.json`, Naima compares the entry with the pinned
-path, and the kind, contract, examples and attribution with the manifest's. If they differ, the plugin is not loaded and the message names each difference. The
-name is not compared. `naima stances` reads only the file to tell a stance from a repository merely named like one.
+path, and the kind, contract, examples and attribution with the manifest's. If they differ, the plugin is not loaded and the message names each difference.
+The name is not compared. `naima stances` reads only the file to tell a stance from a repository merely named like one.
 
 ## Data migrations
 
@@ -198,8 +198,8 @@ runs after the core's, so one plugin's migration never forces another's format t
 ## Trusting the source
 
 Every run realigns the program directory to the source and commit `naima.json` names, and refuses to run rather than follow a change to either
-([the rule](../reference/install-internals.md#every-run-aligns-the-program)). A verifier adapter that runs an external tool declares the programs it runs, so
-the launcher allows exactly those.
+([the rule](../reference/install-internals.md#every-run-aligns-the-program)). A verifier adapter that runs an external tool declares the programs it runs, so the launcher allows
+exactly those.
 
 ## Two behaviours that affect every project
 
@@ -230,7 +230,8 @@ naima set <the test> status=passed      # the rerun matched
 naima set <the analysis> status=confirmed
 ```
 
-An `analyses` item is proven like a requirement. `naima check` notes one that is confirmed without a passing test, and one that is proven but still `proposed`.
-Its source ([`naima/src/plugins/pack-analyses/index.ts`](https://github.com/naima-project/naima/blob/main/naima/src/plugins/pack-analyses/index.ts)) shows how
-little a non-software pack needs: one type, one field, and a check that reuses `verifies`/`verified-by`. For work with no command to rerun, such as a paper's
-sections and reviews, see [Writing a paper: sections and reviews](paper-sections-and-reviews.md).
+An `analyses` item is proven like a requirement. `naima check` notes one that is confirmed without a passing test, and one that is proven but still
+`proposed`. Its source
+([`naima/src/plugins/pack-analyses/index.ts`](https://github.com/naima-project/naima/blob/main/naima/src/plugins/pack-analyses/index.ts)) shows how little a
+non-software pack needs: one type, one field, and a check that reuses `verifies`/`verified-by`. For work with no command to rerun, such as a paper's sections
+and reviews, see [Writing a paper: sections and reviews](paper-sections-and-reviews.md).

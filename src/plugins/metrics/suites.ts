@@ -29,6 +29,7 @@ import {
   enumRank,
   fieldValue,
   isOpen,
+  isProgramName,
   type Item,
   label,
   message,
@@ -44,7 +45,6 @@ import {
 } from "../../core/api.ts"
 import type { TestFormat, TestResult } from "./formats.ts"
 import { SUITE_PRESETS } from "./presets.ts"
-import { isProgramName } from "../../core/program-name.ts"
 
 /** What a run of a command left: what a metric's kind and a suite's format read. */
 export interface RunOutput {

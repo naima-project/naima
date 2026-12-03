@@ -137,6 +137,7 @@ export { type KnownProject, knownProjects, UI_SWITCH, UI_SWITCH_ENV, type UiSwit
 export { READY, readyQueue, type ReadyRecord, readyRecord } from "./ready.ts"
 export { explain, EXPLAINED_DIR, explainedFile, explainedRefusal, explainsOn, type ExplainSwitch, type Explanation, explanationsPoint } from "./explain.ts"
 export { groupBy } from "./collections.ts"
+export { isProgramName } from "./program-name.ts"
 export {
   ALLOW_PRIVATE,
   allowanceLine,

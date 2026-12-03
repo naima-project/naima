@@ -1,43 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <!-- The site's brand mark (site/favicon.svg, the NAI tile) on the macOS icon grid: an 824 px rounded square inside the 1024 px canvas, 100 px of margin. The mark is full-bleed, so it is clipped to the square. -->
-  <defs>
-    <clipPath id="grid">
-      <rect x="100" y="100" width="824" height="824" rx="185" />
-    </clipPath>
-  </defs>
-  <g clip-path="url(#grid)">
-    <svg x="100" y="100" width="824" height="824" viewBox="0 0 512 512">
-      <defs>
-        <radialGradient id="vg2" cx="50%" cy="46%" r="72%">
-          <stop offset=".55" stop-color="#000" stop-opacity="0" />
-          <stop offset="1" stop-color="#000" stop-opacity=".55" />
-        </radialGradient>
-        <linearGradient id="gl2" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#fff" stop-opacity=".10" />
-          <stop offset=".5" stop-color="#fff" stop-opacity="0" />
-        </linearGradient>
-        <filter id="pg2" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="b" />
-          <feMerge>
-            <feMergeNode in="b" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-        <pattern id="sl2" width="16" height="16" patternUnits="userSpaceOnUse">
-          <rect width="16" height="6" fill="#000" fill-opacity=".16" />
-        </pattern>
-      </defs>
-      <rect width="512" height="512" fill="#0a1220" />
-      <g>
-        <rect x="191.6" y="0" width="320.4" height="512" fill="#8fb8ff" />
-        <path
-          d="M97.19999999999999 228.85999999999999H94.604V338.364H64.396V173.636H106.876L144.39999999999998 283.14H146.99599999999998V173.636H177.204V338.364H134.724Z"
-          fill="#8fb8ff" />
-      </g>
-      <path
-        d="M294.26 338.364 283.876 298.716H238.79999999999998L228.652 338.364H192.78L237.384 173.636H287.416L332.02 338.364ZM262.4 207.856H260.512L244.464 270.15999999999997H278.448ZM350.9 338.364V312.168H386.29999999999995V199.832H350.9V173.636H457.09999999999997V199.832H421.7V312.168H457.09999999999997V338.364Z"
-        fill="#0a1220" />
-      <rect width="512" height="512" fill="url(#vg2)" />
-    </svg>
-  </g>
+  <defs><clipPath id="grid"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath></defs>
+  <g clip-path="url(#grid)"><svg x="100" y="100" width="824" height="824" viewBox="0 0 512 512"><defs><radialGradient id="vg2" cx="50%" cy="46%" r="72%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient><linearGradient id="gl2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="pg2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="sl2" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="6" fill="#000" fill-opacity=".16"/></pattern></defs><rect width="512" height="512" fill="#0a1220"/><g ><rect x="191.6" y="0" width="320.4" height="512" fill="#8fb8ff"/><path d="M97.19999999999999 228.85999999999999H94.604V338.364H64.396V173.636H106.876L144.39999999999998 283.14H146.99599999999998V173.636H177.204V338.364H134.724Z" fill="#8fb8ff"/></g><path d="M294.26 338.364 283.876 298.716H238.79999999999998L228.652 338.364H192.78L237.384 173.636H287.416L332.02 338.364ZM262.4 207.856H260.512L244.464 270.15999999999997H278.448ZM350.9 338.364V312.168H386.29999999999995V199.832H350.9V173.636H457.09999999999997V199.832H421.7V312.168H457.09999999999997V338.364Z" fill="#0a1220"/><rect width="512" height="512" fill="url(#vg2)"/></svg></g>
 </svg>

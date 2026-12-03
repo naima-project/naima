@@ -4,8 +4,8 @@ The tracker, `naima-tracker/naima-data/`, holds every item, claim, session note 
 repository, so anyone who can read the code can read the tracker. For a private project that is what you want. For a project whose code is public, the tracker
 can be kept apart, in one of two layouts.
 
-- **Sibling mode.** The code repository stays the main checkout and stays public. The tracker is a git repository of its own, inside
-  `naima-tracker/naima-data/`, which the code repository ignores. `naima init` offers this layout when a project looks public.
+- **Sibling mode.** The code repository stays the main checkout and stays public. The tracker is a git repository of its own, inside `naima-tracker/naima-data/`,
+  which the code repository ignores. `naima init` offers this layout when a project looks public.
 - **The workshop layout.** A private repository holds the tracker and the public code as a git submodule. Naima develops itself this way
   ([below](#the-workshop-layout)).
 
@@ -38,9 +38,9 @@ private. Kept beside the code, the tracker is backed up only once its own reposi
 
 ## A remote for every repository
 
-A repository with no remote lives on one machine and is lost with it. The repositories Naima relies on are the project's and, in sibling mode, the tracker's
-own. For each one with no remote, `naima init` gives the agent a question to put to you once: should Naima create a private GitHub repository for it and push to
-it, or do you keep working locally? A project installed before this question existed is asked at its next `naima update`. The answer goes back as a command:
+A repository with no remote lives on one machine and is lost with it. The repositories Naima relies on are the project's and, in sibling mode, the tracker's own.
+For each one with no remote, `naima init` gives the agent a question to put to you once: should Naima create a private GitHub repository for it and push to it,
+or do you keep working locally? A project installed before this question existed is asked at its next `naima update`. The answer goes back as a command:
 
 ```sh
 naima backup create --repo tracker --consent "<your yes, restated>" --by <you>   # yes
@@ -74,9 +74,9 @@ that writes to the tracker (a new item, a note, a claim, an event, an attachment
 - the tracker is a repository of its own and one of its remotes is public.
 
 A repository with no remote, or whose remote is a path on this disk, is private. The refusal says what to tell you and the command that fixes it. For a tracker
-committed in a public repository, that is `naima init --private-tracker`, which moves it out ([below](#move-an-existing-tracker-out)). For a public remote of
-the tracker's own repository, make it private or remove the remote. Reading is never refused. `naima check` reports the same problem as `tracker-private`, which
-an update files as a todo the first time.
+committed in a public repository, that is `naima init --private-tracker`, which moves it out ([below](#move-an-existing-tracker-out)). For a public remote of the
+tracker's own repository, make it private or remove the remote. Reading is never refused. `naima check` reports the same problem as `tracker-private`, which an
+update files as a todo the first time.
 
 Naima remembers each remote's answer with its time in the tracker repository's own git configuration, which is never committed, and asks again at most once a
 day, waiting five seconds at most. When GitHub doesn't answer, the last answer is kept and the write goes ahead.
@@ -94,8 +94,8 @@ as for an exposed tracker.
 
 ### What init sets up
 
-`naima init --private-tracker` creates a git repository in `naima-tracker/naima-data/`, on this machine only, with no remote. It works offline, and nothing
-leaves the machine until the repository has a remote ([a remote for every repository](#a-remote-for-every-repository)). Init also writes:
+`naima init --private-tracker` creates a git repository in `naima-tracker/naima-data/`, on this machine only, with no remote. It works offline, and nothing leaves
+the machine until the repository has a remote ([a remote for every repository](#a-remote-for-every-repository)). Init also writes:
 
 - `naima-tracker/tracker.json`, committed with the code. It says the tracker is a repository of its own. It names the tracker's address only when you clone one
   with `--tracker <url>`, and not even then with `--private-url`, which keeps the address in the clone's git configuration (`naima.tracker`).
@@ -123,8 +123,8 @@ There is no submodule. The link is kept commit by commit and branch by branch.
   `Code: <full hash>` trailer. The hook adds them to every commit, yours and the agents'.
 - Branches pair by name. Work on code branch `agent/3fa9c1` writes to tracker branch `agent/3fa9c1`, and the code's trunk pairs with the tracker's. `naima open`
   makes both, each in its own worktree: the tracker's sits inside the code's, at `naima-tracker/naima-data/`. Any other naima command moves the tracker to the
-  branch of the code's name, creating it from the tracker's trunk if missing, as long as the tracker has nothing uncommitted. `naima check` says when they are
-  out of pair (`branches-paired`), and notes a commit without its trailer.
+  branch of the code's name, creating it from the tracker's trunk if missing, as long as the tracker has nothing uncommitted. `naima check` says when they are out
+  of pair (`branches-paired`), and notes a commit without its trailer.
 - Claims, session notes and events are read across the tracker's branches, as they are across the code's branches when the tracker is inside.
 
 ### Landing
@@ -151,9 +151,8 @@ nothing. The same check reports a code marker whose tracker commit isn't on the 
 An update changes both repositories: the lock in the tracker's `naima.json`, and the code files it rewrites, such as the agents' settings and the pointer line.
 An update to a published release is made on the code's trunk without an item: Naima commits the tracker's half itself and the code's half with the
 `Naima-Setup: update` trailer the trunk guard takes. An update that follows the source's main or a branch lands as one paired landing, and while the trunk guard
-runs on the code's trunk it is refused there before anything moves. Run it in an item's worktree ([updating](update-naima.md#updating)): Naima commits the
-tracker's half on the paired branch, the last line names the code's files to commit on the same branch, and `naima land` lands both. Anywhere else, the update
-first moves the tracker to the branch that pairs with the code's.
+runs on the code's trunk it is refused there before anything moves. Run it in an item's worktree ([updating](update-naima.md#updating)): Naima commits the tracker's half on the paired branch, the last line names the code's files
+to commit on the same branch, and `naima land` lands both. Anywhere else, the update first moves the tracker to the branch that pairs with the code's.
 
 `naima prune --branch <branch>` removes both branches and both worktrees, and refuses a branch with commits that no trunk and no `archive/<branch>` tag holds.
 
@@ -180,12 +179,12 @@ naima init --private-tracker
 ```
 
 It copies out every commit that touched `naima-tracker/naima-data/`, with its author, date and message, and checks that the copy ends in exactly the files last
-committed. The copy becomes `naima-tracker/naima-data/.git`, a repository on this machine with no remote. In the code's repository one commit stops tracking the
-folder, ignores it and adds `naima-tracker/tracker.json`. The files stay where they are, and nothing is deleted. Land or close other branches that still change
-the tracker first.
+committed. The copy becomes `naima-tracker/naima-data/.git`, a repository on this machine with no remote. In the code's repository one commit stops tracking
+the folder, ignores it and adds `naima-tracker/tracker.json`. The files stay where they are, and nothing is deleted. Land or close other branches that still
+change the tracker first.
 
-The move doesn't remove the tracker from the code's history: every earlier commit still holds it, and anyone who cloned the repository has it. Removing it means
-rewriting that history (`git filter-repo` on a fresh copy, then a force-push everyone must follow), which is your decision.
+The move doesn't remove the tracker from the code's history: every earlier commit still holds it, and anyone who cloned the repository has it. Removing it
+means rewriting that history (`git filter-repo` on a fresh copy, then a force-push everyone must follow), which is your decision.
 
 Because anyone could read the tracker, the move also files a todo, once, at the highest priority: read every item, note and attachment, paraphrase or remove
 through the CLI anything private, strategic or confidential, and then consider the history. The same todo is filed when a tracker stops being exposed in some
@@ -193,7 +192,7 @@ other way, such as a public remote made private.
 
 ## The workshop layout
 
-A private repository, the workshop, holds `naima-tracker/` and the public code as a git submodule. Everything Naima writes (markers, claims, notes, the lock) is
-in the workshop's history, and the public repository receives ordinary commits only. Each change is two commits in order: the code in the submodule, on a
-branch, then the new submodule pointer in the workshop. Each worktree of the workshop initialises its submodule from the main checkout, without the network:
+A private repository, the workshop, holds `naima-tracker/` and the public code as a git submodule. Everything Naima writes (markers, claims, notes, the lock) is in
+the workshop's history, and the public repository receives ordinary commits only. Each change is two commits in order: the code in the submodule, on a branch,
+then the new submodule pointer in the workshop. Each worktree of the workshop initialises its submodule from the main checkout, without the network:
 `git submodule update --init --reference <main checkout>/<code>`.

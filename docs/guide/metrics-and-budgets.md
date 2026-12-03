@@ -30,28 +30,28 @@ Metrics are declared in `naima-tracker/naima-data/naima.json`, under the `metric
 }
 ```
 
-| Key                                                   | What it is                                                                                                                                                                          |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preset`                                              | a ready metric to start from (see [built in](#code-quality-metrics-built-in)). Any other key overrides the preset's.                                                                |
-| `run`                                                 | the command, as a list: the program first, then its arguments. No shell. `{tmp}` in an argument is a fresh temporary path.                                                          |
-| `prepare`                                             | a command run first, which must succeed, such as the test run a coverage report reads.                                                                                              |
-| `measure`                                             | instead of `run`: a code measure Naima takes itself from the files.                                                                                                                 |
-| `suite`, `field`                                      | instead of `run`: a number from a [test suite](#record-the-test-suites-test-by-test)'s run, where `field` is `passed`, `failed`, `skipped`, `total` or `seconds`.                   |
-| `file`                                                | instead of `run`: a file, from the project root, that the number is read from as if a command had printed it. See [benchmarks](#benchmarks-and-profiles-that-write-files).          |
-| `satisfies`                                           | the [requirements](#performance-requirements-are-metrics-with-budgets) the metric measures, by name.                                                                                |
-| `language`, `include`, `exclude`                      | for a `measure`: the languages it reads (every programming language by default) and the paths it reads or leaves out, such as `"src"` or `"**/*.test.ts"`.                          |
-| `statistic`                                           | for function size and complexity: `mean` (default), `median`, `p90`, `max` or `sum`.                                                                                                |
-| `better`                                              | `higher`, `lower` or `neither`: which way is an improvement. Without it, a budget means lower and a floor higher.                                                                   |
-| `kind`                                                | how the number is read from the run (see below). Default `exit`.                                                                                                                    |
-| `pattern`                                             | for `number`: a regular expression whose first group is the number. For `count`: the lines to count.                                                                                |
-| `unit`, `says`                                        | how the number is printed, and what it measures.                                                                                                                                    |
+| Key                              | What it is                                                                                                                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preset`                         | a ready metric to start from (see [built in](#code-quality-metrics-built-in)). Any other key overrides the preset's.                                                                                       |
+| `run`                            | the command, as a list: the program first, then its arguments. No shell. `{tmp}` in an argument is a fresh temporary path.                                                                                  |
+| `prepare`                        | a command run first, which must succeed, such as the test run a coverage report reads.                                                                                                                      |
+| `measure`                        | instead of `run`: a code measure Naima takes itself from the files.                                                                                                                                         |
+| `suite`, `field`                 | instead of `run`: a number from a [test suite](#record-the-test-suites-test-by-test)'s run, where `field` is `passed`, `failed`, `skipped`, `total` or `seconds`.                                           |
+| `file`                           | instead of `run`: a file, from the project root, that the number is read from as if a command had printed it. See [benchmarks](#benchmarks-and-profiles-that-write-files).                                   |
+| `satisfies`                      | the [requirements](#performance-requirements-are-metrics-with-budgets) the metric measures, by name.                                                                                                        |
+| `language`, `include`, `exclude` | for a `measure`: the languages it reads (every programming language by default) and the paths it reads or leaves out, such as `"src"` or `"**/*.test.ts"`.                                                   |
+| `statistic`                      | for function size and complexity: `mean` (default), `median`, `p90`, `max` or `sum`.                                                                                                                        |
+| `better`                         | `higher`, `lower` or `neither`: which way is an improvement. Without it, a budget means lower and a floor higher.                                                                                           |
+| `kind`                           | how the number is read from the run (see below). Default `exit`.                                                                                                                                            |
+| `pattern`                        | for `number`: a regular expression whose first group is the number. For `count`: the lines to count.                                                                                                        |
+| `unit`, `says`                   | how the number is printed, and what it measures.                                                                                                                                                            |
 | `card`, `group`, `label`, `description`, `references` | how the metrics screen of `naima ui` shows the metric: among the key numbers, under which heading, under which name, with which explanation and links. Every preset brings its own. |
-| `atMost`                                              | a **budget**: the number may not exceed it.                                                                                                                                         |
-| `atLeast`                                             | a **floor**: the number may not fall below it.                                                                                                                                      |
-| `equals`                                              | a **baseline**: the number must equal it.                                                                                                                                           |
-| `ratchet`                                             | a gain fails until the bound follows it: a budget only goes down, a floor only up.                                                                                                  |
-| `tolerance`                                           | the slack around the bound, for a noisy number such as a duration.                                                                                                                  |
-| `because`                                             | the [item](glossary.md#item) that says why the bound was last loosened. `naima metrics bound` writes it.                                                                            |
+| `atMost`                         | a **budget**: the number may not exceed it.                                                                                                                                                                 |
+| `atLeast`                        | a **floor**: the number may not fall below it.                                                                                                                                                              |
+| `equals`                         | a **baseline**: the number must equal it.                                                                                                                                                                   |
+| `ratchet`                        | a gain fails until the bound follows it: a budget only goes down, a floor only up.                                                                                                                          |
+| `tolerance`                      | the slack around the bound, for a noisy number such as a duration.                                                                                                                                          |
+| `because`                        | the [item](glossary.md#item) that says why the bound was last loosened. `naima metrics bound` writes it.                                                                                                    |
 
 A metric has at most one bound. A metric without a bound is recorded but not held to anything, except for kind `exit`, which must then equal 0. A metric that
 reads a file uses kind `number` unless it says otherwise.
@@ -162,8 +162,8 @@ one suite and its metrics.
 ```
 
 With `--record`, each suite's run is also written to `naima-data/test-runs/<suite>/`, in a file named after the commit, with the run's log beside it. The record
-keeps every test's name, result, duration and failure message, the commit, and a digest of the files the run read. The project's own path is written as
-`<root>`, and machine names, home paths and user names are replaced by placeholders, as in any
+keeps every test's name, result, duration and failure message, the commit, and a digest of the files the run read. The project's own path is written as `<root>`,
+and machine names, home paths and user names are replaced by placeholders, as in any
 [evidence](rules.md#no-machine-names-or-private-infrastructure-in-a-repository).
 
 Record at the end of a phase of work, when a branch lands, and in the release run, never after every edit. While working, `naima metrics run` without `--record`
@@ -172,12 +172,11 @@ is enough.
 ### A run is not repeated when nothing it reads has changed
 
 The digest covers the command, the format, where the report is written, and every input file with its contents. When a recorded run has the same digest, Naima
-uses that run and says which one. `naima verify` follows the same rule for a property's runs
-([prove and close](prove-and-close.md#properties-proven-by-a-tool)).
+uses that run and says which one. `naima verify` follows the same rule for a property's runs ([prove and close](prove-and-close.md#properties-proven-by-a-tool)).
 
 So it pays to declare `inputs`: a suite that names the files its tests read is reused across commits that only change other files, such as the documentation.
-`--force "<reason>"` runs the suites again anyway, for instance to confirm a failure that comes and goes, and the reason is kept in the record. A run whose
-report could not be read is never reused.
+`--force "<reason>"` runs the suites again anyway, for instance to confirm a failure that comes and goes, and the reason is kept in the record. A run whose report
+could not be read is never reused.
 
 ### Results land on the test items
 
@@ -259,14 +258,14 @@ narrow the files if you like:
 ```
 
 The presets cover lines, files, functions, function size, complexity, duplication, TODO markers, dependencies, lint, type errors, test counts, test time and
-coverage. A new project already has the `code.*` ones that fit its languages, with no bounds, so quality is recorded from the first commit (`naima init`
-declares them, and `naima update` does so once for a project that never declared any). No preset that runs the tests is declared, since each recording would run
-the whole suite. To remove them, delete them from `plugins.metrics.options.metrics` and leave it as `{}`: an empty list is never filled again.
+coverage. A new project already has the `code.*` ones that fit its languages, with no bounds, so quality is recorded from the first commit (`naima init` declares
+them, and `naima update` does so once for a project that never declared any). No preset that runs the tests is declared, since each recording would run the whole
+suite. To remove them, delete them from `plugins.metrics.options.metrics` and leave it as `{}`: an empty list is never filled again.
 
-Naima measures the `code.*` metrics itself by reading the files, so there is nothing to install. Lines and files work for every language Naima knows. Functions
-and complexity are found in TypeScript, JavaScript and Rust by a small estimator: each function's complexity is its decision points (`if`, loops, `case`,
-`catch`, `&&`, `||`, `??`, `? :`, and in Rust `match` arms after the first and `?`) plus one. It is an estimate and not a parser, which is good enough to watch
-a trend. A plugin can add a function finder for another language (`code-languages`) or a new measure (`code-measures`), as the
+Naima measures the `code.*` metrics itself by reading the files, so there is nothing to install. Lines and files work for every language Naima knows.
+Functions and complexity are found in TypeScript, JavaScript and Rust by a small estimator: each function's complexity is its decision points (`if`, loops,
+`case`, `catch`, `&&`, `||`, `??`, `? :`, and in Rust `match` arms after the first and `?`) plus one. It is an estimate and not a parser, which is good enough to
+watch a trend. A plugin can add a function finder for another language (`code-languages`) or a new measure (`code-measures`), as the
 [reference](../reference/reference.md) describes.
 
 The `deno.*` and `node.*` metrics run the tool itself. If your project runs its tests differently, for instance with `["deno", "task", "test"]`, change `run` to
@@ -329,5 +328,5 @@ metrics — The project's metrics: BLOCKED by 0
   ✗ coverage: 78.1 %, past the floor 80
 ```
 
-Run `naima metrics run --record` first, so that there is a record for the commit. The gate names the record it read. The `suites` gate does the same for the
-test suites ([above](#a-gate-that-says-the-tests-pass)).
+Run `naima metrics run --record` first, so that there is a record for the commit. The gate names the record it read. The `suites` gate does the same for the test
+suites ([above](#a-gate-that-says-the-tests-pass)).

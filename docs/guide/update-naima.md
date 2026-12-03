@@ -17,8 +17,8 @@ The download is also how the project learns how many people use each version. Gi
 included. Naima sends nothing else anywhere.
 
 `naima update` takes the newest release from `1.1.0-beta.4` on, the first one built to be installed from its archive. Older releases are taken only when named.
-Pre-releases are skipped when a stable release exists, and `naima update --pre` asks for them. A project that already runs a pre-release keeps getting them. To
-move to a particular version, forward or back, name it: `naima update --to 1.2.0`.
+Pre-releases are skipped when a stable release exists, and `naima update --pre` asks for them. A project that already runs a pre-release keeps getting them.
+To move to a particular version, forward or back, name it: `naima update --to 1.2.0`.
 
 A lock that still names a commit of Naima's main branch (as every lock did before releases) moves to the newest release on the next update, and the update says
 so once. If that commit is newer than the newest release, Naima stays where it is until the next release.
@@ -38,14 +38,14 @@ branch and records `branch` in `naima.json`, so every later `naima update` follo
 ## What happens when a session starts
 
 At the start of every conversation, the agent runs `naima hello`. The first line it prints is the one the agent shows you, for example
-`I'm Naima, the No-guesswork Artificial Intelligence Meta-Agent, active in this repository: version 1.0.0, commit 45ba22c1134c.` The version is the latest
-release tag at or before the locked commit. `naima --version` prints that line alone.
+`I'm Naima, the No-guesswork Artificial Intelligence Meta-Agent, active in this repository: version 1.0.0, commit 45ba22c1134c.` The version is the latest release
+tag at or before the locked commit. `naima --version` prints that line alone.
 
-After it come what Naima found about newer versions, one line for each long run that is due ([long work](long-work.md#when-a-long-run-is-due)), one line for
-each repository you chose to keep without a remote ([a remote for every repository](private-tracker.md#a-remote-for-every-repository)), and a reminder of what
-you can ask for: an explanation of Naima, a check for an update, or an update. With an agent tool that has a session-start hook, you see the first line
-directly, and whether anything waits on your decision. The rest goes to the agent, which tells you, one line each, only what waits on you. `naima hello` never
-changes the lock and never starts a run. Its check for a newer Naima counts as the day's update check.
+After it come what Naima found about newer versions, one line for each long run that is due ([long work](long-work.md#when-a-long-run-is-due)), one line for each
+repository you chose to keep without a remote ([a remote for every repository](private-tracker.md#a-remote-for-every-repository)), and a reminder of what you can
+ask for: an explanation of Naima, a check for an update, or an update. With an agent tool that has a session-start hook, you see the first line directly, and
+whether anything waits on your decision. The rest goes to the agent, which tells you, one line each, only what waits on you. `naima hello` never changes the
+lock and never starts a run. Its check for a newer Naima counts as the day's update check.
 
 ## During a long session
 
@@ -72,9 +72,9 @@ naima update --check
 This tells you whether the [source](glossary.md#source) has a newer release than the one you are locked to. It exits with 1 when it does, and when the lock
 still names a commit of main that the next update moves to a release. It then reports what would change, in three parts.
 
-First, the change notes. Every change to how Naima behaves comes with a short note ([change notes](../../changes/README.md)). Naima lists the notes added
-between your version and the newer one, the important ones first: breaking changes, which you have to act on; changes that need an action, with what to do; then
-new features, other changes of behaviour, and fixes.
+First, the change notes. Every change to how Naima behaves comes with a short note ([change notes](../../changes/README.md)). Naima lists the notes added between
+your version and the newer one, the important ones first: breaking changes, which you have to act on; changes that need an action, with what to do; then new
+features, other changes of behaviour, and fixes.
 
 Then what Naima works out by comparing the two versions itself:
 
@@ -88,8 +88,8 @@ what would newly fail and what would newly be noted. A line such as `newly faili
 and reuses what a check found on a commit and a project that have not changed since the last rehearsal. `--rehearse-in-background` starts it as a run named
 `update-rehearsal` (`naima wait update-rehearsal` follows it) and returns at once. Its result is recorded, and every later `naima update --check` says it.
 
-Naima reads the newer version's code from its own git copy into a temporary folder that it deletes afterwards, so your project is not touched. If the newer
-Naima changes the data format, the rehearsal can't run on unmigrated data. It says so, and the check at the end of the update takes its place.
+Naima reads the newer version's code from its own git copy into a temporary folder that it deletes afterwards, so your project is not touched. If the newer Naima
+changes the data format, the rehearsal can't run on unmigrated data. It says so, and the check at the end of the update takes its place.
 
 While it downloads, verifies and finishes, `naima update` reports each stage with its count on standard error, or in the run's progress file under `naima run`.
 `naima update --no-rehearse` leaves out, at its end, the older version's check on a temporary copy. The new version's own `naima check` still runs, and what it
@@ -122,14 +122,13 @@ still runs the rest of its work on the version you have. Then the newer Naima fi
   Each change is printed with the value it held;
 - it names the rules that changed, so the agents read and acknowledge them again in their next session note;
 - it adds what makes every agent run `naima hello` at the start of a session, if the project lacks it: a line in your entry file, such as `AGENTS.md`, and the
-  hooks of each agent tool you use that has them, or a newer form of hooks installed before
-  ([the entry point](../reference/install-internals.md#the-agent-harness-entry-point));
+  hooks of each agent tool you use that has them, or a newer form of hooks installed before ([the entry point](../reference/install-internals.md#the-agent-harness-entry-point));
 - it asks once, for each repository Naima relies on that has no remote and was never asked about, whether to create a private GitHub repository for it
   ([a remote for every repository](private-tracker.md#a-remote-for-every-repository));
 - it runs `naima check`, and files a todo for each problem or note that is new since your version, once.
 
-The rules an update adds are in `naima rules` as soon as the lock has moved. A copy of them kept in a file, such as one your agent tool imports, is not
-rewritten: `naima check` notes it as out of date, with the command that writes it again, and the update files that note as a todo
+The rules an update adds are in `naima rules` as soon as the lock has moved. A copy of them kept in a file, such as one your agent tool imports, is not rewritten:
+`naima check` notes it as out of date, with the command that writes it again, and the update files that note as a todo
 ([read the project's rules](../agents/read-the-project-rules.md)).
 
 An update from a Naima older than 1.1.0-beta.1 is finished by that older Naima unless the data format changes. It shows the rules added but does not name the
@@ -179,8 +178,8 @@ removes the setting from `naima.json`, and Naima says so.
 ## When the program is damaged
 
 The program is the copy of Naima in `naima-tracker/naima/`. Before every command, Naima makes sure it is at the locked commit
-([alignment](../reference/install-internals.md#every-run-aligns-the-program)). If it is damaged, Naima repairs it when it can without losing anyone's work, and
-says in one line what it did:
+([alignment](../reference/install-internals.md#every-run-aligns-the-program)). If it is damaged, Naima repairs it when it can without losing anyone's work, and says in one line what
+it did:
 
 | What Naima finds                                         | What it does                                                                                              |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -192,9 +191,8 @@ says in one line what it did:
 A fresh copy comes from your own disk when possible, such as another worktree's program or the Naima you are running, so no network is needed. Otherwise it
 downloads from the source, and for a lock that names a release it also downloads the archive and checks it against the checksum in the lock.
 
-If someone changed files in the program by hand, Naima leaves it alone. Publish those changes as a fork
-([modifying Naima](../reference/install-internals.md#modifying-naima)). If the project has no program at all, run any copy of Naima from inside the project
-([fresh clones and worktrees](../reference/install-internals.md#fresh-clones-and-worktrees)).
+If someone changed files in the program by hand, Naima leaves it alone. Publish those changes as a fork ([modifying Naima](../reference/install-internals.md#modifying-naima)). If the
+project has no program at all, run any copy of Naima from inside the project ([fresh clones and worktrees](../reference/install-internals.md#fresh-clones-and-worktrees)).
 
 ## Settings nothing reads any more
 
@@ -203,8 +201,8 @@ If someone changed files in the program by hand, Naima leaves it alone. Publish 
 
 ## When a teammate updated
 
-Pull their commit and run any `naima` command. It notices the lock moved, says
-`naima: the program moved to the locked commit, <a> → <b>; naima.json is unchanged` once, and follows it.
+Pull their commit and run any `naima` command. It notices the lock moved, says `naima: the program moved to the locked commit, <a> → <b>; naima.json is unchanged`
+once, and follows it.
 
 ### On a branch opened before the update
 
@@ -215,8 +213,8 @@ update on a branch of its own and merge it first.
 ## When `naima.json` names a different source
 
 If a pulled `naima.json` names another repository, because someone switched to a fork, every command refuses to run it and names both. Find out why it changed,
-then run `naima update --accept-source`. It also rewrites `naima-tracker/README.md`, which names the source a fresh clone restores the program from, when Naima
-wrote that file. Commit it with `naima.json`, on the branch of an item of its own, and land it.
+then run `naima update --accept-source`. It also rewrites `naima-tracker/README.md`, which names the source a fresh clone restores the program from, when
+Naima wrote that file. Commit it with `naima.json`, on the branch of an item of its own, and land it.
 
 ## When the repository has moved
 
@@ -225,12 +223,12 @@ A repository that moved, say to another GitHub organization, still answers at it
 
 ## What can go wrong
 
-| Naima says                                                                   | Do                                                                                                                                                   |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Naima says                                                                   | Do                                                                                                                            |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | the program directory has local changes, or commits its source does not have | someone changed Naima in place: publish the change as a fork and set `source` ([modifying Naima](../reference/install-internals.md#modifying-naima)) |
-| it cannot reach the locked commit                                            | the source was rewritten or deleted: point `source` at a repository that has it                                                                      |
-| no network, and no copy yet                                                  | connect once; once the commit is in the user's cache every copy of it works offline                                                                  |
-| an archive whose SHA-256 differs from its checksum file, or from the lock    | nothing was installed: the download was altered or the release was replaced; ask whoever publishes the release                                       |
-| Naima stays at its version: it cannot read the releases                      | the network or GitHub is down; the lock did not move, so run the update again later                                                                  |
+| it cannot reach the locked commit                                            | the source was rewritten or deleted: point `source` at a repository that has it                                               |
+| no network, and no copy yet                                                  | connect once; once the commit is in the user's cache every copy of it works offline                                           |
+| an archive whose SHA-256 differs from its checksum file, or from the lock    | nothing was installed: the download was altered or the release was replaced; ask whoever publishes the release                |
+| Naima stays at its version: it cannot read the releases                      | the network or GitHub is down; the lock did not move, so run the update again later                                           |
 
 Everything about the lock, alignment and the copy: [install](install.md).

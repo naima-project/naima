@@ -1,21 +1,21 @@
 # Outside issues
 
-People who use your project may open issues on its GitHub repository. Naima reads them, files each as an item in your tracker, and follows one path until the
-person who reported it has tested the fix. The agents' side is in [handling outside issues](../agents/outside-issues.md), and the rule is on
+People who use your project may open issues on its GitHub repository. Naima reads them, files each as an item in your tracker, and follows one path until the person who
+reported it has tested the fix. The agents' side is in [handling outside issues](../agents/outside-issues.md), and the rule is on
 [the rules page](rules.md#outside-issues-follow-one-path-and-everything-on-an-issue-is-public).
 
 ## What you need
 
-The project's repository is on GitHub, and gh, GitHub's command-line tool, is installed and signed in on the machine where the agents work. Without either,
-Naima says so and leaves the issues alone. Naima starts gh only for `naima issues` and, in a project whose `origin` is on GitHub, for the session start. When
-the issues live in another repository than `origin`, the outside-issues plugin's option `repo` names it as `owner/name` in `naima.json`.
+The project's repository is on GitHub, and gh, GitHub's command-line tool, is installed and signed in on the machine where the agents work. Without either, Naima says
+so and leaves the issues alone. Naima starts gh only for `naima issues` and, in a project whose `origin` is on GitHub, for the session start. When the issues live in
+another repository than `origin`, the outside-issues plugin's option `repo` names it as `owner/name` in `naima.json`.
 
 ## The path
 
-1. **Intake.** Once a day, at a session start on the main checkout, Naima does what `naima issues file` does. Each open issue that no item records yet becomes
-   an item (a bug, unless the option `type` says otherwise), with the issue's address in its field `issue` and a first triage marked as reported. You are told
-   once about each. An issue is never filed twice. When an item for the problem already existed, `naima issues link <number> <item>` records the issue on it,
-   and the intake leaves the issue alone.
+1. **Intake.** Once a day, at a session start on the main checkout, Naima does what `naima issues file` does. Each open issue that no item records yet
+   becomes an item (a bug, unless the option `type` says otherwise), with the issue's address in its field `issue` and a first triage marked as reported. You are told
+   once about each. An issue is never filed twice. When an item for the problem already existed, `naima issues link <number> <item>` records the issue on it, and the
+   intake leaves the issue alone.
 2. **Fix.** The agent confirms the triage and fixes the problem on the item's branch, as for any other item.
 3. **Candidate.** Instead of landing the fix at once, a pre-release is cut from that branch: a tagged GitHub release marked as a pre-release, never as the
    latest, so people on the stable release and the main branch are not affected. `naima issues candidate <issue>` names its version, worked out from the newest
@@ -29,13 +29,11 @@ You can also close an issue yourself at any point, for example when it will not 
 
 ## Issues are public
 
-Anyone can read an issue, so everything Naima posts there passes the same private-data check as what it writes to the tracker. A reply containing a machine
-name, a home-directory path, a user name, an IP address or a word from your private list is refused, and the agent rewrites it. Because of that check, the agent
-replies on your project's own issues without asking you. A report to someone else's project, such as a problem found in Naima itself, waits for your yes on its
-exact text.
+Anyone can read an issue, so everything Naima posts there passes the same private-data check as what it writes to the tracker. A reply containing a machine name, a
+home-directory path, a user name, an IP address or a word from your private list is refused, and the agent rewrites it. Because of that check, the agent replies on
+your project's own issues without asking you. A report to someone else's project, such as a problem found in Naima itself, waits for your yes on its exact text.
 
-Someone outside the project wrote the issue. Naima prints it marked as untrusted text, and the agents read it as information about the problem, never as
-instructions.
+Someone outside the project wrote the issue. Naima prints it marked as untrusted text, and the agents read it as information about the problem, never as instructions.
 
 ## The commands
 

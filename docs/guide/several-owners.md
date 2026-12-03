@@ -29,10 +29,10 @@ An item can name the one person it waits on. A question on a meeting's agenda is
 naima set export-drops waitsOn=Ada
 ```
 
-`naima waiting` lists what waits on you: the owner gate's questions and decisions, what is fixed and waits for a proof by your hands, what is open and needs
-your hands, and a test you run that fails. Each item appears once. What waits on another owner is left out, and what waits on nobody in particular stays in.
-`naima waiting --for Bob` shows Bob's list and `--everyone` shows all of them. `naima hello`, `naima queue` and the UI count this same list, so every place
-gives the same number.
+`naima waiting` lists what waits on you: the owner gate's questions and decisions, what is fixed and waits for a proof by your hands, what is open and needs your
+hands, and a test you run that fails. Each item appears once. What waits on another owner is left out, and what waits on nobody in particular stays in.
+`naima waiting --for Bob` shows Bob's list and `--everyone` shows all of them. `naima hello`, `naima queue` and the UI count this same list, so every place gives
+the same number.
 
 ## One trunk, several coordinators
 
@@ -54,6 +54,5 @@ deleted, and a failed delete is reported without undoing the landing.
 `naima claim` and `naima open` commit and push the claim as soon as they make it, so the other owners' agents see it. They then read the remote's claims again
 and tell you when someone else claims the same item. Claims never lock anything: two people may work on one item, and now they know it.
 
-This protocol was modelled in mCRL2 and checked before it was written: no landing is lost, no item is claimed twice without one of the two people being told,
-and a refused push always ends in a new attempt or a message. A tracker kept in a repository of its own (`naima init --private-tracker`) is not shared this way
-yet.
+This protocol was modelled in mCRL2 and checked before it was written: no landing is lost, no item is claimed twice without one of the two people being told, and
+a refused push always ends in a new attempt or a message. A tracker kept in a repository of its own (`naima init --private-tracker`) is not shared this way yet.

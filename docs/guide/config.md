@@ -6,14 +6,13 @@ This page describes the keys of `naima-tracker/naima-data/naima.json`. [Configur
 ## The automatic principle
 
 Naima works without configuration. Every first-party plugin (`trackers`, `coordination`, `triage`, `gates`, `beta-markers`, `verifier`, `docs`, `rules`) is
-loaded, and every default is inferred from the repository. For example, beta markers are looked for in every file git tracks (or would track), and the docs
-check follows the links of every tracked markdown file. The program in `naima-tracker/naima/` never counts as one of the project's files.
+loaded, and every default is inferred from the repository. For example, beta markers are looked for in every file git tracks (or would track), and the docs check
+follows the links of every tracked markdown file. The program in `naima-tracker/naima/` never counts as one of the project's files.
 
 `naima.json` holds only what Naima can't infer:
 
 - the **formats** of the data, and the **lock**, which says which Naima runs the project (`source`, `commit`, optionally `verify`) and where it is (`program`);
-- the **update policy**, `updates`: `off`, `check` (the default) or `update`, set with `naima update --mode`
-  ([update Naima](update-naima.md#what-happens-when-a-session-starts));
+- the **update policy**, `updates`: `off`, `check` (the default) or `update`, set with `naima update --mode` ([update Naima](update-naima.md#what-happens-when-a-session-starts));
 - the **`plugins` table**: each plugin's options (the project's [gates](glossary.md#gate) are options of the `gates` plugin), whether it is switched off or
   replaced, any third-party plugin added, and any check weighed differently;
 - the project's own **extensions** of the loaded plugins' types and fields, under `extends`, such as a status added to a type, a type made `fixable`, an enum
@@ -46,9 +45,9 @@ mainly for opt-in plugins that start a program, such as `verifier-mcrl2`: `naima
 `naima plugin set verifier-mcrl2 bin=/usr/local/bin`. Setting an option of an opt-in plugin that is off is refused, since its entry alone would turn it on.
 `<option>.<key>=<value>` sets one key of an option that is an object, such as `naima plugin set coordination contextWindows.my-model=1000000`.
 
-On the main branch `naima plugin set` commits its own change, with a `Naima-Command: plugin` trailer, and the trunk guard takes a commit that changes only
-plugin options. Turning a plugin on or off lands from an item's branch. Changing a plugin's `checks` and adding a third-party plugin's `source` are done by
-editing the file.
+On the main branch `naima plugin set` commits its own change, with a `Naima-Command: plugin` trailer, and the trunk guard takes a commit that changes only plugin
+options. Turning a plugin on or off lands from an item's branch. Changing a plugin's `checks` and adding a third-party plugin's `source` are done by editing the
+file.
 
 | Key          | Default | What it is                                                                                                                                        |
 | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -64,9 +63,8 @@ only its checks can be weighed.
 
 ### Check severity
 
-A project can weigh each check, as a linter weighs its rules. A check set to `problem` fails `naima check`, one set to `note` is reported but never fails it,
-and one set to `off` isn't run. A check the plugin doesn't declare is refused when the project loads. The reference documents every check with its default
-weight.
+A project can weigh each check, as a linter weighs its rules. A check set to `problem` fails `naima check`, one set to `note` is reported but never fails it, and
+one set to `off` isn't run. A check the plugin doesn't declare is refused when the project loads. The reference documents every check with its default weight.
 
 ### Gates
 
@@ -88,12 +86,12 @@ options:
 }
 ```
 
-- a **path inside the program**, for a module that a fork of Naima carries ([modifying Naima](../reference/install-internals.md#modifying-naima)). A path that
-  leads outside the program is refused.
+- a **path inside the program**, for a module that a fork of Naima carries ([modifying Naima](../reference/install-internals.md#modifying-naima)). A path that leads outside the
+  program is refused.
 - a **file of the project** with its **sha256**. As soon as the file changes it is refused, with a message naming the new hash, until the pin is updated.
 - a **git repository** at a full **commit**, with the module's path inside it. It is fetched once into `naima-tracker/plugins/<name>/`, which git ignores, and
   refused if that checkout has local changes.
 
-`replacedBy` accepts the same three forms. A `source` on a first-party name is refused, since `replacedBy` is how to replace it. The module's default export is
-a factory that takes the options and the plugin API and returns the manifest ([plugin contract](../reference/plugin-contract.md#shape)). Two plugins with the
-same name are an error when the project loads.
+`replacedBy` accepts the same three forms. A `source` on a first-party name is refused, since `replacedBy` is how to replace it. The module's default export is a
+factory that takes the options and the plugin API and returns the manifest ([plugin contract](../reference/plugin-contract.md#shape)). Two plugins with the same
+name are an error when the project loads.

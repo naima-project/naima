@@ -69,7 +69,7 @@ Its own documentation describes what it adds. `naima docs` also prints the refer
 
 ## Removing it
 
-Delete its entry from `plugins`. If it added a type, its [items](glossary.md#item) stay on disk, and `naima check` reports a folder that no loaded plugin owns
-(the check `layout`).
+Delete its entry from `plugins`. If it added a type, its [items](glossary.md#item) stay on disk, and `naima check` reports a folder that no loaded plugin
+owns (the check `layout`).
 
 To write a plugin of your own, see [extending Naima](extending-naima.md) and the [plugin contract](../reference/plugin-contract.md).

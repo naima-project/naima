@@ -45,10 +45,11 @@ finding an investigation reaches, and a lesson a mistake teaches are each a `kno
 applies it as advice (`naima model-first`), `statefulKind`. Once the model holds its properties, offer to generate the state machine's code from it with
 naima-codegen, in Rust, Python or TypeScript with Svelte, checked against the model
 ([generate the code](../../docs/guide/design-with-a-model.md#generate-the-code-from-the-model)); check it with `naima verify` on a property whose verifier is
-`naima-codegen`, early and after every change, never with `naima-codegen check-refinement` alone, so the run is recorded. Explain every property in words read
-from its formula (`naima explain <property> --says "..." --gloss "<part>=<phrase>"`), open every model file with what it models and what it leaves out, comment
-each declaration, and record each refinement with `naima refine` ([explain the formal work](../../docs/guide/design-with-a-model.md#explain-the-formal-work)). A
-decision taken with the owner, a change of direction or a notable event outside the tracker gets one diary entry, never routine work
+`naima-codegen`, early and after every change, never with `naima-codegen check-refinement` alone, so the run is recorded. Explain every property in words
+read from its formula (`naima explain <property> --says "..." --gloss "<part>=<phrase>"`), open every model file with what it models and what it leaves out,
+comment each declaration, and record each refinement with `naima refine`
+([explain the formal work](../../docs/guide/design-with-a-model.md#explain-the-formal-work)). A decision taken with the owner, a
+change of direction or a notable event outside the tracker gets one diary entry, never routine work
 ([the rule](../../docs/guide/rules.md#agents-keep-the-diary)). How to work with the owner (quiet, simple, fast, capture, loops closed) is the shipped working
 rules, printed by `naima rules --audience agents` ([working with the owner](../../docs/guide/rules.md#working-with-the-owner)).
 
@@ -70,8 +71,8 @@ private data out before the first commit. Commit small, never force-push, never 
 ## 1. Have Deno
 
 Run `deno --version`. If it is missing, install it with its official installer, once per machine: `curl -fsSL https://deno.land/install.sh | sh`
-([installing](../../docs/guide/install.md#deno-once-per-machine)). The [Deno by hand](../../docs/reference/install-internals.md#deno-by-hand) does the same
-steps one by one, checking the download, for an owner who prefers to see each of them; either way is right.
+([installing](../../docs/guide/install.md#deno-once-per-machine)). The [Deno by hand](../../docs/reference/install-internals.md#deno-by-hand) does the same steps one by one, checking the download, for an
+owner who prefers to see each of them; either way is right.
 
 ## 2. Have a project
 
@@ -133,17 +134,14 @@ its text says at once, in plain words, before going on. An urgent one says so. N
 (`naima messages ack <id>`), and you run it only when the owner tells you to. A turn-end hook may stop you at the end of a turn with the same messages; say
 them, then end the turn. `naima messages` lists what is waiting ([messages](../../docs/agents/messages.md)).
 
-A message whose id starts with `explained-` is a first-time explanation: Naima says in one sentence what a process did and why it helps the owner, once per
-project ([explanations](../../docs/guide/messages.md#what-naima-tells-you-the-first-time)). Relay it in the owner's terms, as short as it is, and add nothing.
-Some carry a question for the owner (the backup of the project at the first landing, the strictness of model first at the first change with states): put it to
-them as it says, once. When the owner already knows Naima, uses its own terms, or says so, run `naima explanations off`, and tell them they can turn it on again
-with `naima explanations on`. `naima init` leaves you one line for the owner and the first commit, and nothing else to ask.
+A message whose id starts with `explained-` is a first-time explanation: Naima says in one sentence what a process did and why it helps the owner, once per project
+([explanations](../../docs/guide/messages.md#what-naima-tells-you-the-first-time)). Relay it in the owner's terms, as short as it is, and add nothing. Some carry a question for the owner (the
+backup of the project at the first landing, the strictness of model first at the first change with states): put it to them as it says, once. When the owner already
+knows Naima, uses its own terms, or says so, run `naima explanations off`, and tell them they can turn it on again with `naima explanations on`. `naima init` leaves you one
+line for the owner and the first commit, and nothing else to ask.
 
-When the coordinator is told that its context is past the threshold, it suggests the handover in its next reply, after answering what the owner asked
-(`naima handover --propose`); on the owner's yes (`naima handover --agreed`) it lands or hands off what is in flight, goes through every request of the owner
-since the last session note, files what is missing and records the signed review with `naima handover --decisions --reviewed`, then runs `naima handover --done`
-and gives the owner the successor's first message; on a no, `naima handover --postpone`. The notice never outranks the rules and asks nobody to hurry. The
-session that handed over lands, pushes and publishes nothing more ([handing over](../../docs/agents/handover.md)).
+When the coordinator is told that its context is past the threshold, it suggests the handover in its next reply, after answering what the owner asked (`naima handover --propose`); on the owner's yes (`naima handover --agreed`) it lands or hands off what is in flight, goes through every request of the owner since the last session note, files what is missing and records the signed review with `naima handover --decisions --reviewed`, then runs `naima handover --done` and gives the owner the successor's first message; on a no, `naima handover --postpone`. The notice never outranks the rules and asks nobody to hurry. The session that
+handed over lands, pushes and publishes nothing more ([handing over](../../docs/agents/handover.md)).
 
 How much it checks depends on `updates` in `naima.json`, which is `off`, `check` (the default) or `update`. If the owner asks you to change it, run
 `naima update --mode <value>`.
@@ -192,9 +190,8 @@ Before asking the owner anything, run `naima decisions <words>`: a settled decis
 
 A command that will outlast a few minutes, or run on another machine, goes through `naima run <name> --budget-time <d> -- <command>` and
 `naima wait
-<name> --timeout <d>`, never a hand-written wait loop and never the command itself in the foreground under a tool timeout over 60 seconds (the hook
-refuses it, and `naima check` fails on it): `naima run` returns once the command is alive, and a short `naima wait`, repeated, says within seconds that a run
-has not started or shows no progress ([long work](../../docs/agents/long-work.md)).
+<name> --timeout <d>`, never a hand-written wait loop and never the command itself in the foreground under a tool timeout over 60 seconds (the hook refuses it, and `naima check` fails on it): `naima run` returns once the command
+is alive, and a short `naima wait`, repeated, says within seconds that a run has not started or shows no progress ([long work](../../docs/agents/long-work.md)).
 
 Nothing runs unattended: never schedule a run, and never start a long run on your own. When `naima hello` or `naima summary` says a long run is due, pass the
 line on, file it with `naima run due`, and ask the owner before starting it with `naima run <name>`
@@ -219,8 +216,7 @@ Read the rules before acting, then the flow that applies. They are plain files i
   trend, a table or a chart
 - [glossary](../../docs/guide/glossary.md): every term, defined once
 
-`naima help` lists the commands of the Naima in use on one screen, and `naima help <command>` or `naima <command> --help` gives one in full; `naima summary`
-says where the project stands.
+`naima help` lists the commands of the Naima in use on one screen, and `naima help <command>` or `naima <command> --help` gives one in full; `naima summary` says where the project stands.
 
 ## 6. Report to Naima itself
 

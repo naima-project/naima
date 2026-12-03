@@ -1,8 +1,8 @@
 # Stances
 
-A stance is a set of choices and rules that someone has written down and that a project takes on as a whole. It settles questions that would otherwise be argued
-again in every project. The UI stance, for example, says where an app's logic lives, how a component gets its data, and that every colour is a design token.
-When you adopt a stance, your agents get its rules, `naima check` runs its checks, and you get the code it ships.
+A stance is a set of choices and rules that someone has written down and that a project takes on as a whole. It settles questions that would otherwise be
+argued again in every project. The UI stance, for example, says where an app's logic lives, how a component gets its data, and that every colour is a design
+token. When you adopt a stance, your agents get its rules, `naima check` runs its checks, and you get the code it ships.
 
 To Naima, a stance is a [plugin](glossary.md#plugin) whose manifest says `kind: "stance"`. It is loaded from git, pinned to an exact commit (see
 [add a plugin someone gave you](add-a-plugin.md)).
@@ -20,8 +20,8 @@ This asks GitHub's public API, with no credentials, and prints each stance with 
 network it says so and stops.
 
 A repository can be named like a stance and not be one. Each repository describes its plugin in `naima-plugin.json` at its root
-([describing a plugin](extending-naima.md#describing-a-plugin-naima-pluginjson)), and a stance's says `"kind": "stance"`. `naima stances` reads that file and
-prints `not a stance` and why when it is missing, invalid or says another kind.
+([describing a plugin](extending-naima.md#describing-a-plugin-naima-pluginjson)), and a stance's says `"kind": "stance"`. `naima stances` reads that file
+and prints `not a stance` and why when it is missing, invalid or says another kind.
 
 ## Adopt one
 
@@ -29,10 +29,10 @@ prints `not a stance` and why when it is missing, invalid or says another kind.
 naima stance adopt ui
 ```
 
-Naima takes the stance's newest release. It downloads the archive, checks it against its checksum and the commit the release's tag names, and writes that commit
-into `naima.json` as the plugin `stance-ui`. The download is what counts the adoption on the stance's releases page, as for Naima itself
-([Naima updates to releases](update-naima.md#naima-updates-to-releases)). A stance with no releases is pinned to the head of its main branch. The pin looks like
-this:
+Naima takes the stance's newest release. It downloads the archive, checks it against its checksum and the commit the release's tag names, and writes that
+commit into `naima.json` as the plugin `stance-ui`. The download is what counts the adoption on the stance's releases page, as for Naima itself
+([Naima updates to releases](update-naima.md#naima-updates-to-releases)). A stance with no releases is pinned to the head of its main branch. The pin looks
+like this:
 
 ```json
 {
@@ -44,9 +44,9 @@ this:
 }
 ```
 
-Naima fetches the stance and loads it. If it does not say it is a stance, `naima.json` is put back and nothing is adopted. If the stance has an adoption step (a
-command named after its plugin that takes `adopt`, such as `naima stance-ui adopt`), Naima runs it. If the stance asks the agent tool to run something, such as
-its checks after every edit, Naima installs that hook as part of the adoption ([hooks in the agent tool](extending-naima.md#hooks-in-the-agent-tool)).
+Naima fetches the stance and loads it. If it does not say it is a stance, `naima.json` is put back and nothing is adopted. If the stance has an adoption step
+(a command named after its plugin that takes `adopt`, such as `naima stance-ui adopt`), Naima runs it. If the stance asks the agent tool to run something, such
+as its checks after every edit, Naima installs that hook as part of the adoption ([hooks in the agent tool](extending-naima.md#hooks-in-the-agent-tool)).
 
 What you write after the name goes to one of two places. An option the stance declares, such as the UI stance's `--app <folder>`, is written under `options` in
 the stance's entry in `naima.json`, where its checks read it, and stays there on a later adoption. Everything else goes to the adoption step. So
@@ -113,4 +113,5 @@ with `naima gate set <gate> --method <stance>/<method>`.
 
 The repository holds `naima-plugin.json` at its root with `"kind": "stance"`, and `entry` naming `plugin/index.mjs`. For its adoption step, the plugin adds a
 command named after its entry (`stance-<name>`) whose usage includes `adopt`. Checks that refuse a landing while they fail are `refuses` landing reports. The
-hooks it wants in the agent tool are `agent-hooks`. To be listed by `naima stances`, it is published as `naima-stance-<name>` in the naima-project organisation.
+hooks it wants in the agent tool are `agent-hooks`. To be listed by `naima stances`, it is published as `naima-stance-<name>` in the naima-project
+organisation.
