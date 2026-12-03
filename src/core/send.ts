@@ -13,6 +13,9 @@ import { tickDir } from "./tick.ts"
 /** The ref a checkpoint's tip is pushed to on a host, for the time of the run. */
 export const checkpointRef = (tip: string): string => `refs/naima/checkpoint/${tip.slice(0, 12)}`
 
+/** The ref the trunk's tip is pushed to on a host beside a checkpoint's tip: the only trunk the checkpoint's check reads there. */
+export const checkpointTrunkRef = (tip: string): string => `refs/naima/checkpoint-trunk/${tip.slice(0, 12)}`
+
 /** The ref a commit is pushed to on a host to be verified there, for the time of the run. */
 export const verifyRef = (tip: string): string => `refs/naima/verify/${tip.slice(0, 12)}`
 
@@ -177,4 +180,49 @@ export function dropRefCommand(h: Host, ref: string): string {
 export function dropRef(h: Host, ref: string, exec: Exec): string | undefined {
   const r = exec("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", h.ssh, dropRefCommand(h, ref)])
   return r.ok ? undefined : `could not remove ${ref} on ${h.name}: ${r.err}`
+}
+
+/** The folder name of a path on a host, whichever slashes it is written with. */
+const baseName = (dir: string): string => dir.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? ""
+
+/**
+ * Where a checkpoint's own checkout is on a host: a repository of its own beside the host's, `<name>-checkpoint`. It holds
+ * only what the checkpoint sent (the commit under test, as a detached checkout, and the trunk, as its `main`), so edits
+ * left in the host's checkout, its stale trunk and its leftover branches never reach a checkpoint.
+ */
+export const checkpointTreeName = (h: Host): string => `${baseName(h.dir)}-checkpoint`
+
+/**
+ * The command line, for the host's shell and from the host's checkout, that makes the checkpoint's own checkout at the
+ * commit sent under `tip`'s ref (with the trunk sent beside it, and the product's and the tracker's program taken from the
+ * host's checkout, which no network is needed for), goes into it and runs `command` (already at the priority it wants) there. Every step is a git command, the
+ * same words in a POSIX shell and in cmd; the checkout is kept between checkpoints, so what a suite installs there stays.
+ * `trackerDir` is the tracker's folder in the project (its program is a clone in it, gitignored, that a fresh checkout lacks).
+ */
+export function hostTreeLine(h: Host, tip: string, command: string, opts: { trackerDir?: string } = {}): string {
+  const windows = h.shell === "cmd"
+  const q = (w: string): string => (windows ? cmdQuote(w) : shellQuote(w))
+  const base = baseName(h.dir)
+  const tree = `../${checkpointTreeName(h)}`
+  const there = `../${base}`
+  const program = opts.trackerDir ? `${tree}/${opts.trackerDir}/naima` : undefined
+  const steps = [
+    `git init -q ${q(tree)}`,
+    `git -C ${q(tree)} fetch -q --no-tags ${q(there)} +${checkpointRef(tip)}:refs/naima/tip +${checkpointTrunkRef(tip)}:refs/naima/trunk`,
+    `git -C ${q(tree)} checkout -q -f --detach refs/naima/tip`,
+    `git -C ${q(tree)} branch -q -f main refs/naima/trunk`,
+    `git -C ${q(tree)} config submodule.naima.url ${q(`${there}/naima`)}`,
+    `git -C ${q(tree)} -c protocol.file.allow=always submodule update --init -q`,
+    // The program clone is the host's own, at its commit; a project with no tracker program there has nothing to take.
+    ...(program
+      ? [
+        `(git init -q ${q(program)} && git -C ${q(program)} fetch -q ${q(`${there}/${opts.trackerDir}/naima`)} HEAD && git -C ${
+          q(program)
+        } checkout -q -f --detach FETCH_HEAD || git version)`,
+      ]
+      : []),
+    windows ? `cd /d ${cmdQuote(tree.replace(/\//g, "\\"))}` : `cd ${q(tree)}`,
+    command,
+  ]
+  return steps.join(" && ")
 }

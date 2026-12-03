@@ -141,6 +141,8 @@ export interface RunView {
   host?: string
   /** The branch checked out where it was started, when its record names one. */
   branch?: string
+  /** The command it runs, as `naima run` was given it: what tells a check's own wrapper from the person's heavy work. */
+  command?: string[]
   state: Reported
   /** True once nothing of the run can change any more: ended, or crashed. */
   over: boolean
@@ -378,6 +380,7 @@ export function view(dir: string, now: number, tail = 0): RunView {
     log,
     ...(spec?.budgetDiskBytes !== undefined ? { budgetDiskBytes: spec.budgetDiskBytes } : {}),
     ...(spec?.branch ? { branch: spec.branch } : {}),
+    ...(spec?.command?.length ? { command: spec.command } : {}),
   }
   if (!spec) return { ...base, state: "crashed", over: true, error: "the record has no run.json" }
   const progressFile = join(dir, PROGRESS_FILE)

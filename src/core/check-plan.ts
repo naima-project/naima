@@ -230,7 +230,13 @@ export function idleLoad(ctx: Context): number {
 
 /** The prefix of every run Naima starts for its checks: the runs the idle gate does not count as the person's own work. */
 export const CHECK_RUN_PREFIXES = ["checkpoint-", "background-", "plan-"] as const
-export const isCheckRun = (name: string): boolean => CHECK_RUN_PREFIXES.some((p) => name.startsWith(p))
+const CHECKPOINT_COMMAND = /(^|[\s/\\"'])naima(\.sh|\.cmd|\.ps1|\.ts)?\s+checkpoint(\s|$|"|')/
+/**
+ * Whether a run is one of the checks' own: named as Naima names its check runs, or running `naima checkpoint`, as a
+ * person or an agent starts it inside `naima run` (the long-run rule), so that the wrapper never counts as heavy work of the person's.
+ */
+export const isCheckRun = (name: string, command?: readonly string[]): boolean =>
+  CHECK_RUN_PREFIXES.some((p) => name.startsWith(p)) || (command !== undefined && CHECKPOINT_COMMAND.test(command.join(" ")))
 
 /** A run as `naima run list --json` lists it: what the idle gate reads. */
 export interface ListedRun {
@@ -238,6 +244,7 @@ export interface ListedRun {
   host?: string
   over?: boolean
   state?: string
+  command?: string[]
 }
 
 /** The machine's load now, per processor; null where the system does not say it (Windows). */
@@ -264,7 +271,7 @@ export function idleVerdict(
 ): IdleVerdict {
   if (paused) return { idle: false, why: "the heavy checks are paused (naima heavy-checks resume lets them go on)" }
   for (const place of where) {
-    const own = runs.filter((r) => !r.over && !isCheckRun(r.name) && (place === "here" ? !r.host : r.host === place))
+    const own = runs.filter((r) => !r.over && !isCheckRun(r.name, r.command) && (place === "here" ? !r.host : r.host === place))
     if (own.length) {
       return {
         idle: false,

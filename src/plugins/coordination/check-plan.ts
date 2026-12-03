@@ -169,14 +169,24 @@ export async function startDue(
       const free = idleVerdict(ctx, places, runs, () => null, opts.paused)
       if (free.idle) return [`a checkpoint of ${now.tip.slice(0, 12)} is running`]
       const stop = ctx.registry.commands.get("run")
-      for (const r of (now.runs ?? []).filter((x) => x.state === "running")) {
+      const stopping = (now.runs ?? []).filter((x) => x.state === "running")
+      // The record says why first, so that a `naima checkpoint --wait` that sees its runs end settles nothing over it.
+      const why = `stopped by the check plan: ${free.why}`
+      updateCheckpoint(ctx, now.id, {
+        pending: false,
+        passed: false,
+        yielded: true,
+        ended: ctx.now().toISOString(),
+        runs: (now.runs ?? []).map((x) => (x.state === "running" ? { ...x, state: "failed" as const, why } : x)),
+        failed: [...now.failed, ...stopping.map((x) => `${x.name}: ${why}`)],
+      })
+      for (const r of stopping) {
         try {
           await stop?.run(["stop", r.run], contextIn(ctx, ctx.root, { out: () => {}, err: () => {}, now: ctx.now }))
         } catch {
           // a run already over stops nothing
         }
       }
-      updateCheckpoint(ctx, now.id, { pending: false, passed: false, yielded: true, ended: ctx.now().toISOString() })
       return [`stopped the checkpoint of ${now.tip.slice(0, 12)} without a result: ${free.why}; its point is due again`]
     }
   }
