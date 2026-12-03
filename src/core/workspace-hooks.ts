@@ -1,7 +1,7 @@
 // The sub-agent hooks of a session that starts in a workspace folder: a folder
 // that holds the project below it, whose own settings run naima hello in the
-// project through a SessionStart hook that first goes into it. Claude Code reads
-// its hooks from the folder it starts in, so the project's own never run there,
+// project through a SessionStart hook that first goes into it. An agent tool that
+// reads its hooks from the folder it starts in (each adapter with workspace hooks), so the project's own never run there,
 // and no worker would be given the project's rules. naima hello makes sure that
 // folder's settings carry the sub-agent hooks too, each going into the project
 // first, and touches nothing else there. The session-start hook may pass the
@@ -10,19 +10,22 @@
 
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { claudeCode } from "./adapters/claude-code.ts"
+import { ADAPTERS } from "./adapters/index.ts"
 import { posixRelative } from "./config.ts"
 import { mayWrite } from "./files.ts"
 
 /** The variable the workspace's session-start hook sets to the folder the session started in. */
 export const WORKSPACE_VAR = "NAIMA_WORKSPACE"
-const SETTINGS = ".claude/settings.json"
+/** The adapters whose sub-agent hooks have a form for a workspace folder, and the settings file they are written to. */
+const WITHIN = ADAPTERS.filter((a) => a.subagentStart?.within)
+const SETTINGS = WITHIN[0]?.subagentStart?.file ?? ""
 
 /**
  * The workspace folder the session started in, with the project's folder from it, when the settings there are a
  * workspace's: a SessionStart hook that goes into the project. Null otherwise.
  */
 export function workspaceOf(root: string, env: Record<string, string | undefined>): { dir: string; into: string; settings: string } | null {
+  if (!SETTINGS) return null
   const given = env[WORKSPACE_VAR]
   const dir = given ? resolve(given) : dirname(resolve(root))
   const into = posixRelative(dir, resolve(root))
@@ -49,7 +52,7 @@ export function workspaceOf(root: string, env: Record<string, string | undefined
 export function installWorkspaceHooks(root: string, program: string, env: Record<string, string | undefined>): string[] {
   const w = workspaceOf(root, env)
   if (!w) return []
-  const hooks = [claudeCode.subagentStart, claudeCode.subagentTool, claudeCode.subagentStop].flatMap((h) => (h?.within ? [h.within(w.into)] : []))
+  const hooks = WITHIN.flatMap((a) => [a.subagentStart, a.subagentTool, a.subagentStop]).flatMap((h) => (h?.within ? [h.within(w.into)] : []))
   const missing = hooks.filter((h) => !h.installed(w.dir))
   if (!missing.length) return []
   const why = "every worker the agent starts is given the project's rules, and held until it has read them"
@@ -68,7 +71,7 @@ export function installWorkspaceHooks(root: string, program: string, env: Record
     if (r.done === "refused") refused.push(`${r.why} — add ${r.add}`)
   }
   const out: string[] = []
-  if (wrote) out.push(`Installed the sub-agent hooks in the workspace folder's .claude/settings.json, since the session starts above the project: ${why}.`)
+  if (wrote) out.push(`Installed the sub-agent hooks in the workspace folder's ${SETTINGS}, since the session starts above the project: ${why}.`)
   if (refused.length) out.push(`The sub-agent hooks could not be written to ${w.settings}: ${refused[0]}`)
   return out
 }

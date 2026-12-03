@@ -1662,7 +1662,7 @@ async function hello(args: string[], opts: CliOptions, place: Located, io: IO): 
     }
   }
   // A session that starts in a workspace folder above the project reads its hooks there: the sub-agent ones are put in them.
-  if (tool?.id === "claude-code") {
+  if (tool?.subagentStart?.within) {
     try {
       lines.push(...installWorkspaceHooks(place.root, programPath(place.root, trackerOf(place.data)), process.env))
     } catch {

@@ -193,7 +193,7 @@ function runGitNow(cwd: string, args: string[], opts: GitOptions): GitRun {
 
 /**
  * Whether a failed git run over https is one GitHub refused over HTTP/2: some git versions (2.43, the one Ubuntu 24.04
- * and so Claude's cloud sessions ship) get an authentication challenge for an anonymous protocol v2 request over
+ * and so the cloud sessions of coding agents ship) get an authentication challenge for an anonymous protocol v2 request over
  * HTTP/2, even on a public repository, and then fail on the prompt they may not show. The same request over HTTP/1.1
  * goes through, so such a run is made once more that way.
  */
