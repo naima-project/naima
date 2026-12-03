@@ -211,6 +211,8 @@ export function hostTreeLine(h: Host, tip: string, command: string, opts: { trac
     `git -C ${q(tree)} fetch -q --no-tags ${q(there)} +${checkpointRef(tip)}:refs/naima/tip +${checkpointTrunkRef(tip)}:refs/naima/trunk`,
     `git -C ${q(tree)} checkout -q -f --detach refs/naima/tip`,
     `git -C ${q(tree)} branch -q -f main refs/naima/trunk`,
+    // The product's checkout on the host serves the commit the tip's pointer names, which only a ref of Naima's holds there.
+    `(git -C ${q(`${there}/naima`)} config uploadpack.allowAnySHA1InWant true || git version)`,
     `git -C ${q(tree)} config submodule.naima.url ${q(`${there}/naima`)}`,
     `git -C ${q(tree)} -c protocol.file.allow=always submodule update --init -q`,
     // The program clone is the host's own, at its commit; a project with no tracker program there has nothing to take.
