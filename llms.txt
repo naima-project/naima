@@ -31,7 +31,9 @@ root with `git init`):
    This installs the 1.2 beta channel, which is updated often; 1.2.0 will be
    the first public release, and from then on the default is stable.
    `NAIMA_CHANNEL=stable` (or `beta`) in the environment names the channel,
-   and `naima update --channel stable|beta` switches it later.
+   and `naima update --channel stable|beta` switches it later. A project still
+   on Naima 1.1 has no `--channel`: there `naima update --pre` moves it to the
+   newest beta, and `--channel` works from then on.
    If the installer stops saying "this project looks public", ask the owner
    once whether to keep the tracker private beside the code, recommending
    yes, and run it again with `NAIMA_TRACKER=private` (yes) or
