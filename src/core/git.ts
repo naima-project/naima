@@ -193,7 +193,7 @@ function runGitNow(cwd: string, args: string[], opts: GitOptions): GitRun {
 
 /**
  * Whether a failed git run over https is one GitHub refused over HTTP/2: some git versions (2.43, the one Ubuntu 24.04
- * and so Claude's cloud sessions ship) get an authentication challenge for an anonymous protocol v2 request over
+ * and so the cloud sessions of coding agents ship) get an authentication challenge for an anonymous protocol v2 request over
  * HTTP/2, even on a public repository, and then fail on the prompt they may not show. The same request over HTTP/1.1
  * goes through, so such a run is made once more that way.
  */
@@ -466,8 +466,9 @@ export const LAND_IT = "on the branch of an item of its own, in its worktree, an
 
 /**
  * The trailer of a commit Naima's own setup asks for on the trunk: the installer's first commit, its migration of a
- * copied program, and the update that brings the trunk guard in. The guard takes such a commit when it touches only
- * the files a setup writes (setupPaths), and, for `update`, only while the trunk does not carry the guard yet.
+ * copied program, and an update of Naima (the one Naima commits itself when it leaves the lock on a published
+ * release, and the one that brings the trunk guard in). The guard takes such a commit when it touches only the
+ * files a setup writes (setupPaths) and the tracker folder.
  */
 export const SETUP_TRAILER = "Naima-Setup"
 /** The setup steps a `Naima-Setup:` trailer names. */
