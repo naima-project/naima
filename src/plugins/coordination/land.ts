@@ -475,6 +475,20 @@ async function lineLandingChecks(ctx: Context, landing: Landing): Promise<string
   }
 }
 
+/**
+ * The landing checks on the files of the branch tip, in a checkout of it made for them (each submodule at the commit the
+ * tip pins) and removed after: the main checkout's submodule stays at the trunk's pointer however its files are synced,
+ * so a check reading across it would see the trunk's product, not the branch's.
+ */
+async function landingChecksAtTip(ctx: Context, landing: Landing): ReturnType<typeof landingChecks> {
+  const made = checkoutAt(ctx, landing.to)
+  try {
+    return await landingChecks(ctx, landing, made.ctx)
+  } finally {
+    made.dispose()
+  }
+}
+
 /** The refusal of a branch a landing check finds failing: no flag lets it through. */
 const refusedLanding = (branch: string, refused: readonly string[]): Error =>
   new Error(
@@ -1049,7 +1063,7 @@ async function landBoth(
   }
   let tm: string
   try {
-    const { refused, notCurrent, owed } = await landingChecks(ctx, { branch, from: code.old, to: code.tip, changed })
+    const { refused, notCurrent, owed } = await landingChecksAtTip(ctx, { branch, from: code.old, to: code.tip, changed })
     if (refused.length) throw refusedLanding(branch, refused)
     const own: string[] = [...owedTrailer(owed)]
     if (notCurrent.length && stale === undefined) {
@@ -1686,7 +1700,7 @@ export const land: Command = {
     }
     let marker: string
     try {
-      const { refused, notCurrent, owed } = await landingChecks(ctx, { branch, from: old, to: tip, changed, closes: items.map((i) => i.id) })
+      const { refused, notCurrent, owed } = await landingChecksAtTip(ctx, { branch, from: old, to: tip, changed, closes: items.map((i) => i.id) })
       if (refused.length) throw refusedLanding(branch, refused)
       trailers.push(...owedTrailer(owed))
       if (notCurrent.length && stale === undefined) {
