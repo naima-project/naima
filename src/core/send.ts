@@ -5,7 +5,7 @@
 import { spawnSync } from "node:child_process"
 import { mkdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname, join, relative } from "node:path"
 import { gitOrNull, gitReason, runGit } from "./git.ts"
 import { cmdEscape, cmdQuote, type Host, shellQuote } from "./hosts.ts"
 import { tickDir } from "./tick.ts"
@@ -193,6 +193,18 @@ const baseName = (dir: string): string => dir.replace(/[\\/]+$/, "").split(/[\\/
  * left in the host's checkout, its stale trunk and its leftover branches never reach a checkpoint.
  */
 export const checkpointTreeName = (h: Host): string => `${baseName(h.dir)}-checkpoint`
+
+/**
+ * The tracker's folder in the project, relative to its root: the folder that holds the program clone (`naima`) beside the
+ * data (`naima-data`), which is what a checkpoint's checkout on a host copies the program into. The data folder is not it.
+ * Empty when the data sits at the root or outside the project, where no program clone is in the project to take.
+ */
+export function trackerFolder(root: string, trackerRoot: string): string {
+  const data = relative(root, trackerRoot).replace(/\\/g, "/")
+  if (!data || data.startsWith("..")) return ""
+  const cut = data.lastIndexOf("/")
+  return cut > 0 && data.slice(cut + 1) === "naima-data" ? data.slice(0, cut) : ""
+}
 
 /**
  * The command line, for the host's shell and from the host's checkout, that makes the checkpoint's own checkout at the

@@ -299,6 +299,7 @@ export {
   hostTreeLine,
   realExec,
   sendTipWith,
+  trackerFolder,
   TRANSFER_LIMIT_MS,
   transferEnv,
   verifyRef,
