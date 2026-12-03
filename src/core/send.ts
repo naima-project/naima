@@ -216,6 +216,14 @@ export function trackerFolder(root: string, trackerRoot: string): string {
  * program knows (what makes its commit the source's, never local work, so the launcher does not refuse it) and its origin
  * set to the lock's `source`, which the launcher requires. A host whose program is a link, or a clone at the lock, is copied alike.
  */
+/** The launcher's own variables, which a command run in a checkpoint's checkout on a host must not inherit. */
+export const HOST_LAUNCHER_ENV = ["NAIMA_DATA", "NAIMA_LAUNCHED", "NAIMA_LAUNCHER_SET", "NAIMA_TICK_DIR"] as const
+
+/** The step of a host's command line that clears HOST_LAUNCHER_ENV, succeeding whether they were set or not (cmd's `set "X="` fails on an unset X). */
+export function clearLauncherEnv(windows: boolean): string {
+  return windows ? `(${HOST_LAUNCHER_ENV.map((k) => `set "${k}="`).join(" & ")} & ver >nul)` : `unset ${HOST_LAUNCHER_ENV.join(" ")}`
+}
+
 export function hostTreeLine(h: Host, tip: string, command: string, opts: { trackerDir?: string; source?: string } = {}): string {
   const windows = h.shell === "cmd"
   const q = (w: string): string => (windows ? cmdQuote(w) : shellQuote(w))
@@ -247,6 +255,10 @@ export function hostTreeLine(h: Host, tip: string, command: string, opts: { trac
         }git -C ${q(program)} checkout -q -f --detach FETCH_HEAD || git version)`,
       ]
       : []),
+    // The command reads the checkpoint's own checkout, never the host's: a host whose own Naima predates the run's clean
+    // environment hands it the launcher's variables, NAIMA_DATA among them, and the checks then read the host checkout's data
+    // and trunk. They are cleared here, whatever Naima the host runs.
+    clearLauncherEnv(windows),
     windows ? `cd /d ${cmdQuote(tree.replace(/\//g, "\\"))}` : `cd ${q(tree)}`,
     command,
   ]
