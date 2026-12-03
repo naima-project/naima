@@ -146,8 +146,10 @@ function sendCommit(root: string, h: Host, tip: string, exec: Exec, pause: (ms: 
 export function realExec(root: string, limitMs: number = TRANSFER_LIMIT_MS): Exec {
   return (cmd, args) => {
     if (cmd === "git") {
-      const rest = args.slice(2)
-      const r = runGit(root, rest, { timeoutMs: limitMs, env: transferEnv() })
+      // `git -C <folder> …`: in that folder (the product's, for the commit its pointer names), else in the project's.
+      const [dash, folder] = args
+      const rest = dash === "-C" && folder ? args.slice(2) : args
+      const r = runGit(dash === "-C" && folder ? folder : root, rest, { timeoutMs: limitMs, env: transferEnv() })
       // Ended by the time limit: git was killed with nothing to say.
       if (!r.ok && (r.status === null || r.status === undefined) && !r.err && !r.notInstalled) {
         return { ok: false, err: stalled("git", limitMs) }
