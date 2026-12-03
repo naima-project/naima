@@ -15,6 +15,7 @@ import { createWriteStream, existsSync, lstatSync, readdirSync, rmSync } from "n
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { callerEnv } from "../../core/api.ts"
+import { type Job, startJob } from "./job.ts"
 import {
   DEFAULTS,
   lastLine,
@@ -270,6 +271,9 @@ export async function supervise(dir: string, graceMs: number = DEFAULTS.graceMs)
   const { NAIMA_TICK_DIR: _tick, ...inherited } = keep
   const env = { ...inherited, NAIMA_RUN_NAME: spec.name, NAIMA_RUN_DIR: dir, NAIMA_RUN_PROGRESS: join(dir, PROGRESS_FILE) }
   const [program, args] = spec.shell ? [p.shell[0], [...p.shell[1], spec.command[0] ?? ""]] : [spec.command[0] ?? "", spec.command.slice(1)]
+  // Where the platform has no process group the command's tree is held in a job object, made before the command starts so
+  // that every process it creates is in it: a process whose parent has gone is then ended with the rest.
+  const job: Job | null = !p.groups && process.platform === "win32" ? await startJob() : null
   let child: ChildProcess
   try {
     child = spawn(program, args, {
@@ -283,12 +287,14 @@ export async function supervise(dir: string, graceMs: number = DEFAULTS.graceMs)
       ...(spec.shell && process.platform === "win32" ? { windowsVerbatimArguments: true } : {}),
     })
   } catch (e) {
+    job?.close()
     write({ state: "ended", reason: "start-failed", error: (e as Error).message, ended: new Date().toISOString(), exitCode: null, signal: null })
     return status
   }
   child.stdout?.pipe(log, { end: false })
   child.stderr?.pipe(log, { end: false })
   const drained = outputClosed(child)
+  if (job && child.pid !== undefined) void job.assign(child.pid)
   let reason: Reason | null = null
   const exited = new Promise<{ code: number | null; signal: string | null; error?: string; exitAt: number }>((done) => {
     child.once("error", (e) => done({ code: null, signal: null, error: e.message, exitAt: Date.now() }))
@@ -303,7 +309,7 @@ export async function supervise(dir: string, graceMs: number = DEFAULTS.graceMs)
     if (reason || child.pid === undefined) return
     reason = why
     below?.see()
-    ending = endTree(child.pid, p, graceMs)
+    ending = endTree(child.pid, p, graceMs).then(() => job?.close())
   }
   const tick = (): void => {
     const patch: Partial<RunStatus> = {}
@@ -334,6 +340,7 @@ export async function supervise(dir: string, graceMs: number = DEFAULTS.graceMs)
   if (child.pid !== undefined && p.groups) await endTree(child.pid, p, graceMs)
   // Without process groups: the end asked for is awaited, then what was seen below the command and still lives is ended.
   await ending
+  job?.close()
   below?.sweep((pid) => {
     const [program, args] = p.endTree(pid, true) ?? ["taskkill", ["/pid", String(pid), "/T", "/F"]]
     spawnSync(program, args, { stdio: "ignore", windowsHide: true })
