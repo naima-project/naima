@@ -79,13 +79,25 @@ function hostLine(ctx: Context, host: string, tip: string, command: string): str
   }
   const windows = h?.shell === "cmd"
   if (!h) return lowPriority(command, windows)
-  const tracker = relative(ctx.root, ctx.trackerRoot).replace(/\\/g, "/")
+  const tracker = trackerFolder(ctx.root, ctx.trackerRoot)
   return hostTreeLine(
     h,
     tip,
     lowPriority(command, windows),
     tracker && !tracker.startsWith("..") ? { trackerDir: tracker, ...sourceOf(ctx, tip, tracker) } : {},
   )
+}
+
+/**
+ * The tracker's folder in the project, relative to its root: the folder that holds the program clone (`naima`) beside the
+ * data (`naima-data`), which is what a checkpoint's checkout on a host copies the program into. The data folder is not it.
+ * Empty when the data sits at the root or outside the project, where no program clone is in the project to take.
+ */
+export function trackerFolder(root: string, trackerRoot: string): string {
+  const data = relative(root, trackerRoot).replace(/\\/g, "/")
+  if (!data || data.startsWith("..")) return ""
+  const cut = data.lastIndexOf("/")
+  return cut > 0 && data.slice(cut + 1) === "naima-data" ? data.slice(0, cut) : ""
 }
 
 /** The source the tip's lock names (naima.json in the tracker's data), which the program's origin on the host must be; none when unread. */
