@@ -213,11 +213,14 @@ export function hostTreeLine(h: Host, tip: string, command: string, opts: { trac
   const program = opts.trackerDir ? `${tree}/${opts.trackerDir}/naima` : undefined
   // The host's program clone, as the program's own folder reaches it: out of the program, the tracker folder and the checkout.
   const programSource = opts.trackerDir ? `${"../".repeat(opts.trackerDir.split("/").length + 2)}${base}/${opts.trackerDir}/naima` : ""
+  const noHooks = "-c core.hooksPath=naima-no-hooks"
   const steps = [
     `git init -q ${q(tree)}`,
     `git -C ${q(tree)} fetch -q --no-tags ${q(there)} +${checkpointRef(tip)}:refs/naima/tip +${checkpointTrunkRef(tip)}:refs/naima/trunk`,
-    `git -C ${q(tree)} checkout -q -f --detach refs/naima/tip`,
-    `git -C ${q(tree)} branch -q -f main refs/naima/trunk`,
+    // The checkpoint's own moves of its checkout's refs: no hook of the project runs for them (a launcher run there sets core.hooksPath,
+    // and the trunk guard would read the sent trunk as a trunk moved by hand, or fail to start the host's program), whatever it left.
+    `git -C ${q(tree)} ${noHooks} checkout -q -f --detach refs/naima/tip`,
+    `git -C ${q(tree)} ${noHooks} branch -q -f main refs/naima/trunk`,
     // The product's checkout on the host serves the commit the tip's pointer names, which only a ref of Naima's holds there.
     `(git -C ${q(`${there}/naima`)} config uploadpack.allowAnySHA1InWant true || git version)`,
     `git -C ${q(tree)} config submodule.naima.url ${q(`${there}/naima`)}`,
