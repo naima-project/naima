@@ -591,8 +591,8 @@ export function switchesGuard(ctx: Context, sha: string, files: { status: string
 /**
  * Whether the trunk takes `c` as the commit Naima's setup asked for (`Naima-Setup: <step>`, git.ts setupCommit): every
  * file it touches is in the tracker folder or one the setup writes (setupPaths), and the step is one that goes on the
- * trunk here — `install` adds the tracker, `migrate` (the installer's move of a copied program to a clone) needs no
- * more, `update` only while the trunk does not carry the guard yet, as the update that brings it in.
+ * trunk here — `install` adds the tracker, `migrate` (the installer's move of a copied program to a clone) and
+ * `update` (an update of Naima, which writes the lock, the agents' files and the hooks) need no more.
  */
 export function takesSetup(ctx: Context, c: Pick<Added, "sha" | "setup">, files: { status: string; path: string }[]): boolean {
   if (!(SETUP_STEPS as readonly string[]).includes(c.setup) || !files.length) return false
@@ -600,11 +600,6 @@ export function takesSetup(ctx: Context, c: Pick<Added, "sha" | "setup">, files:
   if (!files.every((f) => f.path.startsWith(`${TRACKER_DIR}/`) || paths.has(f.path))) return false
   if (c.setup === "install") {
     return initsTracker(ctx, files) || files.some((f) => f.status === "A" && f.path === `${TRACKER_DIR}/${SIBLING_FILE}`)
-  }
-  if (c.setup === "update") {
-    if (ctx.sibling) return false
-    const hook = [ctx.trackerPrefix, HOOKS_DIR, GUARD_HOOK].filter(Boolean).join("/")
-    return !runGit(ctx.root, ["cat-file", "-e", `${c.sha}^:${hook}`]).ok
   }
   return true
 }

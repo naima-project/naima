@@ -288,7 +288,20 @@ export {
   writeDelegates,
   writeGitHook,
 } from "./repos.ts"
-export { checkpointRef, dropRef, dropRefCommand, type Exec, realExec, sendTipWith, TRANSFER_LIMIT_MS, transferEnv, verifyRef } from "./send.ts"
+export {
+  checkpointRef,
+  checkpointTreeName,
+  checkpointTrunkRef,
+  dropRef,
+  dropRefCommand,
+  type Exec,
+  hostTreeLine,
+  realExec,
+  sendTipWith,
+  TRANSFER_LIMIT_MS,
+  transferEnv,
+  verifyRef,
+} from "./send.ts"
 export { ensureCommand } from "./command.ts"
 export { githubRepo } from "./visibility.ts"
 export { WAIVERS } from "./waivers.ts"

@@ -7,9 +7,13 @@ import {
   checkpointRef,
   type CheckpointRun,
   type CheckpointRunSpec,
+  checkpointTrunkRef,
   type Context,
   contextIn,
   createItem,
+  gitOrNull,
+  type Host,
+  hostTreeLine,
   isOpen,
   type Item,
   joinProse,
@@ -19,6 +23,7 @@ import {
   NOTES_HEADING,
   privateContext,
   projectHosts,
+  readCheckpoints,
   readReadme,
   realExec,
   redactPrivate,
@@ -26,8 +31,10 @@ import {
   sendTipWith,
   splitProse,
   today,
+  trunk,
   updateCheckpoint,
 } from "../../core/api.ts"
+import { relative } from "node:path"
 import { naimaHere } from "./land.ts"
 
 export { type Exec, sendTipWith } from "../../core/api.ts"
@@ -60,19 +67,21 @@ async function ask(ctx: Context, command: string, args: string[]): Promise<{ cod
 
 const lastLine = (lines: string[]): string => lines.filter(Boolean).pop() ?? "nothing said"
 
-/** The word of the run for one host's shell: the command line the host runs, at the checkpoint's tip. */
-function hostLine(tip: string, command: string, windows: boolean): string {
-  const ref = checkpointRef(tip)
-  return `git checkout -q --detach ${ref} && git submodule update --init -q && ${lowPriority(command, windows)}`
-}
-
-/** Whether a declared host's shell is Windows' cmd, where nice does not exist. */
-function windowsHost(ctx: Context, host: string): boolean {
+/**
+ * The word of the run for a host's shell: the command line the host runs, in the checkpoint's own checkout there, at the
+ * checkpoint's tip, never in the host's own checkout.
+ */
+function hostLine(ctx: Context, host: string, tip: string, command: string): string {
+  let h: Host | undefined
   try {
-    return projectHosts(ctx.config.plugins["long-work"]?.options ?? {}).get(host)?.shell === "cmd"
+    h = projectHosts(ctx.config.plugins["long-work"]?.options ?? {}).get(host)
   } catch {
-    return false
+    // the host is reported where it is read
   }
+  const windows = h?.shell === "cmd"
+  if (!h) return lowPriority(command, windows)
+  const tracker = relative(ctx.root, ctx.trackerRoot).replace(/\\/g, "/")
+  return hostTreeLine(h, tip, lowPriority(command, windows), tracker && !tracker.startsWith("..") ? { trackerDir: tracker } : {})
 }
 
 /** Start one run through `naima run`; its record, started or failed at once. */
@@ -123,7 +132,7 @@ export async function startRuns(
       }
     }
     runs.push(
-      await start(ctx, tip, s.name, "suite", s.command, s.host, [s.host ? hostLine(tip, s.command, windowsHost(ctx, s.host)) : lowPriority(s.command)], {
+      await start(ctx, tip, s.name, "suite", s.command, s.host, [s.host ? hostLine(ctx, s.host, tip, s.command) : lowPriority(s.command)], {
         budget: s.budget ?? SUITE.budget,
         stale: SUITE.stale,
       }),
@@ -152,7 +161,13 @@ export function sendTip(ctx: Context, host: string, tip: string): string | undef
     const hosts = projectHosts(ctx.config.plugins["long-work"]?.options ?? {})
     const h = hosts.get(host)
     if (!h) return noHost(host, hosts)
-    return sendTipWith(ctx.root, h, tip, realExec(ctx.root))
+    const exec = realExec(ctx.root)
+    const sent = sendTipWith(ctx.root, h, tip, exec)
+    if (sent) return sent
+    // The trunk goes too, under a ref of its own: the checkpoint's check reads that trunk, never the host's, which can be stale.
+    const main = trunk(ctx.root)
+    const sha = (main && gitOrNull(ctx.root, "rev-parse", "--verify", "--quiet", `refs/heads/${main}^{commit}`)) || tip
+    return sendTipWith(ctx.root, h, sha, exec, undefined, () => checkpointTrunkRef(tip))
   } catch (e) {
     return `could not send ${tip.slice(0, 12)} to ${host}: ${e instanceof Error ? e.message : String(e)}`
   }
@@ -203,6 +218,9 @@ export function fileBug(ctx: Context, r: CheckpointRun, tip: string): string | u
  */
 export async function settle(ctx: Context, record: CheckpointRecord): Promise<CheckpointRecord> {
   if (!record.pending) return record
+  // The check plan may have stopped it meanwhile, and written why: that record stands.
+  const current = readCheckpoints(ctx).find((r) => r.id === record.id)
+  if (current?.yielded) return current
   const runs: CheckpointRun[] = []
   for (const r of record.runs ?? []) runs.push(r.state === "running" ? { ...r, ...(await state(ctx, r.run)) } : r)
   const open = runs.some((r) => r.state === "running")
