@@ -200,8 +200,11 @@ export const checkpointTreeName = (h: Host): string => `${baseName(h.dir)}-check
  * host's checkout, which no network is needed for), goes into it and runs `command` (already at the priority it wants) there. Every step is a git command, the
  * same words in a POSIX shell and in cmd; the checkout is kept between checkpoints, so what a suite installs there stays.
  * `trackerDir` is the tracker's folder in the project (its program is a clone in it, gitignored, that a fresh checkout lacks).
+ * The program is copied from the host's, as the launcher copies a clone on the same disk: with the remote-tracking refs the host's
+ * program knows (what makes its commit the source's, never local work, so the launcher does not refuse it) and its origin
+ * set to the lock's `source`, which the launcher requires. A host whose program is a link, or a clone at the lock, is copied alike.
  */
-export function hostTreeLine(h: Host, tip: string, command: string, opts: { trackerDir?: string } = {}): string {
+export function hostTreeLine(h: Host, tip: string, command: string, opts: { trackerDir?: string; source?: string } = {}): string {
   const windows = h.shell === "cmd"
   const q = (w: string): string => (windows ? cmdQuote(w) : shellQuote(w))
   const base = baseName(h.dir)
@@ -222,9 +225,11 @@ export function hostTreeLine(h: Host, tip: string, command: string, opts: { trac
     // The program clone is the host's own, at its commit; a project with no tracker program there has nothing to take.
     ...(program
       ? [
-        `(git init -q ${q(program)} && git -C ${q(program)} fetch -q ${q(programSource)} HEAD && git -C ${
-          q(program)
-        } checkout -q -f --detach FETCH_HEAD || git version)`,
+        `(git init -q ${q(program)} && git -C ${q(program)} fetch -q --force ${q(programSource)} ${
+          q("+refs/remotes/origin/*:refs/remotes/origin/*")
+        } && git -C ${q(program)} fetch -q --force ${q(programSource)} HEAD && ${
+          opts.source ? `git -C ${q(program)} config remote.origin.url ${q(opts.source)} && ` : ""
+        }git -C ${q(program)} checkout -q -f --detach FETCH_HEAD || git version)`,
       ]
       : []),
     windows ? `cd /d ${cmdQuote(tree.replace(/\//g, "\\"))}` : `cd ${q(tree)}`,

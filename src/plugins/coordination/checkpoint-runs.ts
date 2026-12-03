@@ -81,7 +81,23 @@ function hostLine(ctx: Context, host: string, tip: string, command: string): str
   const windows = h?.shell === "cmd"
   if (!h) return lowPriority(command, windows)
   const tracker = relative(ctx.root, ctx.trackerRoot).replace(/\\/g, "/")
-  return hostTreeLine(h, tip, lowPriority(command, windows), tracker && !tracker.startsWith("..") ? { trackerDir: tracker } : {})
+  return hostTreeLine(
+    h,
+    tip,
+    lowPriority(command, windows),
+    tracker && !tracker.startsWith("..") ? { trackerDir: tracker, source: lockSource(ctx, tip, tracker) } : {},
+  )
+}
+
+/** The source the tip's lock names (naima.json in the tracker's data), which the program's origin on the host must be; none when unread. */
+function lockSource(ctx: Context, tip: string, tracker: string): string | undefined {
+  try {
+    const text = gitOrNull(ctx.root, "show", `${tip}:${tracker}/naima-data/naima.json`)
+    const source = (JSON.parse(text ?? "") as { source?: unknown }).source
+    return typeof source === "string" && source ? source : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** Start one run through `naima run`; its record, started or failed at once. */
