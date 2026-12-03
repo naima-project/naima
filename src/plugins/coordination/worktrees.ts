@@ -74,15 +74,24 @@ export function samePath(a: string, b: string, platform: string = process.platfo
 }
 const same = (a: string, b: string): boolean => samePath(a, b)
 
+/** Every `Land <branch>` marker's second parent, by branch, from one scan of the merges on every ref. */
+export function landedTips(root: string): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>()
+  const log = gitOrNull(root, "log", "--all", "--merges", "--grep=^Land ", "--format=%P%x09%s") ?? ""
+  for (const l of log.split("\n")) {
+    const [parents = "", subject = ""] = l.split("\t")
+    const m = subject.match(/^Land (\S+)$/)
+    const tip = parents.split(" ")[1]
+    if (m?.[1] && tip) (out.get(m[1]) ?? out.set(m[1], new Set()).get(m[1])!).add(tip)
+  }
+  return out
+}
+
 /** Whether a landing marker, on the trunk or on a line, has the branch's present tip as its second parent: the branch is landed and done. */
-export function landedTip(root: string, branch: string): boolean {
+export function landedTip(root: string, branch: string, landed?: Map<string, Set<string>>): boolean {
   const tip = gitOrNull(root, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`)
   if (!tip) return false
-  const log = gitOrNull(root, "log", "--all", "--merges", "-F", `--grep=Land ${branch}`, "--format=%P%x09%s") ?? ""
-  return log.split("\n").some((l) => {
-    const [parents = "", subject = ""] = l.split("\t")
-    return subject === `Land ${branch}` && parents.split(" ")[1] === tip
-  })
+  return (landed ?? landedTips(root)).get(branch)?.has(tip) ?? false
 }
 
 /**
@@ -91,7 +100,12 @@ export function landedTip(root: string, branch: string): boolean {
  */
 export function workerTrees(root: string, policy: Policy, trees: Worktree[] = worktrees(root)): Worktree[] {
   const dir = worktreesDir(policy, home(root, trees))
-  return trees.slice(1).filter((w) => !!w.branch && !isExempt(policy, w.branch) && same(dirname(w.path), dir) && !landedTip(root, w.branch))
+  const candidates = trees.slice(1).filter((w) => !!w.branch && !isExempt(policy, w.branch) && same(dirname(w.path), dir))
+  if (!candidates.length) return []
+  // One scan of the merges for all the candidates: a scan each is a process each, and the history is read each time.
+  const landed = landedTips(root)
+  // The worktree's HEAD is its branch's tip: no process to ask for it.
+  return candidates.filter((w) => !(w.head && landed.get(w.branch!)?.has(w.head)))
 }
 
 /**

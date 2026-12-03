@@ -15,6 +15,6 @@ clone on the same disk. The launcher then runs in the checkpoint's checkout as i
 The send to a Windows host also stopped failing when the commit under test moves the product's pointer: git fetched the pointer's product commit on its own,
 before it was sent, and ended with "Errors during submodule fetch". The fetch no longer recurses into submodules; the product's commit is sent right after.
 
-A second checkpoint on the same host used to end with "ref updates aborted by hook": the first run's launcher had set core.hooksPath in the checkpoint's checkout,
-and the trunk guard there took the trunk the checkpoint sent for a trunk moved by hand. The checkpoint's own moves of that checkout's refs now run without the
-project's hooks; every other git command, and every launcher run in it, keeps them.
+A second checkpoint on the same host used to end with "ref updates aborted by hook": the first run's launcher had set core.hooksPath in the checkpoint's
+checkout, and the trunk guard there took the trunk the checkpoint sent for a trunk moved by hand. The checkpoint's own moves of that checkout's refs now run
+without the project's hooks; every other git command, and every launcher run in it, keeps them.
