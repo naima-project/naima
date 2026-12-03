@@ -49,8 +49,8 @@ that isn't on it as a note, naming the items that hold it, and changes none of t
 value fail the check, weigh the core's `values` check as `problem` ([below](#make-a-check-stricter-or-quieter)). `naima types` prints every list, with each
 value, how many items hold it, and a mark on the off-list values.
 
-`gate` and `epic` have fixed lists: the gates that have been contributed and the epics that have been filed. Anything else fails the check. Add a new value, with
-its meaning, in the commit that first uses it.
+`gate` and `epic` have fixed lists: the gates that have been contributed and the epics that have been filed. Anything else fails the check. Add a new value,
+with its meaning, in the commit that first uses it.
 
 ## Make a check stricter, or quieter
 
@@ -69,8 +69,9 @@ The [reference](../reference/reference.md) says which plugin declares which chec
 naima plugin disable beta-markers
 ```
 
-This sets `{ "plugins": { "beta-markers": { "enabled": false } } }`. While the plugin is off, everything it declares (types, fields, checks and commands) is gone.
-`naima plugin enable beta-markers` turns it back on. An opt-in plugin that starts a program, such as `verifier-mcrl2`, stays off until enabled the same way.
+This sets `{ "plugins": { "beta-markers": { "enabled": false } } }`. While the plugin is off, everything it declares (types, fields, checks and commands) is
+gone. `naima plugin enable beta-markers` turns it back on. An opt-in plugin that starts a program, such as `verifier-mcrl2`, stays off until enabled the same
+way.
 
 ## Give a plugin its options
 
@@ -89,7 +90,8 @@ off with `naima plugin set privacy signed=false`, and back on with `naima plugin
 ## Keep Naima out of your own tools
 
 Tools such as `deno check`, `tsc` and `prettier` read every file in the project, Naima's program files included. `naima init` prints the line that excludes
-`naima-tracker/naima/` from each configuration it finds, and `naima init --write-excludes` writes it ([the host's own tools](../reference/install-internals.md#the-hosts-own-tools)).
+`naima-tracker/naima/` from each configuration it finds, and `naima init --write-excludes` writes it
+([the host's own tools](../reference/install-internals.md#the-hosts-own-tools)).
 
 ## Move the data
 

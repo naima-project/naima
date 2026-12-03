@@ -13,9 +13,9 @@ Naima runs no background program. Every naima command starts with a short piece 
 
 Plugins can add jobs. What a job finds that you should know becomes a message.
 
-Many naima commands can run at once, in several worktrees, started by several agents. Each job still runs once in its hour or day. Each decision is a small
-file that only one process can create, so nothing needs a lock or cleaning after a crash. The files live in your clone's git directory (`.git/naima/tick/`),
-not in the repository.
+Many naima commands can run at once, in several worktrees, started by several agents. Each job still runs once in its hour or day. Each decision is a small file
+that only one process can create, so nothing needs a lock or cleaning after a crash. The files live in your clone's git directory (`.git/naima/tick/`), not in
+the repository.
 
 ## Messages
 
@@ -35,9 +35,9 @@ and it cannot be undone.
 
 ## How the messages reach you
 
-With Claude Code, Naima installs two hooks in `.claude/settings.json` ([install](../reference/install-internals.md#running-naima-hello-at-every-session-start)). At the start of a
-session you see Naima's greeting. At the end of each agent turn, a small script checks whether anything can be due. If nothing can, the turn ends as usual. If
-something is due, Naima runs the tick and the agent tells you what it found before it stops. This happens at most once in a row.
+With Claude Code, Naima installs two hooks in `.claude/settings.json` ([install](../reference/install-internals.md#running-naima-hello-at-every-session-start)).
+At the start of a session you see Naima's greeting. At the end of each agent turn, a small script checks whether anything can be due. If nothing can, the turn
+ends as usual. If something is due, Naima runs the tick and the agent tells you what it found before it stops. This happens at most once in a row.
 
 With any other agent, the messages come with the output of the naima commands the agent runs. Each one is a line on standard error that starts with
 `NAIMA-MESSAGE`, followed by the message as JSON:
@@ -51,22 +51,22 @@ The line in your `AGENTS.md` asks every agent to tell you what such a line says 
 
 ## What Naima tells you the first time
 
-| The first time | What Naima says it is |
-| --- | --- |
-| an item is filed | each request, bug or task is kept as an item of its own, so nothing is lost |
-| a check passes | the check is recorded as proof, so a change counts as done only when something shows it holds |
-| an item is fixed, proven and closed | it moves to the archive, so what is open is what is left to do |
-| a decision is recorded | it is written down with its reason, so it is never asked again |
-| a piece of work is opened | it gets a separate copy of the project, so agents do not get in each other's way |
-| work lands | it is merged into the main line through a recorded landing, so the main line only holds finished work |
-| a goal (a gate) is made | it says what must be true for a release or milestone, and Naima tells you whether it holds yet |
-| the trunk guard refuses a commit made by hand | work reaches the main line only through a landing |
-| the first metrics run | each number is kept next to the version it was taken at |
-| the first change with states or concurrency | such a change starts from a small checked model; the strictness of that rule is asked of you here |
-| the first landing, when the project has no remote | whether to keep the project in a private GitHub repository is asked of you here |
+| The first time                                    | What Naima says it is                                                                                 |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| an item is filed                                  | each request, bug or task is kept as an item of its own, so nothing is lost                           |
+| a check passes                                    | the check is recorded as proof, so a change counts as done only when something shows it holds         |
+| an item is fixed, proven and closed               | it moves to the archive, so what is open is what is left to do                                        |
+| a decision is recorded                            | it is written down with its reason, so it is never asked again                                        |
+| a piece of work is opened                         | it gets a separate copy of the project, so agents do not get in each other's way                      |
+| work lands                                        | it is merged into the main line through a recorded landing, so the main line only holds finished work |
+| a goal (a gate) is made                           | it says what must be true for a release or milestone, and Naima tells you whether it holds yet        |
+| the trunk guard refuses a commit made by hand     | work reaches the main line only through a landing                                                     |
+| the first metrics run                             | each number is kept next to the version it was taken at                                               |
+| the first change with states or concurrency       | such a change starts from a small checked model; the strictness of that rule is asked of you here     |
+| the first landing, when the project has no remote | whether to keep the project in a private GitHub repository is asked of you here                       |
 
-The first time a process happens in a project, Naima says one plain sentence about what happened and why it helps, through the same channel, once per
-project. The last two rows are questions. `naima init` asks you nothing: each question comes when it matters.
+The first time a process happens in a project, Naima says one plain sentence about what happened and why it helps, through the same channel, once per project.
+The last two rows are questions. `naima init` asks you nothing: each question comes when it matters.
 
 ### Turning it off
 
@@ -78,11 +78,11 @@ naima explanations off      # for an owner who already knows Naima: Naima just w
 naima explanations on
 ```
 
-The setting is the option `on` of the plugin `explain` in `naima.json`. A missing option is off. Your agent turns them off when you use Naima's terms or say
-you know it.
+The setting is the option `on` of the plugin `explain` in `naima.json`. A missing option is off. Your agent turns them off when you use Naima's terms or say you
+know it.
 
 ### How it is kept
 
 Each explanation is recorded as one small file, `explained/<id>.json`, in the tracker. The command that told it writes it, beside its own tracker change, and it
-is committed with the project. A fresh clone, such as a cloud session starts from, already holds it, so nothing is said twice. `naima check` reads the
-records. A plugin contributes explanations to the point `explanations`, each with the command after which it is told ([extending Naima](extending-naima.md)).
+is committed with the project. A fresh clone, such as a cloud session starts from, already holds it, so nothing is said twice. `naima check` reads the records.
+A plugin contributes explanations to the point `explanations`, each with the command after which it is told ([extending Naima](extending-naima.md)).

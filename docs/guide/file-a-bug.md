@@ -1,7 +1,7 @@
 # File a bug
 
-When something is broken, write it down as an item before anyone tries to fix it ([the rule](rules.md#write-it-down-before-fixing-it)). Usually you tell an agent what
-you saw and it does the steps below. They are here so you can follow along or run them yourself.
+When something is broken, write it down as an item before anyone tries to fix it ([the rule](rules.md#write-it-down-before-fixing-it)). Usually you tell an
+agent what you saw and it does the steps below. They are here so you can follow along or run them yourself.
 
 ## Now
 
@@ -14,11 +14,11 @@ you saw and it does the steps below. They are here so you can follow along or ru
    It prints the folder it made, `naima-tracker/naima-data/bugs/<slug>/`, and the [item](glossary.md#item)'s permanent [id](glossary.md#id).
 
 2. **Write the page.** Open `README.md` in that folder and put down:
-   - **what happened**: what happens, what should happen, and how to see it. An agent writes this in its own words. Your chat with it is copied in only if you say yes
-     ([the rule](rules.md#the-owners-chat-stays-private)).
-   - **the evidence**: what you ran and what it printed, a number, or a screenshot. Put files in `attachments/` with `naima attach <item> <file> --own`. A file holding a
-     secret is refused, so cut the secret out first. A machine name, IP address, home path or user name is refused too. Write `<host>`, `<ip>`, `<path>` or `<user>`
-     instead ([the rule](rules.md#no-machine-names-or-private-infrastructure-in-a-repository)).
+   - **what happened**: what happens, what should happen, and how to see it. An agent writes this in its own words. Your chat with it is copied in only if you
+     say yes ([the rule](rules.md#the-owners-chat-stays-private)).
+   - **the evidence**: what you ran and what it printed, a number, or a screenshot. Put files in `attachments/` with `naima attach <item> <file> --own`. A file
+     holding a secret is refused, so cut the secret out first. A machine name, IP address, home path or user name is refused too. Write `<host>`, `<ip>`,
+     `<path>` or `<user>` instead ([the rule](rules.md#no-machine-names-or-private-infrastructure-in-a-repository)).
    - **what you saw and what you only suppose**, kept apart.
    - **the consequence**: who notices, and when.
 

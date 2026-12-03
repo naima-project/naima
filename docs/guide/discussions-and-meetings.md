@@ -3,13 +3,13 @@
 Some questions need time with you, not a quick yes or no: a name for a new idea, the shape of a workflow, a choice between two designs. Naima keeps each as a
 discussion and gathers discussions into meetings, so that a session with an agent starts with what is waiting for you.
 
-| Word            | What it is                                                                                                  | Made with                                |
-| --------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| **discussion**  | a question that needs time with a person: the question, the options, and later the decision                 | `naima new discussions "<topic>"`        |
+| Word            | What it is                                                                                                 | Made with                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **discussion**  | a question that needs time with a person: the question, the options, and later the decision                | `naima new discussions "<topic>"`        |
 | **meeting**     | a gate whose agenda is its discussions and anything else that waits for you; it holds once all are decided | `naima meeting new <name> "<title>"`     |
-| **decision**    | what a discussion settled, recorded on it                                                                   | `naima decide <discussion> "<decision>"` |
-| **package**     | the work a meeting's decisions call for, one per item they concern                                          | `naima meeting <name> --close`           |
-| **ready queue** | the work you approved, which the coordinator starts when a worker is free                                   | `naima queue --ready`                    |
+| **decision**    | what a discussion settled, recorded on it                                                                  | `naima decide <discussion> "<decision>"` |
+| **package**     | the work a meeting's decisions call for, one per item they concern                                         | `naima meeting <name> --close`           |
+| **ready queue** | the work you approved, which the coordinator starts when a worker is free                                  | `naima queue --ready`                    |
 
 ## File a discussion
 
@@ -60,8 +60,8 @@ owner — With the owner (needs owner; whenever owner is present): 3 open of 4
 
 A meeting is also a gate, so `naima gates` lists it with its open discussions.
 
-Anything else that waits for you can go on a meeting too, such as a question on a feature or a landing waiting for your yes. An item is on one meeting at a time,
-and each move is noted on its page:
+Anything else that waits for you can go on a meeting too, such as a question on a feature or a landing waiting for your yes. An item is on one meeting at a
+time, and each move is noted on its page:
 
 ```sh
 naima meeting add review features/export-formats
@@ -90,24 +90,24 @@ opens to its agenda. Every item that waits for you, on any screen, says which me
 horizon is two small rings on the river; a click holds it in the stage, one question at a time ([Home](the-window.md#home)).
 
 Press **Take this meeting now**. Naima records that the meeting started and tells the agent in your chat, which opens with the agenda. From a terminal the same
-is `naima meeting take <meeting>`. The agent learns of it because it keeps `naima meeting wait` running in the background, which ends when a meeting is taken and
-prints its agenda.
+is `naima meeting take <meeting>`. The agent learns of it because it keeps `naima meeting wait` running in the background, which ends when a meeting is taken
+and prints its agenda.
 
 ### Waiting for you
 
 Waiting for you opens in Home's stage from Home's sentence of what needs you, and on its own page at `#waiting`. It lists everything that waits for you, one
 sentence per row with how long it has waited, longest first: questions and decisions, work waiting for your approval or test, and agents gone quiet.
 
-It lists what lies before Home's focus horizon, the orange line on the river ([Home](the-window.md#home) explains where it stands and how to move it). A question
-that only holds a later release waits until the horizon reaches it. When nothing waits, the page says so.
+It lists what lies before Home's focus horizon, the orange line on the river ([Home](the-window.md#home) explains where it stands and how to move it). A
+question that only holds a later release waits until the horizon reaches it. When nothing waits, the page says so.
 
-It lists exactly what Home's sentence counts. When the orange line or the Diary shows a past day, it shows what waited then, with its age on that day, and
-sends nothing from there.
+It lists exactly what Home's sentence counts. When the orange line or the Diary shows a past day, it shows what waited then, with its age on that day, and sends
+nothing from there.
 
 Open an entry to see why it waits and what waits on it; reveal it to see the item and the meeting it is on. **Bring it to the chat** hands it to the agent, as
-for [anything in the window](the-window.md#bringing-anything-to-the-chat); the strip at the foot says when the agent has it, or offers the message to copy when no
-chat session is listening. The entry leaves the list once settled. Opening and revealing have their own addresses, so Back, Forward and reload keep your place.
-From a terminal, `naima meeting raise <item>` leaves the topic for an agent running `naima meeting wait`.
+for [anything in the window](the-window.md#bringing-anything-to-the-chat); the strip at the foot says when the agent has it, or offers the message to copy when
+no chat session is listening. The entry leaves the list once settled. Opening and revealing have their own addresses, so Back, Forward and reload keep your
+place. From a terminal, `naima meeting raise <item>` leaves the topic for an agent running `naima meeting wait`.
 
 ## At the start of a session
 

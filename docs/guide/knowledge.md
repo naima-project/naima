@@ -1,8 +1,8 @@
 # Keep what the project knows
 
-Some of what a project learns outlasts the work that found it. "The target screens are all 4k" is something the owner said once. "Oversubscribing ITK
-threads slows the run" is something an experiment showed. "Run the long suite before every tag" is something a broken release taught. Each is worth finding
-again a year later, with the reason it is believed.
+Some of what a project learns outlasts the work that found it. "The target screens are all 4k" is something the owner said once. "Oversubscribing ITK threads
+slows the run" is something an experiment showed. "Run the long suite before every tag" is something a broken release taught. Each is worth finding again a year
+later, with the reason it is believed.
 
 Naima keeps each such statement as a [knowledge entry](glossary.md#knowledge-entry), an item of type `knowledge`. The entry says what is known, on what
 [basis](glossary.md#basis), and what [kind](glossary.md#kind) of statement it is. `naima knowledge` prints the ones that hold.
@@ -24,8 +24,8 @@ naima link knowledge/thumbnails-need-3840-pixels derives-from knowledge/target-s
 ```
 
 An entry's status says where it stands: `hypothesis` while investigated, `inconclusive` when the evidence settles nothing yet, `established` when it holds and
-`refuted` when the evidence goes against it. A given that stops holding is `retracted`, and an entry replaced by a later one is `superseded`. Refuted,
-retracted and superseded entries are kept, so the history of what was believed stays in the tracker.
+`refuted` when the evidence goes against it. A given that stops holding is `retracted`, and an entry replaced by a later one is `superseded`. Refuted, retracted
+and superseded entries are kept, so the history of what was believed stays in the tracker.
 
 ## Back it with evidence
 
@@ -108,7 +108,7 @@ naima knowledge --kind lesson    # only the lessons
 naima knowledge --all            # every entry, hypotheses and refuted ones too
 ```
 
-Each entry is printed with what it stands on: its `givenBy`, the evidence for and against it with each status, the entries it derives from, and for a lesson what
-codifies it.
+Each entry is printed with what it stands on: its `givenBy`, the evidence for and against it with each status, the entries it derives from, and for a lesson
+what codifies it.
 
 Datalog facts from entries, experiment runs as evidence, and formal statements are [planned](../planned.md#knowledge-entries).

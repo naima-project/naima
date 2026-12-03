@@ -133,7 +133,7 @@ function sendCommit(root: string, h: Host, tip: string, exec: Exec, pause: (ms: 
       "-o",
       "ServerAliveCountMax=3",
       h.ssh,
-      `cd /d ${cmdEscape(/[\s%]/.test(winDir) ? `"${winDir}"` : winDir)} && git fetch -q ${there} +${ref}:${ref} && del /q ${there}`,
+      `cd /d ${cmdEscape(/[\s%]/.test(winDir) ? `"${winDir}"` : winDir)} && git fetch -q --no-recurse-submodules ${there} +${ref}:${ref} && del /q ${there}`,
     ])
     return fetched.ok ? undefined : fail(fetched.err)
   } finally {

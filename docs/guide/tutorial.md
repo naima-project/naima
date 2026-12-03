@@ -1,12 +1,12 @@
 # Tutorial: from an empty repository to a closed bug
 
-In everyday use an agent types these commands for you ([how the project runs](how-the-project-runs.md)). Follow this tutorial to learn how Naima works underneath, or if
-you plan to run the commands by hand. The project is a tiny script, but the same steps work for any software, a data analysis or a paper. [The primer](primer.md) gives the
-ideas first.
+In everyday use an agent types these commands for you ([how the project runs](how-the-project-runs.md)). Follow this tutorial to learn how Naima works
+underneath, or if you plan to run the commands by hand. The project is a tiny script, but the same steps work for any software, a data analysis or a paper.
+[The primer](primer.md) gives the ideas first.
 
-It takes about twenty minutes. You will install Naima in a small project, file a bug, rank it, look at where the project stands, fix it, prove the fix and close the bug.
-The only code you touch is one word in a one-line script. Every output below is what the commands printed when the tutorial was run. Yours differs in the item ids, dates,
-commits, folder and names. You need a terminal and git. Naima installs the rest.
+It takes about twenty minutes. You will install Naima in a small project, file a bug, rank it, look at where the project stands, fix it, prove the fix and close
+the bug. The only code you touch is one word in a one-line script. Every output below is what the commands printed when the tutorial was run. Yours differs in
+the item ids, dates, commits, folder and names. You need a terminal and git. Naima installs the rest.
 
 ## 1. A project to track
 
@@ -47,10 +47,10 @@ Agents: read naima-tracker/naima/skills/naima/SKILL.md
 ```
 
 The installer put a copy of Naima in `naima-tracker/naima/` (the [program directory](glossary.md#program-directory), which git ignores). `naima init` wrote the
-[data directory](glossary.md#data-directory), `naima-tracker/naima-data/`, [locked](glossary.md#lock) to that copy, and `naima check` ran every [check](glossary.md#check).
-With no items yet, they all hold. The line of dots stands for the launchers, the pointer added to `AGENTS.md`, the hooks for your agent tool and a note that the trunk is
-guarded. If Deno was missing, the installer installed it first. It also installed the `naima` command in `~/.local/bin`, and prints the line to add to your shell's profile if
-that folder is not on your PATH.
+[data directory](glossary.md#data-directory), `naima-tracker/naima-data/`, [locked](glossary.md#lock) to that copy, and `naima check` ran every
+[check](glossary.md#check). With no items yet, they all hold. The line of dots stands for the launchers, the pointer added to `AGENTS.md`, the hooks for your
+agent tool and a note that the trunk is guarded. If Deno was missing, the installer installed it first. It also installed the `naima` command in `~/.local/bin`,
+and prints the line to add to your shell's profile if that folder is not on your PATH.
 
 Commit, as it suggests:
 
@@ -71,13 +71,14 @@ naima-tracker/naima-data/bugs/greet-sh-says-helo-instead-hello/  9cda8523-aba4-4
 warning: bugs/greet-sh-says-helo-instead-hello: its body is still the bugs template — naima describe greet-sh-says-helo-instead-hello "<what it is about>" before it is read
 ```
 
-The first time you write free text, Naima shows the [no-leaks checklist](../agents/NOLEAKS.md): five points about what must never end up in a repository, such as machine
-names, home paths and things the owner said in private. Every later write of free text (a title, a note, an attached file) is refused unless you sign it with
-`--revised naima-tracker/naima/docs/agents/NOLEAKS.md`, to say you read the text against the checklist ([the rule](rules.md#free-text-and-files-are-signed-against-the-no-leaks-checklist)).
-The commands below that need it carry it.
+The first time you write free text, Naima shows the [no-leaks checklist](../agents/NOLEAKS.md): five points about what must never end up in a repository, such
+as machine names, home paths and things the owner said in private. Every later write of free text (a title, a note, an attached file) is refused unless you sign
+it with `--revised naima-tracker/naima/docs/agents/NOLEAKS.md`, to say you read the text against the checklist
+([the rule](rules.md#free-text-and-files-are-signed-against-the-no-leaks-checklist)). The commands below that need it carry it.
 
-The bug is now an [item](glossary.md#item): a folder with a page (`README.md`), its fields (`meta.json`) and a place for evidence (`attachments/`). The long string is its
-permanent [id](glossary.md#id) and the folder name is its [slug](glossary.md#slug). You can refer to it by any unique part of the slug, such as `greet-sh-says`.
+The bug is now an [item](glossary.md#item): a folder with a page (`README.md`), its fields (`meta.json`) and a place for evidence (`attachments/`). The long
+string is its permanent [id](glossary.md#id) and the folder name is its [slug](glossary.md#slug). You can refer to it by any unique part of the slug, such as
+`greet-sh-says`.
 
 The warning says the page is still the template. Open `README.md` in that folder and write down what you saw, in your own words:
 
@@ -116,8 +117,8 @@ $ naima board bugs
   nothing recorded yet — naima metrics run --record
 ```
 
-The last block is the project's metrics (every board and queue ends with it), and nothing has been measured yet ([metrics and budgets](metrics-and-budgets.md)). `naima bugs`
-shows how many bugs are left, as three numbers that are never added together:
+The last block is the project's metrics (every board and queue ends with it), and nothing has been measured yet ([metrics and budgets](metrics-and-budgets.md)).
+`naima bugs` shows how many bugs are left, as three numbers that are never added together:
 
 ```console
 $ naima bugs
@@ -128,8 +129,8 @@ bugs: 1 open
     bugs/greet-sh-says-helo-instead-hello  greet.sh says Helo instead of Hello
 ```
 
-The [queue](glossary.md#queue) lists the open items on the project's [gates](glossary.md#gate), the conditions a release waits on. This project has none yet, so the queue is
-empty ([read the board, the queue and the gates](read-the-board.md)):
+The [queue](glossary.md#queue) lists the open items on the project's [gates](glossary.md#gate), the conditions a release waits on. This project has none yet, so
+the queue is empty ([read the board, the queue and the gates](read-the-board.md)):
 
 ```console
 $ naima queue
@@ -163,8 +164,8 @@ $ naima summary
   nothing recorded yet — naima metrics run --record
 ```
 
-(Every project has the gates `properties`, which holds when every formal [property](glossary.md#property) holds, and `metrics`, which holds while no recorded number is past
-its bound. Neither has anything to fail on yet.)
+(Every project has the gates `properties`, which holds when every formal [property](glossary.md#property) holds, and `metrics`, which holds while no recorded
+number is past its bound. Neither has anything to fail on yet.)
 
 ## 6. Fix it
 
@@ -199,8 +200,9 @@ all invariants hold
 
 ## 7. Say how to prove it
 
-A fix alone is only a claim. The [proof](glossary.md#proof) is a [gesture](glossary.md#gesture) someone can perform, written as a [test item](glossary.md#test-item) linked to the
-bug it [verifies](glossary.md#verifies). `runBy=agent` means running a command settles it, with no person needed ([run by](glossary.md#run-by)):
+A fix alone is only a claim. The [proof](glossary.md#proof) is a [gesture](glossary.md#gesture) someone can perform, written as a
+[test item](glossary.md#test-item) linked to the bug it [verifies](glossary.md#verifies). `runBy=agent` means running a command settles it, with no person
+needed ([run by](glossary.md#run-by)):
 
 ```console
 $ naima new tests "greet.sh greets with Hello" --set runBy=agent --revised naima-tracker/naima/docs/agents/NOLEAKS.md
@@ -251,8 +253,9 @@ naima: bugs/greet-sh-says-helo-instead-hello is fixed: closing takes fixedOn and
 
 ## 8. Perform the gesture, keep the evidence
 
-Run the test and keep its output in the test's `attachments/` folder as [evidence](glossary.md#evidence). `naima attach` copies the file there and records that it is your own
-(`--own`). A file someone else gave you goes in with their permission instead (`--consent "…"`). An attached file is free text too, so it is signed with `--revised`.
+Run the test and keep its output in the test's `attachments/` folder as [evidence](glossary.md#evidence). `naima attach` copies the file there and records that
+it is your own (`--own`). A file someone else gave you goes in with their permission instead (`--consent "…"`). An attached file is free text too, so it is
+signed with `--revised`.
 
 ```console
 $ sh greet.sh Ada | tee run.txt
@@ -267,8 +270,8 @@ tests/greet-sh-greets-hello: status=passed
 
 Commit the fix, then name that commit on the bug, so the fix is tied to the code that made it.
 
-`naima init` turns on a guard of the trunk: a commit made by hand on `main` is refused, and work lands through `naima open` and `naima land` ([working on lines](lines.md)).
-You are the only one at work here, so turn the guard off:
+`naima init` turns on a guard of the trunk: a commit made by hand on `main` is refused, and work lands through `naima open` and `naima land`
+([working on lines](lines.md)). You are the only one at work here, so turn the guard off:
 
 ```console
 $ naima guard off
@@ -309,7 +312,8 @@ notes (not failures):
 all invariants hold
 ```
 
-The note asks whether you saw the test fail before the fix, which shows a regression test can catch the bug. The tutorial fixed the code first, so there is nothing to record.
+The note asks whether you saw the test fail before the fix, which shows a regression test can catch the bug. The tutorial fixed the code first, so there is
+nothing to record.
 
 The closed item keeps everything, including what proves it and which commit fixed it:
 
@@ -355,8 +359,8 @@ $ git status --short
 - You installed Naima, which added one folder, `naima-tracker/`, and changed nothing else.
 - You filed a bug before fixing it, and triaged it.
 - You read the board, the bug count, the queue and the summary, all worked out when you ask and never stored.
-- You fixed the bug, proved it with a passing test item, kept the evidence, named the commit and closed the bug. Naima refused to close it until the proof existed, and
-  again until a real commit reachable from the trunk was named.
+- You fixed the bug, proved it with a passing test item, kept the evidence, named the commit and closed the bug. Naima refused to close it until the proof
+  existed, and again until a real commit reachable from the trunk was named.
 
 ## Next
 

@@ -6,14 +6,13 @@ wrong in an order of events nobody thought to test, because there are far more o
 So a Naima project designs such behaviour with a [model](glossary.md#model) first: a short description of the states and the moves between them, written before
 the code. A [model checker](glossary.md#model-checker) explores every order of events the model allows and says whether each [property](glossary.md#property)
 holds, such as "a job is never retried more than twice". When a property fails, it shows the steps that break it. The agents write the model, the properties and
-the code. You decide what the behaviour must and must not do
-([the rule](rules.md#behaviour-with-states-is-modelled-and-verified-before-it-is-coded)).
+the code. You decide what the behaviour must and must not do ([the rule](rules.md#behaviour-with-states-is-modelled-and-verified-before-it-is-coded)).
 
 ## When a model is written
 
-A model comes before implementing a lifecycle, a protocol, a scheduler, a retry loop, or two processes sharing data. A trivial change, such as renaming a state or
-fixing a message, needs none. If the agent skips the model for behaviour that is not trivial, it files a waiver with the reason, so the choice can be questioned
-later.
+A model comes before implementing a lifecycle, a protocol, a scheduler, a retry loop, or two processes sharing data. A trivial change, such as renaming a state
+or fixing a message, needs none. If the agent skips the model for behaviour that is not trivial, it files a waiver with the reason, so the choice can be
+questioned later.
 
 ```sh
 naima waive model-first features/job-retries --reason "<the reason>"
@@ -41,9 +40,9 @@ naima model-first deferred --until 2027-03-01
 
 `naima init` proposes strict for a new project and advisory when the repository already holds a lot of code (20 source files or 2000 lines).
 
-In an advisory project the agent records at triage which kind of change it is: `statefulKind=protocol` for a new protocol or new concurrency, `new` for other new
-behaviour with states, `existing` for a change to existing behaviour. If none is recorded, a change whose files all predate the setting, none mostly rewritten,
-counts as existing.
+In an advisory project the agent records at triage which kind of change it is: `statefulKind=protocol` for a new protocol or new concurrency, `new` for other
+new behaviour with states, `existing` for a change to existing behaviour. If none is recorded, a change whose files all predate the setting, none mostly
+rewritten, counts as existing.
 
 ```sh
 naima set features/job-retries statefulKind=protocol
@@ -62,8 +61,8 @@ Any form a tool can check is welcome. These are the usual ones.
 
 ## A state machine in mCRL2: a template
 
-This template describes a job. It starts queued, runs, and finishes or fails. A failed job is retried at most twice or given up, and a finished or given-up job can
-be reset. The comment at the top is the state machine as a table, and each row is one line of the process below it.
+This template describes a job. It starts queued, runs, and finishes or fails. A failed job is retried at most twice or given up, and a finished or given-up job
+can be reset. The comment at the top is the state machine as a table, and each row is one line of the process below it.
 
 ```mcrl2
 % A job as a state machine, encoded in mCRL2.
@@ -136,14 +135,14 @@ naima link properties/job-retried-at-most-twice verifies features/job-retries
 naima verify properties/job-retried-at-most-twice
 ```
 
-The mCRL2 verifier is switched on in `naima.json`, and its tools are installed once per machine ([tools](tools.md)). How a property becomes `holds`, and what happens
-when it does not, is in [prove and close](prove-and-close.md#properties-proven-by-a-tool).
+The mCRL2 verifier is switched on in `naima.json`, and its tools are installed once per machine ([tools](tools.md)). How a property becomes `holds`, and what
+happens when it does not, is in [prove and close](prove-and-close.md#properties-proven-by-a-tool).
 
 ## Explain the formal work
 
-People who read a model know what a state machine is but not the notation, so each formula and model carries plain words. A property records `says`, one sentence of
-at most 35 words stating what must hold and of what, and `glosses`, parts of its formula each paired with a short phrase, in reading order. A part is named by its
-exact text: a sub-formula, or only the head of a modality or fixpoint, such as `[true* . give_up]` or `nu X.`.
+People who read a model know what a state machine is but not the notation, so each formula and model carries plain words. A property records `says`, one
+sentence of at most 35 words stating what must hold and of what, and `glosses`, parts of its formula each paired with a short phrase, in reading order. A part
+is named by its exact text: a sub-formula, or only the head of a modality or fixpoint, such as `[true* . give_up]` or `nu X.`.
 
 ```sh
 naima explain properties/job-retried-at-most-twice \
@@ -152,54 +151,56 @@ naima explain properties/job-retried-at-most-twice \
   --gloss "false=this never happens"
 ```
 
-A gloss for a part already glossed replaces its phrase, `--replace` starts the list again, and a part not in the formula is refused. `naima explain --file <file>`
-explains many properties at once: a JSON object from each property to its `says`, its `glosses` as `[part, phrase]` pairs and an optional `note`, all checked before any
-is written. `naima refine --file` does the same for refinements. The sentence states what the formula requires, including over which histories ("after any sequence
-of steps", "as long as the job has not been reset"). If the property's title claims more or less than the formula, the sentence says what the formula says, and a note
-on the item says so.
+A gloss for a part already glossed replaces its phrase, `--replace` starts the list again, and a part not in the formula is refused.
+`naima explain --file <file>` explains many properties at once: a JSON object from each property to its `says`, its `glosses` as `[part, phrase]` pairs and an
+optional `note`, all checked before any is written. `naima refine --file` does the same for refinements. The sentence states what the formula requires,
+including over which histories ("after any sequence of steps", "as long as the job has not been reset"). If the property's title claims more or less than the
+formula, the sentence says what the formula says, and a note on the item says so.
 
 A model file opens with a comment saying what it models and, in a paragraph beginning "Leaves out" or "Left out", what it leaves out, as the template does. Each
 declaration in its `act` and `proc` sections has a one-line comment, above it or at the end of its first line.
 
-When one model refines another, the link records the relation it is checked by, the actions hidden or renamed before comparing, and one sentence on what the lower
-model guarantees with respect to the upper:
+When one model refines another, the link records the relation it is checked by, the actions hidden or renamed before comparing, and one sentence on what the
+lower model guarantees with respect to the upper:
 
 ```sh
 naima refine models/job-detailed.mcrl2 models/job.mcrl2 --relation "trace inclusion" --hide log,tick \
   --says "Every run of the detailed job is a run of the job, once its logging and its clock are hidden."
 ```
 
-The Specs place of the UI shows these words: the sentence above the formula, each gloss beside its part, and each refinement as a rung of the models' ladder. Text
-the UI makes up from the formula's structure is marked as generated. With the mCRL2 verifier on, the check `explained-formal-work` of `naima check` names every
-property, model file and refinement that lacks its words, including each pair of systems a naima-codegen `MANIFEST.json` relates by refinement. The findings are
-notes. Set the option `explained` of the `verifier-mcrl2` plugin to `problem` to raise them once your material is up to the rule.
+The Specs place of the UI shows these words: the sentence above the formula, each gloss beside its part, and each refinement as a rung of the models' ladder.
+Text the UI makes up from the formula's structure is marked as generated. With the mCRL2 verifier on, the check `explained-formal-work` of `naima check` names
+every property, model file and refinement that lacks its words, including each pair of systems a naima-codegen `MANIFEST.json` relates by refinement. The
+findings are notes. Set the option `explained` of the `verifier-mcrl2` plugin to `problem` to raise them once your material is up to the rule.
 
 ## Keep the model in step with the code
 
-The model and the code change together. When behaviour changes, the agent changes the model first, checks the properties again, then changes the code. `naima check`
-reports a property whose model or formula changed since its last run as no longer current, and `naima verify` runs it again.
+The model and the code change together. When behaviour changes, the agent changes the model first, checks the properties again, then changes the code.
+`naima check` reports a property whose model or formula changed since its last run as no longer current, and `naima verify` runs it again.
 
 ## Keep generated models small
 
-A generated model can grow large unnoticed, and every tool that reads it pays. The usual cause is a condition repeated in every summand. Take a policy where an output
-fires only when no output of higher priority is enabled. Generating that by copying the negation of every higher-priority guard into each summand makes each summand
-carry the others' conditions, and linearising expands them further. In one generated scheduler model nearly all of the linear process was summand conditions.
+A generated model can grow large unnoticed, and every tool that reads it pays. The usual cause is a condition repeated in every summand. Take a policy where an
+output fires only when no output of higher priority is enabled. Generating that by copying the negation of every higher-priority guard into each summand makes
+each summand carry the others' conditions, and linearising expands them further. In one generated scheduler model nearly all of the linear process was summand
+conditions.
 
-Write the order once. Define one derived predicate over the state, a mapping such as `higher_enabled(s, o)` whose equations say when an output of higher priority than
-`o` can fire, and let each guard call it. The behaviour is the same, the guards stay short, and the tools run much faster. After linearising, `naima verify` lists the
-summands whose condition is above the limit, and `naima check` notes the model ([prove and close](prove-and-close.md#properties-proven-by-a-tool)).
+Write the order once. Define one derived predicate over the state, a mapping such as `higher_enabled(s, o)` whose equations say when an output of higher
+priority than `o` can fire, and let each guard call it. The behaviour is the same, the guards stay short, and the tools run much faster. After linearising,
+`naima verify` lists the summands whose condition is above the limit, and `naima check` notes the model
+([prove and close](prove-and-close.md#properties-proven-by-a-tool)).
 
 ## Generate the code from the model
 
 Once a state machine's model holds its properties, its code can be generated instead of written by hand.
-[naima-codegen](https://github.com/naima-project/naima-codegen) is a public tool of the Naima project that reads a process written in mCRL2, in the subset it accepts,
-and writes the same state machine as a Rust crate, a Python package, or TypeScript modules with a Svelte 5 class for user interfaces. Each output is checked against
-mCRL2, and its tests compare the outputs with each other. The generated code decides which events are allowed and what comes next, and the code around it only carries
-out the actions the model names, so a change of behaviour is a change of the model.
+[naima-codegen](https://github.com/naima-project/naima-codegen) is a public tool of the Naima project that reads a process written in mCRL2, in the subset it
+accepts, and writes the same state machine as a Rust crate, a Python package, or TypeScript modules with a Svelte 5 class for user interfaces. Each output is
+checked against mCRL2, and its tests compare the outputs with each other. The generated code decides which events are allowed and what comes next, and the code
+around it only carries out the actions the model names, so a change of behaviour is a change of the model.
 
-The model must be one linear process, `proc Core`, whose every summand is a condition, one labelled action and the next state, each label declared an input (an event
-from outside) or an output (an action the process decides). Anything else is refused with a list of problems, each naming the part of naima-codegen's specification it
-breaks. The tool needs the mCRL2 tools at the version the model pins and Python 3.11 or later. Naima works with one commit of it
+The model must be one linear process, `proc Core`, whose every summand is a condition, one labelled action and the next state, each label declared an input (an
+event from outside) or an output (an action the process decides). Anything else is refused with a list of problems, each naming the part of naima-codegen's
+specification it breaks. The tool needs the mCRL2 tools at the version the model pins and Python 3.11 or later. Naima works with one commit of it
 ([the checks of naima-codegen](prove-and-close.md#the-checks-of-naima-codegen)).
 
 When the project has a model, `naima hello` says once that code can be generated from it. The agent then works like this:
@@ -215,5 +216,5 @@ When the project has a model, `naima hello` says once that code can be generated
    ([the checks of naima-codegen](prove-and-close.md#the-checks-of-naima-codegen)).
 5. After every later change of the model, `naima-codegen generate --check` says whether `generated/` is still what the model gives.
 
-How to write `codegen.toml`, the policy and the checks is in naima-codegen's own documentation, with two complete examples: a job queue with retries and a form for a
-user interface.
+How to write `codegen.toml`, the policy and the checks is in naima-codegen's own documentation, with two complete examples: a job queue with retries and a form
+for a user interface.

@@ -35,16 +35,16 @@ naima land ada/export-speed                    # lands on line/release-1.2, and 
 - `naima show` on the trunk says of an item fixed on an open line: `fixed on line line/<gate>, not yet on the trunk`.
 - `naima land` of a branch of a line lands it on the line as one merge whose tree is the branch tip's. It closes nothing. The item stays fixed, named in the
   merge's `Fixes:` trailer, and is closed when the line lands. The trunk does not move.
-- Before it lands on the line, the landing checks run on the branch's files, in the branch's worktree when it is clean at its tip, else in a checkout of the tip.
-  A failing check refuses the landing. A proof that is not current is only said, since the line's landing on the trunk is the one that asks for it.
+- Before it lands on the line, the landing checks run on the branch's files, in the branch's worktree when it is clean at its tip, else in a checkout of the
+  tip. A failing check refuses the landing. A proof that is not current is only said, since the line's landing on the trunk is the one that asks for it.
 - The coordination option `maxWorkers` counts per line: the trunk is one line, each development line another.
 
 The trunk keeps the board, and a branch of a line writes the tracker data of the work it holds, which travels with its code and reaches the trunk when the line
 lands. On a line, and on a branch opened from one, Naima lets through:
 
 - an item's own work: its fixed mark (`fixedOn`), its test runs, its session note and its change note;
-- any write about an item the branch works on: an item its claim names, an item linked to one (such as the properties of a feature the branch formalises), and an
-  item filed on the line, which the trunk does not hold: a note, a description, a field, a link, an attachment;
+- any write about an item the branch works on: an item its claim names, an item linked to one (such as the properties of a feature the branch formalises), and
+  an item filed on the line, which the trunk does not hold: a note, a description, a field, a link, an attachment;
 - the filing of a new item by a branch that holds a claim. The item is born on the line, and the line's landing brings it to the trunk.
 
 Everything else is refused with a message saying to run the command in the trunk's checkout, where the line gets it at its next sync. That covers a change to an
@@ -140,8 +140,8 @@ open there again, since the trunk never saw their fix. A branch opened from the 
   by hand is refused.
 - `naima land` and the trunk guard refuse to put on the trunk a branch that carries commits of a line that has not landed, or commits of two lines, even for a
   merge that looks like a landing marker. Only the line's own landing brings its work. The check `landings-are-markers` reports a trunk that holds such work.
-- `naima check`, `naima stale`, `naima recover` and `naima claim --preparing` measure a branch of a line against its line. `naima claim` refuses on a line, as on
-  the trunk.
+- `naima check`, `naima stale`, `naima recover` and `naima claim --preparing` measure a branch of a line against its line. `naima claim` refuses on a line, as
+  on the trunk.
 - Naima's settings in `naima.json` (the lock, the gates, the options) change on the trunk only. On a line, every command that would change `naima.json` is
   refused, `naima update` and `naima plugin` among them.
 
@@ -149,8 +149,8 @@ open there again, since the trunk never saw their fix. A branch opened from the 
 
 `naima line use` records this chat's line in the session record Naima keeps in the git directory, outside the repository. `naima open`, `naima claims` and
 `naima queue --ready` follow it and say first which line they act on; `--line` and `--trunk` override it. `naima land` follows the branch's own line.
-`naima hello` lists the open lines, each with its gate and latest update, and the line this chat works on. A worker needs none of this, since its branch shows its
-line. Two chats in one checkout share one session record unless `NAIMA_SESSION` is set, so such chats name their line with `--line`.
+`naima hello` lists the open lines, each with its gate and latest update, and the line this chat works on. A worker needs none of this, since its branch shows
+its line. Two chats in one checkout share one session record unless `NAIMA_SESSION` is set, so such chats name their line with `--line`.
 
 Lines need the tracker committed with the code. A project that keeps its tracker in a repository of its own cannot use them yet.
 
@@ -170,8 +170,8 @@ naima heavy-checks resume                    # let them go on
 naima heavy-checks                           # show the answer, or the question
 ```
 
-It records the coordination option `heavyChecks` and sets `checks`, `landingHost` and `verifyHost` with it. A project that already set `checks`, a landing host, a
-verify host, fast checks or checkpoint runs has answered by those and keeps its choice. With `demand`, closing a gate step or reaching a goal starts no
+It records the coordination option `heavyChecks` and sets `checks`, `landingHost` and `verifyHost` with it. A project that already set `checks`, a landing host,
+a verify host, fast checks or checkpoint runs has answered by those and keeps its choice. With `demand`, closing a gate step or reaching a goal starts no
 checkpoint, and `naima checkpoint` runs one whenever you ask. With `off`, a checkpoint runs only the landing checks that are not heavy.
 
 ## Checks at checkpoints
@@ -182,11 +182,11 @@ trailer. Workers run a build and their own new test, nothing wider. `naima gates
 
 ### The check plan of a milestone
 
-When heavy checks run at checkpoints, each milestone has a plan for them. Fast checks run at every landing. The heavy ones (the full suites, the model checks, the
-browser checks, the audit) run at two checkpoints: once about half the milestone's items are closed, and once all of them are. A milestone of one item has only the
-second. Then comes the release check. Naima starts each checkpoint itself, at the landing that crosses its threshold or at the hourly tick that finds it crossed,
-and never earlier. `naima checkpoint <gate>` is refused while no point of the plan is ready, and says when the next one comes. A project that adopts the plan with
-work already done sets the option `checkPlanSince` to that day, and a threshold crossed before it is skipped.
+When heavy checks run at checkpoints, each milestone has a plan for them. Fast checks run at every landing. The heavy ones (the full suites, the model checks,
+the browser checks, the audit) run at two checkpoints: once about half the milestone's items are closed, and once all of them are. A milestone of one item has
+only the second. Then comes the release check. Naima starts each checkpoint itself, at the landing that crosses its threshold or at the hourly tick that finds
+it crossed, and never earlier. `naima checkpoint <gate>` is refused while no point of the plan is ready, and says when the next one comes. A project that adopts
+the plan with work already done sets the option `checkPlanSince` to that day, and a threshold crossed before it is skipped.
 
 ```sh
 naima check-plan                  # every milestone's plan: its points, their state and how long each is expected to take
@@ -199,14 +199,14 @@ suites when none has run. `naima gates` adds the plan under each milestone, and 
 
 Heavy checks run where the project's heavy checks run, by the same rules everywhere. By default that is this machine. Naima starts a heavy run only when the
 machine is idle: none of your own heavy runs (anything you started with `naima run`) is going, and its load per processor is under the option `idleLoad` (0.5 by
-default). Each run goes at low priority, under `nice` where the shell has it, within its time budget. When your own heavy work starts while a checkpoint runs, or
-when you pause the heavy checks, the checkpoint stops without a result and its point is ready again for the next idle moment. With a named host
+default). Each run goes at low priority, under `nice` where the shell has it, within its time budget. When your own heavy work starts while a checkpoint runs,
+or when you pause the heavy checks, the checkpoint stops without a result and its point is ready again for the next idle moment. With a named host
 (`naima heavy-checks checkpoint --host <host>`), the runs go there by the same rules. Only one checkpoint runs at a time.
 
 A result belongs to the commit it ran on, and Naima never computes it again for that commit. A second checkpoint on the same commit takes the results already
 recorded, and so does the release check. When nothing landed after the full checkpoint, that checkpoint is the release check. Otherwise the release reruns only
-what the later commits can affect: the checks their landings owe, the suites whose `paths` they change, the properties they make not current. A failed checkpoint
-blocks the milestone until a later one passes. A landing that comes in while it runs does not hide the failure.
+what the later commits can affect: the checks their landings owe, the suites whose `paths` they change, the properties they make not current. A failed
+checkpoint blocks the milestone until a later one passes. A landing that comes in while it runs does not hide the failure.
 
 Between milestones a background run checks the trunk: nightly by default, every few landings with the option `backgroundChecks` set to `landings`
 (`backgroundEvery`, 10 by default), or never with `off`. It follows the same rules, never runs on a commit that already has results, and blocks nothing. It says
@@ -225,7 +225,7 @@ seconds without an answer, runs at most ten minutes, and is tried twice more; on
 
 `naima checkpoint` returns once the runs have started. `naima checkpoint --status` reads each of them and, when all are over, settles the record as a pass or a
 failure, and `naima checkpoint --wait` waits for them. A run that fails fails the checkpoint, blocks the gate, and files a bug titled "Checkpoint run <name>
-fails" (or adds a note to the one already open). While the runs go, the gate is blocked as running. `naima gates` shows the last checkpoint's result, each run's,
-and what is still owed. A record copies a run's failure text with host names, home paths and user names replaced by `<host>`, `<path>` and `<user>`. In a checkout
-of a development line, the options that say where and when heavy checks run (`heavyChecks`, `checks`, `landingHost`, `verifyHost`) take the trunk's recorded
-values, since the line's copy of `naima.json` may predate the owner's choice. The line's own value is used only when the trunk records none.
+fails" (or adds a note to the one already open). While the runs go, the gate is blocked as running. `naima gates` shows the last checkpoint's result, each
+run's, and what is still owed. A record copies a run's failure text with host names, home paths and user names replaced by `<host>`, `<path>` and `<user>`. In a
+checkout of a development line, the options that say where and when heavy checks run (`heavyChecks`, `checks`, `landingHost`, `verifyHost`) take the trunk's
+recorded values, since the line's copy of `naima.json` may predate the owner's choice. The line's own value is used only when the trunk records none.

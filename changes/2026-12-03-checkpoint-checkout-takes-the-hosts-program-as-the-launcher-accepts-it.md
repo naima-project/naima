@@ -11,3 +11,6 @@ kept at a development line's head) could not start its suite.
 
 The copy now brings the remote-tracking refs the host's program knows and gets as origin the source the lock names, as the launcher itself does when it copies a
 clone on the same disk. The launcher then runs in the checkpoint's checkout as it does anywhere, moving the program to the locked commit.
+
+The send to a Windows host also stopped failing when the commit under test moves the product's pointer: git fetched the pointer's product commit on its own,
+before it was sent, and ended with "Errors during submodule fetch". The fetch no longer recurses into submodules; the product's commit is sent right after.

@@ -1,8 +1,8 @@
 # Triage
 
 [Triage](glossary.md#triage) ranks an [item](glossary.md#item) against everything else, so that a list sorted "most urgent first" means something. It uses four
-fields, and three of them are set when the item is opened ([the rule](rules.md#triage-what-you-touch)). The agents triage what they file and run the commands on this
-page, unless you want to run them yourself.
+fields, and three of them are set when the item is opened ([the rule](rules.md#triage-what-you-touch)). The agents triage what they file and run the commands on
+this page, unless you want to run them yourself.
 
 ## Set the fields
 
@@ -21,8 +21,8 @@ Set effort only once someone has looked at the code. A report says nothing about
 ([the rule](rules.md#effort-is-never-guessed)). Every change to these fields stamps `triagedOn` with today's date.
 
 For a feature or a bug, the agent also records whether the behaviour has states or concurrency, such as a lifecycle, a protocol or a retry loop:
-`naima set export-drops stateful=true`, or `false`. A stateful change is modelled and verified before it is coded ([design with a model](design-with-a-model.md)).
-After it lands, `naima check` notes it when no model or property is linked and no note says why.
+`naima set export-drops stateful=true`, or `false`. A stateful change is modelled and verified before it is coded
+([design with a model](design-with-a-model.md)). After it lands, `naima check` notes it when no model or property is linked and no note says why.
 
 ## Rewrite the description, note what you checked
 
@@ -34,12 +34,12 @@ naima describe export-drops "Export to PNG loses the alpha channel on 16-bit ima
 naima note export-drops "Reproduced with sample.png; 8-bit images keep alpha." --by "Ada"
 ```
 
-`naima describe` replaces the description and keeps the title and the notes. `naima note` adds a dated entry, with its author and branch, at the end of the item's
-**Notes** section. Earlier notes are never rewritten. Both can read a longer text from `--file`. Write in your own words, because a person's message goes in
-verbatim only if they say yes ([the rule](rules.md#the-owners-chat-stays-private)).
+`naima describe` replaces the description and keeps the title and the notes. `naima note` adds a dated entry, with its author and branch, at the end of the
+item's **Notes** section. Earlier notes are never rewritten. Both can read a longer text from `--file`. Write in your own words, because a person's message goes
+in verbatim only if they say yes ([the rule](rules.md#the-owners-chat-stays-private)).
 
-A new item starts with its type's template as its description, and `naima new` warns about it. `naima check` notes every item that is open, or still in its type's
-starting status, whose description is still the untouched template. The note never fails the check and goes away once `naima describe` replaces the text.
+A new item starts with its type's template as its description, and `naima new` warns about it. `naima check` notes every item that is open, or still in its
+type's starting status, whose description is still the untouched template. The note never fails the check and goes away once `naima describe` replaces the text.
 
 ## See what is missing
 
@@ -58,9 +58,9 @@ The first command shows how many open items of each type have each field set. Th
 
 ## Let Naima guess the rest
 
-For items no person has triaged, `naima triage derive` infers confidence from the wording of each item's page and reports what it would set. With `--write` it saves
-the result, marked `triagedBy: derived`, so an inference can be told from a decision. If a person later changes any of the four fields, the mark is dropped. It never
-sets effort.
+For items no person has triaged, `naima triage derive` infers confidence from the wording of each item's page and reports what it would set. With `--write` it
+saves the result, marked `triagedBy: derived`, so an inference can be told from a decision. If a person later changes any of the four fields, the mark is
+dropped. It never sets effort.
 
 ## The order it produces
 
@@ -80,8 +80,8 @@ $ naima view parked
   [open] bugs/export-drops  Export to PNG loses the alpha channel — reopens when: when the format gains an alpha channel in its spec
 ```
 
-`naima check` reports an item left without `reopensWhen` (`deferred-says-why`). Read `naima view parked` before filing something that looks familiar, because it may
-already have been considered and set aside.
+`naima check` reports an item left without `reopensWhen` (`deferred-says-why`). Read `naima view parked` before filing something that looks familiar, because it
+may already have been considered and set aside.
 
 ## Authoritative documents
 

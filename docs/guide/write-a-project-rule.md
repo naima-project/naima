@@ -28,8 +28,8 @@ Why: what cannot be undone is the owner's decision.
 | `ack`        | optional: the exact phrase an agent gives back to acknowledge the rule; if it's unset, none is asked for |
 
 A rule with `ack` is checked. `naima rules` and `naima guide` print the phrases of all active rules as the one line an agent must give back
-(`Acknowledge: Quiet mode on · Fast mode on`). `naima pass --ack "<line>"` refuses a session note unless every phrase is in it, and `naima check` flags a
-later note that lacks them. `naima rules check-ack <file|->` checks any other text, such as a worker's reply.
+(`Acknowledge: Quiet mode on · Fast mode on`). `naima pass --ack "<line>"` refuses a session note unless every phrase is in it, and `naima check` flags a later
+note that lacks them. `naima rules check-ack <file|->` checks any other text, such as a worker's reply.
 
 ## Retiring a rule
 

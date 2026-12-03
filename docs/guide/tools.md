@@ -1,7 +1,7 @@
 # Tools: what a plugin needs, installed by Naima
 
-A model checker such as mCRL2 or Storm is a separate program. The plugin that uses it declares the exact version it needs and where each platform gets it.
-When you say yes, Naima installs it in a directory of its own. The agents type the commands below for you, and you can run them yourself.
+A model checker such as mCRL2 or Storm is a separate program. The plugin that uses it declares the exact version it needs and where each platform gets it. When
+you say yes, Naima installs it in a directory of its own. The agents type the commands below for you, and you can run them yourself.
 
 ## What this machine has
 
@@ -16,8 +16,8 @@ tools on this machine (darwin-arm64), in /Users/you/Library/Application Support/
   storm    1.14.0           missing — naima tools install storm  [storm]
 ```
 
-This lists every tool the project's plugins declare, each as `installed`, `missing` (with the command that installs it), `unavailable here` (with the reason
-and what to do instead), or `no declaration for` this platform. It writes nothing. `--json` prints it as data.
+This lists every tool the project's plugins declare, each as `installed`, `missing` (with the command that installs it), `unavailable here` (with the reason and
+what to do instead), or `no declaration for` this platform. It writes nothing. `--json` prints it as data.
 
 `naima tools show storm` prints what an install would fetch for the tool and the tools it needs: source, size, sha256 and licence.
 
@@ -32,8 +32,8 @@ plan, asks in chat, and passes your answer with `--consent "<your yes, restated>
 receipt.
 
 Naima then downloads the file, checks its size and sha256 against the declared ones, unpacks it, and runs the tool once to see that it works here (for mCRL2,
-`mcrl22lps --version` must say `202607.0`). If any step fails, nothing is kept. From then on, the verifier that declared the tool uses it without anything
-on your `PATH`.
+`mcrl22lps --version` must say `202607.0`). If any step fails, nothing is kept. From then on, the verifier that declared the tool uses it without anything on
+your `PATH`.
 
 ## Where the tools go
 
@@ -43,8 +43,8 @@ on your `PATH`.
 | Linux   | `$XDG_DATA_HOME/naima/tools`, by default `~/.local/share/naima/tools` |
 | Windows | `%LOCALAPPDATA%\naima\tools`                                          |
 
-Set `NAIMA_TOOLS` to an absolute path to use another directory. There is one directory per user and machine, shared by every project and worktree. Naima
-writes nowhere else, needs no administrator rights, and leaves your `PATH` and shell files alone. Deleting the directory removes every tool.
+Set `NAIMA_TOOLS` to an absolute path to use another directory. There is one directory per user and machine, shared by every project and worktree. Naima writes
+nowhere else, needs no administrator rights, and leaves your `PATH` and shell files alone. Deleting the directory removes every tool.
 
 ## Remove one
 
@@ -56,21 +56,21 @@ This removes every version of the tool. If another installed tool needs it, as S
 
 ## The first tools
 
-| Tool     | Version        | Plugin           | macOS arm64            | macOS x86_64           | Linux x86_64             | Linux arm64              | Windows x86_64     |
-| -------- | -------------- | ---------------- | ---------------------- | ---------------------- | ------------------------ | ------------------------ | ------------------ |
-| `mcrl2`  | 202607.0       | `verifier-mcrl2` | yes                    | yes                    | yes, glibc 2.38 or later | no build published       | yes                |
-| `storm`  | stormpy 1.14.0 | `storm`          | yes, macOS 14 or later | yes, macOS 15 or later | yes, glibc 2.34 or later | yes, glibc 2.34 or later | no build published |
+| Tool     | Version        | Plugin                    | macOS arm64            | macOS x86_64           | Linux x86_64             | Linux arm64              | Windows x86_64     |
+| -------- | -------------- | ------------------------- | ---------------------- | ---------------------- | ------------------------ | ------------------------ | ------------------ |
+| `mcrl2`  | 202607.0       | `verifier-mcrl2`          | yes                    | yes                    | yes, glibc 2.38 or later | no build published       | yes                |
+| `storm`  | stormpy 1.14.0 | `storm`                   | yes, macOS 14 or later | yes, macOS 15 or later | yes, glibc 2.34 or later | yes, glibc 2.34 or later | no build published |
 | `python` | 3.13.16        | `verifier-mcrl2`, `storm` | yes                    | yes                    | yes                      | yes                      | yes                |
-| `node`   | 24.22.2        | `runtimes`       | yes                    | yes                    | yes                      | yes                      | yes                |
-| `bun`    | 1.4.4          | `runtimes`       | yes                    | yes                    | yes, with AVX2           | yes                      | yes, with AVX2     |
+| `node`   | 24.22.2        | `runtimes`                | yes                    | yes                    | yes                      | yes                      | yes                |
+| `bun`    | 1.4.4          | `runtimes`                | yes                    | yes                    | yes, with AVX2           | yes                      | yes, with AVX2     |
 
 - On Linux, mCRL2 comes from its `.deb` package, unpacked into the tools directory and never installed into the system.
 - Storm is installed as its Python package, in an environment of its own, on a Python that Naima also installs. The system's Python is never used.
   `naima tools path storm python` prints that Python, which can import `stormpy`. The `storm` plugin stays off until `naima plugin enable storm`.
 - Node and Bun are the JavaScript runtimes a project's tests can run on besides Deno. Each comes from its official archive, with the sha256 its release
   publishes. The `runtimes` plugin stays off until `naima plugin enable runtimes`.
-- Python also starts naima-codegen, the code generator behind the Models tab and `naima verify`. Where the system has no usable Python (a Windows `python`
-  that only opens the Store, or one an ssh session cannot reach), `naima tools install python` gives Naima its own, and it is used before the one on `PATH`.
+- Python also starts naima-codegen, the code generator behind the Models tab and `naima verify`. Where the system has no usable Python (a Windows `python` that
+  only opens the Store, or one an ssh session cannot reach), `naima tools install python` gives Naima its own, and it is used before the one on `PATH`.
 - Where a platform has no build, `naima tools` says so. Run that work on another machine (below).
 
 ## On another machine

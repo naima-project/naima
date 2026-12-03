@@ -22,7 +22,8 @@ NAIMA-MESSAGE {"id":"update-available-0123456789ab","level":"info","text":"A new
 
 ## At the end of your turn
 
-With a tool that has a turn-end hook, the hook shows the owner what is due, as a message of the tool that you do not receive. It never keeps you from ending a turn, never wakes you and never adds to your context.
+With a tool that has a turn-end hook, the hook shows the owner what is due, as a message of the tool that you do not receive. It never keeps you from ending a
+turn, never wakes you and never adds to your context.
 
 The same hook checks capture. When a turn changed the project's files and nothing in the tracker changed, it stops the turn once with a reminder. Judge what the
 owner said since the last turn. A request, a decision, a report or a deferral that is settled is filed now, deduplicated and in your own words. Something the
