@@ -285,8 +285,12 @@ migrate_legacy() {
   clone_naima
   naima update
   naima check
-  say "commit the migration:"
-  say "  git add $(setup_paths) && git commit -m \"Migrate Naima to a git clone of the product\" -m \"Naima-Setup: migrate\""
+  if [ -n "$(git status --porcelain -- $(setup_paths) 2>/dev/null)" ]; then
+    say "commit the migration:"
+    say "  git add $(setup_paths) && git commit -m \"Migrate Naima to a git clone of the product\" -m \"Naima-Setup: migrate\""
+  else
+    say "naima update committed the migration with the lock"
+  fi
   say "  rm -rf $LEGACY     # once you have looked at what, if anything, you had changed in it"
 }
 

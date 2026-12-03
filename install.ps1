@@ -272,8 +272,12 @@ console.log(channel + " " + newest.version)
     Get-Naima
     Invoke-Naima @('update')
     Invoke-Naima @('check')
-    Say 'commit the migration:'
-    Say "  git add $(Get-SetupPaths); git commit -m `"Migrate Naima to a git clone of the product`" -m `"Naima-Setup: migrate`"
+    if (@(& git status --porcelain -- naima-tracker 2>$null).Count -gt 0 -or (Get-SetupPaths) -ne 'naima-tracker') {
+      Say 'commit the migration:'
+      Say "  git add $(Get-SetupPaths); git commit -m `"Migrate Naima to a git clone of the product`" -m `"Naima-Setup: migrate`""
+    } else {
+      Say 'naima update committed the migration with the lock'
+    }
     Say "  Remove-Item -Recurse -Force $Legacy     # once you have looked at what, if anything, you had changed in it"
   }
 
