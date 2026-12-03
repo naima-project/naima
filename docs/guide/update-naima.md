@@ -107,9 +107,11 @@ naima set todos/update-naima status=done
 
 An update changes what the project holds to, so it gets an item of its own and is made in that item's worktree. The coordinator lands it from the main checkout
 with `naima land`, like any other change. Committed straight on the trunk, it draws a note from the check `landings-are-markers`. When the tracker is a
-repository of its own, Naima commits the tracker's half on the item's branch, you commit the code files it names, and `naima land` lands the two together. Run
-on the code's trunk while the trunk guard runs there, the update is refused before anything moves
-([updating Naima in sibling mode](private-tracker.md#updating-naima)).
+repository of its own, Naima commits the tracker's half on the item's branch, you commit the code files it names, and `naima land` lands the two together. An
+update that ends on a published release needs none of this on the trunk: Naima commits the lock and the setup files it wrote as one change with a
+`Naima-Setup: update` trailer, which the trunk guard takes. A lock that records a version follows its channel's releases whatever branch it once named, and
+drops that branch when a release is written. Following the source's main or a branch, with the tracker in a repository of its own, is refused on the code's
+trunk while the trunk guard runs there ([updating Naima in sibling mode](private-tracker.md#updating-naima)).
 
 `naima update` shows what changes, downloads the newer release's archive and checks it, switches the program to it and records the new version, checksum and
 commit in the lock. If anything fails, the previous version stays in place. Without a network it says it could not reach the releases, leaves the lock alone and

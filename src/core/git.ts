@@ -466,8 +466,9 @@ export const LAND_IT = "on the branch of an item of its own, in its worktree, an
 
 /**
  * The trailer of a commit Naima's own setup asks for on the trunk: the installer's first commit, its migration of a
- * copied program, and the update that brings the trunk guard in. The guard takes such a commit when it touches only
- * the files a setup writes (setupPaths), and, for `update`, only while the trunk does not carry the guard yet.
+ * copied program, and an update of Naima (the one Naima commits itself when it leaves the lock on a published
+ * release, and the one that brings the trunk guard in). The guard takes such a commit when it touches only the
+ * files a setup writes (setupPaths) and the tracker folder.
  */
 export const SETUP_TRAILER = "Naima-Setup"
 /** The setup steps a `Naima-Setup:` trailer names. */

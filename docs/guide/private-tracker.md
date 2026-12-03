@@ -149,8 +149,9 @@ nothing. The same check reports a code marker whose tracker commit isn't on the 
 ### Updating Naima
 
 An update changes both repositories: the lock in the tracker's `naima.json`, and the code files it rewrites, such as the agents' settings and the pointer line.
-It lands as one paired landing. `naima update` and `naima rollback` run on the code's trunk while the trunk guard runs there are refused before anything moves.
-Run them in an item's worktree ([updating](update-naima.md#updating)): Naima commits the tracker's half on the paired branch, the last line names the code's files
+An update to a published release is made on the code's trunk without an item: Naima commits the tracker's half itself and the code's half with the
+`Naima-Setup: update` trailer the trunk guard takes. An update that follows the source's main or a branch lands as one paired landing, and while the trunk guard
+runs on the code's trunk it is refused there before anything moves. Run it in an item's worktree ([updating](update-naima.md#updating)): Naima commits the tracker's half on the paired branch, the last line names the code's files
 to commit on the same branch, and `naima land` lands both. Anywhere else, the update first moves the tracker to the branch that pairs with the code's.
 
 `naima prune --branch <branch>` removes both branches and both worktrees, and refuses a branch with commits that no trunk and no `archive/<branch>` tag holds.
