@@ -13,7 +13,6 @@ import {
   gitOrNull,
   type Host,
   hostTreeLine,
-  trackerFolder,
   isOpen,
   type Item,
   joinProse,
@@ -31,6 +30,7 @@ import {
   sendTipWith,
   splitProse,
   today,
+  trackerFolder,
   trunk,
   updateCheckpoint,
 } from "../../core/api.ts"
