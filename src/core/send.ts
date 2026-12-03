@@ -208,6 +208,8 @@ export function hostTreeLine(h: Host, tip: string, command: string, opts: { trac
   const tree = `../${checkpointTreeName(h)}`
   const there = `../${base}`
   const program = opts.trackerDir ? `${tree}/${opts.trackerDir}/naima` : undefined
+  // The host's program clone, as the program's own folder reaches it: out of the program, the tracker folder and the checkout.
+  const programSource = opts.trackerDir ? `${"../".repeat(opts.trackerDir.split("/").length + 2)}${base}/${opts.trackerDir}/naima` : ""
   const steps = [
     `git init -q ${q(tree)}`,
     `git -C ${q(tree)} fetch -q --no-tags ${q(there)} +${checkpointRef(tip)}:refs/naima/tip +${checkpointTrunkRef(tip)}:refs/naima/trunk`,
@@ -220,7 +222,7 @@ export function hostTreeLine(h: Host, tip: string, command: string, opts: { trac
     // The program clone is the host's own, at its commit; a project with no tracker program there has nothing to take.
     ...(program
       ? [
-        `(git init -q ${q(program)} && git -C ${q(program)} fetch -q ${q(`${there}/${opts.trackerDir}/naima`)} HEAD && git -C ${
+        `(git init -q ${q(program)} && git -C ${q(program)} fetch -q ${q(programSource)} HEAD && git -C ${
           q(program)
         } checkout -q -f --detach FETCH_HEAD || git version)`,
       ]
