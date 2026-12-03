@@ -10,6 +10,7 @@ import { parseDescriptor, PLUGIN_DESCRIPTOR } from "./descriptor.ts"
 import { NaimaError } from "./errors.ts"
 import { projectFiles, runGit } from "./git.ts"
 import { CHECKSUM_MISMATCH, clearDownloads, fetchReleaseOf, releaseRepo } from "./releases.ts"
+import { describeError } from "./net.ts"
 import { githubRepo, VISIBILITY_HOST } from "./visibility.ts"
 
 /** The word of a stance's own adoption: its command named like its plugin entry, given `adopt`. Not the adopt plugin's name. */
@@ -56,7 +57,7 @@ async function listOrganisation(): Promise<StanceListing[]> {
       signal: AbortSignal.timeout(10_000),
     })
   } catch (e) {
-    throw new Error(`cannot reach GitHub to list the stances of ${STANCE_ORG}: ${e instanceof Error ? e.message : String(e)}`)
+    throw new Error(`cannot reach GitHub to list the stances of ${STANCE_ORG}: ${describeError(e)}`)
   }
   if (r.status !== 200) {
     await r.body?.cancel()

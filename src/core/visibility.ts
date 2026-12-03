@@ -9,6 +9,7 @@
 // a tracker where anyone could read it.
 
 import { gitOrNull } from "./git.ts"
+import { transientError, transientStatus } from "./net.ts"
 
 export type Visibility = "none" | "private" | "public" | "unknown"
 
@@ -24,23 +25,39 @@ export function githubRepo(url: string): string | null {
 /** Whether a remote URL names a repository on this disk: a path, or file://. */
 export const isLocalRemote = (url: string): boolean => /^(file:\/\/|\/|\.{1,2}\/|[A-Za-z]:[\\/])/.test(url.trim())
 
-/** How a URL's visibility is asked: GitHub's public API, one request, five seconds at most. */
-export async function probeVisibility(url: string): Promise<Visibility> {
+/** How long one request to GitHub's API may take: a first request through a proxy sets up its tunnel and TLS, which takes seconds. */
+export const PROBE_TIMEOUT_MS = 15_000
+/** A failed request (no answer, or a server's failure of the moment) is asked once more after this wait. */
+export const PROBE_RETRY_PAUSE_MS = 1_000
+
+/** How a URL's visibility is asked: GitHub's public API, up to twice, fifteen seconds at most each. */
+export async function probeVisibility(
+  url: string,
+  ask: typeof fetch = fetch,
+  o: { timeoutMs?: number; pauseMs?: number } = {},
+): Promise<Visibility> {
   const repo = githubRepo(url)
   if (!repo) return "unknown"
-  try {
-    const r = await fetch(`https://${VISIBILITY_HOST}/repos/${repo}`, {
-      headers: { "user-agent": "naima-init", accept: "application/vnd.github+json" },
-      signal: AbortSignal.timeout(5000),
-    })
-    if (r.status !== 200) {
-      await r.body?.cancel()
-      return visibilityOfAnswer(r.status, null)
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const r = await ask(`https://${VISIBILITY_HOST}/repos/${repo}`, {
+        headers: { "user-agent": "naima-init", accept: "application/vnd.github+json" },
+        signal: AbortSignal.timeout(o.timeoutMs ?? PROBE_TIMEOUT_MS),
+      })
+      if (transientStatus(r.status) && attempt === 1) {
+        await r.body?.cancel()
+      } else if (r.status !== 200) {
+        await r.body?.cancel()
+        return visibilityOfAnswer(r.status, null)
+      } else {
+        return visibilityOfAnswer(200, await r.json().catch(() => null))
+      }
+    } catch (e) {
+      if (attempt === 2 || !transientError(e)) return "unknown"
     }
-    return visibilityOfAnswer(200, await r.json().catch(() => null))
-  } catch {
-    return "unknown"
+    await new Promise((go) => setTimeout(go, o.pauseMs ?? PROBE_RETRY_PAUSE_MS))
   }
+  return "unknown"
 }
 
 /**

@@ -28,7 +28,22 @@ import { AGENT_ID, markRules, SUBAGENT_PREAMBLE } from "./subagents.ts"
 import { FORMAT, formatRefusal, isFormat, migrate, MIGRATIONS, type Step } from "./format.ts"
 import { formatsFor, type OpenOptions, openProject, owed } from "./project.ts"
 import { bool, pairs, parse, str } from "./args.ts"
-import { currentBranch, firstCommit, gitOrNull, gitReason, LAND_IT, nativePath, runGit, runGitAsync, setupCommit, toplevel, trunk, worktrees } from "./git.ts"
+import {
+  currentBranch,
+  firstCommit,
+  gitOrNull,
+  gitReason,
+  LAND_IT,
+  nativePath,
+  ownIdentity,
+  runGit,
+  runGitAsync,
+  SETUP_TRAILER,
+  setupCommit,
+  toplevel,
+  trunk,
+  worktrees,
+} from "./git.ts"
 import { githubRepo, remoteVisibility, type Visibility } from "./visibility.ts"
 import {
   clearExposed,
@@ -46,6 +61,7 @@ import {
 import { moveTrackerOut } from "./move-tracker.ts"
 import { setWriteGuard } from "./item.ts"
 import {
+  CLI_TRAILER,
   commitTrackerPaths,
   commitTrackerWrites,
   HOOKS_DIR,
@@ -54,6 +70,7 @@ import {
   naimaHooks,
   pairTracker,
   pointHooksPath,
+  pointSubmoduleHooksPaths,
   projectRootOf,
   readSiblingMarker,
   SIBLING_FILE,
@@ -313,6 +330,8 @@ interface News {
   ahead: boolean
   /** The channel the lock follows: what "newest" means in the lines that say it. */
   channel: Channel
+  /** The branch of the source a lock with no release follows, main when it names none: said where the news speaks of the lock's commit. */
+  branch: string
 }
 
 /** The news of the source's releases for this lock; null when the source publishes none, and its main is what is followed. */
@@ -322,7 +341,7 @@ async function releaseNews(t: Target, lock: Lock, timeoutMs?: number, channel?: 
   const plan = planUpdate(lock, found.releases, { channel })
   if (plan.kind === "main" || plan.kind === "none" || plan.kind === "missing") return null
   const version = plan.release.version
-  const base = { from: lockLabel(lock), to: `version ${version}`, version, channel: plan.channel }
+  const base = { from: lockLabel(lock), to: `version ${version}`, version, channel: plan.channel, branch: lock.branch ?? "main" }
   if (plan.kind === "current") return { ...base, current: true, commit: lock.commit, migrating: false, ahead: false }
   const commit = tagCommit(t, plan.release.tag)
   const ahead = !lock.version && commit !== null && commit !== lock.commit && isAncestor(t.program, commit, lock.commit)
@@ -332,14 +351,16 @@ async function releaseNews(t: Target, lock: Lock, timeoutMs?: number, channel?: 
 /** The lines that say the news. */
 function newsLines(n: News): string[] {
   const newest = n.channel === "beta" ? "the newest beta or release" : "the newest release"
-  if (n.ahead) return [`Naima is at ${n.from}, a commit of the source's main past its newest release, ${n.to}: the next release after it is the next update.`]
+  if (n.ahead) {
+    return [`Naima is at ${n.from}, a commit of the source's ${n.branch} past its newest release, ${n.to}: the next release after it is the next update.`]
+  }
   if (n.current && !n.migrating) return [`Naima is current: ${n.to}, ${newest}${n.channel === "beta" ? " (beta channel)" : ""}.`]
   const out = n.current
     ? [`Naima is at ${n.to}, ${newest}.`]
     : [`A newer Naima is available${n.channel === "beta" ? " on the beta channel" : ""}: ${n.from} → ${n.to}.`]
   if (n.migrating) {
     out.push(
-      `Naima now updates only to releases: naima update moves this project's lock from a commit of the source's main to ${n.to}, with its archive's checksum, once.`,
+      `Naima now updates only to releases: naima update moves this project's lock from a commit of the source's ${n.branch} to ${n.to}, with its archive's checksum, once.`,
     )
   }
   return out
@@ -966,7 +987,7 @@ async function moveLock(
   const { release: _was, ...t } = targetOf(place, lock, opts)
   // A release's commit was checked against its archive; any other must be of the branch the lock follows: its main, or `branch`.
   const branch = t.branch ?? "main"
-  if (t.branch) fetchHead(t)
+  if (t.branch && !release) fetchHead(t)
   const onMain = release !== undefined || runGit(t.program, ["merge-base", "--is-ancestor", to, `refs/remotes/origin/${branch}`]).ok ||
     runGit(t.program, ["merge-base", "--is-ancestor", to, lock.commit]).ok
   if (!onMain) throw new Error(`${short(to)} is not a commit of the source's ${branch}: the lock names only those`)
@@ -985,7 +1006,10 @@ async function moveLock(
     )
   }
   if (change.unknown && change.back) throw new Error(`cannot tell which data format ${short(to)} reads: ${change.unknown}`)
-  const { version: _v, sha256: _s, channel: _c, ...rest } = change.rewritten
+  const { version: _v, sha256: _s, channel: _c, ...kept } = change.rewritten
+  // A release is followed by its channel: a branch the lock once named is dropped when a release is written.
+  const { branch: _b, ...unbranched } = kept
+  const rest = release ? unbranched : kept
   let next: Record<string, unknown> = { ...rest, commit: to, ...(release ?? {}) }
   const notes: string[] = []
   if (change.config) {
@@ -1071,6 +1095,11 @@ async function toRelease(
       writeValidatedRaw(place.data, { ...readRaw(place.data), channel: plan.channel })
       io.out(`channel: ${plan.channel}, recorded in ${DATA_FILE}`)
     }
+    if (raw["branch"] !== undefined && lock.version !== undefined) {
+      const { branch: _left, ...unbranched } = readRaw(place.data)
+      writeValidatedRaw(place.data, unbranched)
+      io.out(`dropped branch ${String(raw["branch"])} from ${DATA_FILE}: a lock on a release follows its channel`)
+    }
     return { kind: "stay", failed: false }
   }
   // A lock of main past the release stays, decided before anything is downloaded: the release is older than what runs.
@@ -1130,7 +1159,8 @@ async function toRelease(
     )
   }
   if (commit === lock.commit) {
-    writeRaw(place.data, { ...raw, ...release })
+    const { branch: _left, ...unbranched } = raw
+    writeRaw(place.data, { ...unbranched, ...release })
     io.out(`locked version ${release.version} on the ${release.channel} channel, the commit already locked (${short(commit)})`)
     return { kind: "stay", failed: false }
   }
@@ -1223,7 +1253,10 @@ async function update(args: string[], opts: CliOptions, place: Place, given: Loc
   const t = targetOf(place, lock, opts)
   const named = to !== undefined && isVersion(to) ? bareVersion(to) : undefined
   // A commit named, or main asked for: the source's main, as for a source that publishes no releases.
-  const byCommit = main || lock.branch !== undefined || (to !== undefined && named === undefined)
+  // A branch followed by no release (a development line) is followed by its tip; a lock that records a version is on
+  // the channel's releases whatever branch it once named, unless the branch is asked for now.
+  const byCommit = main || followBranch !== undefined || (lock.branch !== undefined && lock.version === undefined) ||
+    (to !== undefined && named === undefined)
   if (check) {
     if (!byCommit) {
       const news = await releaseNews(t, lock, undefined, channel)
@@ -1256,7 +1289,7 @@ async function update(args: string[], opts: CliOptions, place: Place, given: Loc
   }
   const carried = carryRefusal(raw, posixRelative(place.root, place.program))
   if (carried) throw new Error(carried)
-  pairedUpdate(place, "update", io)
+  pairedUpdate(place, "update", io, !byCommit)
   let failed = false
   let followMain = byCommit
   if (!byCommit) {
@@ -1267,6 +1300,7 @@ async function update(args: string[], opts: CliOptions, place: Place, given: Loc
   }
   let target = lock.commit
   if (followMain) {
+    if (!byCommit) pairedUpdate(place, "update", io) // no release to move to: following the source's main is a paired landing
     const head = to !== undefined ? undefined : fetchHead(t)
     if (head?.movedTo) io.out(sourceMoved(lock.source, head.movedTo))
     target = head ? head.commit : resolveCommit(t, to as string)
@@ -1311,11 +1345,13 @@ const siblingGit = (place: Place): string | null => {
  * the item's worktree, whose tracker branch pairs with its code branch. Anywhere else the tracker is first paired
  * with the code's branch, so that the tracker's half, which Naima commits, goes on the branch the code's half does.
  */
-function pairedUpdate(place: Place, command: string, io: IO): void {
+function pairedUpdate(place: Place, command: string, io: IO, toRelease = false): void {
   const git = siblingGit(place)
   if (!git) return
   const branch = currentBranch(place.root)
-  if (branch === trunk(place.root) && trunkGuardRuns(place.root, place.data)) {
+  // A move to a published release is allowed on the trunk: Naima commits both halves itself, the tracker's with its own
+  // trailer and the code's with the setup trailer the trunk guard takes (commitUpdate).
+  if (branch === trunk(place.root) && trunkGuardRuns(place.root, place.data) && !toRelease) {
     throw new Error(
       `naima ${command} moves the lock in the tracker and rewrites files of the code, one change in two repositories, which lands as one paired landing: ` +
         `not on ${branch}, where the trunk guard would take the tracker's half and refuse the code's. Open an item for it (naima open <item>), ` +
@@ -1327,6 +1363,43 @@ function pairedUpdate(place: Place, command: string, io: IO): void {
 }
 
 /**
+ * Commit what an update wrote in the code's repository as one commit with the `Naima-Setup: update` trailer, which the
+ * trunk guard takes: the files of the tracker folder and those Naima's setup writes (setupPaths) that git sees changed.
+ * Any other changed file is left as it is, and named.
+ */
+function commitSetupFiles(place: Place, subject: string): { committed: boolean; left: string[]; why?: string } {
+  const root = place.root
+  const prefix = `${posixRelative(root, trackerOf(place.data))}/`
+  const setup = setupPaths()
+  const status = runGit(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"])
+  if (!status.ok) return { committed: false, left: [], why: gitReason(status) }
+  const mine: string[] = []
+  const left: string[] = []
+  for (const entry of status.out.split("\0")) {
+    if (entry.length <= 3) continue
+    const path = entry.slice(3)
+    ;(path.startsWith(prefix) || setup.has(path) ? mine : left).push(path)
+  }
+  if (!mine.length) return { committed: false, left }
+  const input = mine.join("\0") + "\0"
+  const spec = ["--pathspec-from-file=-", "--pathspec-file-nul"]
+  const added = runGit(root, ["--literal-pathspecs", "add", "-A", ...spec], { input })
+  if (!added.ok) return { committed: false, left, why: `git add: ${gitReason(added)}` }
+  const made = runGit(root, [
+    ...ownIdentity(root),
+    "--literal-pathspecs",
+    "commit",
+    "-q",
+    "-m",
+    subject,
+    "-m",
+    `${SETUP_TRAILER}: update\n${CLI_TRAILER}: update`,
+    ...spec,
+  ], { input })
+  return made.ok ? { committed: true, left } : { committed: false, left, why: `git commit: ${gitReason(made)}` }
+}
+
+/**
  * Where an update's change is committed, as the words after "the lock —": with the tracker inside the code, one
  * commit on an item's branch; in sibling mode, the tracker's half is Naima's to commit on the paired branch, and the
  * code's half (`paths`) is committed on the same branch, which lands both together.
@@ -1334,6 +1407,18 @@ function pairedUpdate(place: Place, command: string, io: IO): void {
 function commitUpdate(place: Place, paths: readonly string[], subject: string): string {
   const tracker = posixRelative(place.root, trackerOf(place.data))
   const git = siblingGit(place)
+  // An update that leaves the lock on a published release, on the trunk, is committed by Naima as one change.
+  if (currentBranch(place.root) === trunk(place.root) && typeof readRaw(place.data)["version"] === "string") {
+    const made = commitSetupFiles(place, subject)
+    if (made.committed) {
+      return `committed as one change on ${currentBranch(place.root)}: ${subject}${
+        git ? "; the tracker's half is committed by Naima as this command ends" : ""
+      }${made.left.length ? `; left as they were: ${made.left.join(", ")}` : ""}`
+    }
+    if (made.why) return `could not commit it (${made.why}): ${setupCommit([tracker, ...paths], subject, "update")}`
+    if (git) return "nothing of the code's changed; Naima commits the tracker's half as this command ends"
+    return "nothing changed: nothing to commit"
+  }
   if (!git) {
     return bringsHooks(place)
       ? `this update brings the project's git hooks, the trunk guard among them, which the trunk does not carry yet — commit it as one change straight on the trunk, which takes it by its trailer: ${
@@ -1371,9 +1456,9 @@ async function rollback(args: string[], opts: CliOptions, place: Place, lock: Lo
   if (parse(args).positionals.length) throw new Error(usage("rollback"))
   const carried = carryRefusal(raw, posixRelative(place.root, place.program))
   if (carried) throw new Error(carried)
-  pairedUpdate(place, "rollback", io)
   const t = targetOf(place, lock, opts)
   const previous = previousLock(place, lock.commit)
+  pairedUpdate(place, "rollback", io, previous.release !== undefined)
   return await moveLock(opts, place, lock, raw, io, resolveCommit(t, previous.commit), previous.release)
 }
 
@@ -1400,7 +1485,9 @@ function checkedRelease(news: News): JobOutcome {
     id: messageId("update-available", news.version),
     level: "info",
     text: `${
-      news.current ? `Naima is at ${news.to}, and its lock still names a commit of the source's main` : `A newer Naima is available: ${news.from} → ${news.to}`
+      news.current
+        ? `Naima is at ${news.to}, and its lock still names a commit of the source's ${news.branch}`
+        : `A newer Naima is available: ${news.from} → ${news.to}`
     }. Ask the owner whether to update: naima update --check says what it changes, and nothing is applied without the owner's yes.`,
   }
   return { ok: true, notices: [notice] }
@@ -1662,7 +1749,7 @@ async function hello(args: string[], opts: CliOptions, place: Located, io: IO): 
     }
   }
   // A session that starts in a workspace folder above the project reads its hooks there: the sub-agent ones are put in them.
-  if (tool?.id === "claude-code") {
+  if (tool?.subagentStart?.within) {
     try {
       lines.push(...installWorkspaceHooks(place.root, programPath(place.root, trackerOf(place.data)), process.env))
     } catch {
@@ -2445,7 +2532,12 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
       // Said by the run that goes on, once: a held program at another commit than the lock runs as it is.
       if (held?.note && !PROMPTED.has(command ?? "")) io.err(held.note)
       // A fresh clone has the project's git hooks, committed, and not core.hooksPath, which git keeps per clone.
-      if (naimaHooks(place.data).length) { for (const line of pointHooksPath(place.root, place.data, { quietWhenSet: true })) io.err(`naima: ${line}`) }
+      // So has each submodule it checked out: the product's pushes from a worktree are read for private infrastructure like the rest.
+      if (naimaHooks(place.data).length) {
+        for (const line of [...pointHooksPath(place.root, place.data, { quietWhenSet: true }), ...pointSubmoduleHooksPaths(place.root, place.data)]) {
+          io.err(`naima: ${line}`)
+        }
+      }
     }
     // The commands the entry point runs itself answer --help as every other command does.
     const own = cliCommands.find((c) => c.name === command)

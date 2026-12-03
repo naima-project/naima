@@ -1,8 +1,8 @@
 # Make and keep artifacts
 
 An [artifact](glossary.md#artifact) is something you keep: an analysis, a profile, a report, a dataset, a figure for a paper. The item says when it is due,
-which files it consists of and, once delivered, what it was made from. That lets you make it again, and lets `naima check` tell you when it no longer matches its
-data.
+which files it consists of and, once delivered, what it was made from. That lets you make it again, and lets `naima check` tell you when it no longer matches
+its data.
 
 ## Plan one
 

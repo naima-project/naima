@@ -30,7 +30,8 @@ counterpart (`property-evidence` for `holds-only-by-verify` and `property-reopen
 
 The tracker holds what a project does not publish, so it is not committed in a repository whose origin is public, and its own repository, when it has one, has
 no public remote. **Enforced by** every write through Naima's helpers, which is refused while the tracker is exposed, with the command that fixes it, and by the
-check `tracker-private`, which `naima update` files as a todo in a project where it newly fails ([keep the tracker private](private-tracker.md#the-tracker-is-never-exposed)).
+check `tracker-private`, which `naima update` files as a todo in a project where it newly fails
+([keep the tracker private](private-tracker.md#the-tracker-is-never-exposed)).
 
 ### Run `naima check` before every commit
 
@@ -132,10 +133,11 @@ Why: a performance requirement checked once, by hand, says nothing about the ver
 ### A change to a model is proved, not just checked
 
 When a model changes because of an item, the property linked to that item is run on the model before the change, where it is violated and its counterexample is
-kept, and on the changed model, where it holds. Both runs stay with the property ([proving a change to a model](prove-and-close.md#proving-a-change-to-a-model)).
-Why: a property can hold for reasons unrelated to the change, for instance because the situation it describes never arises, and seeing it violated on the old
-model shows that it can fail at all. **Enforced by** the check `property-failed-first`, as a note. It names the property as its subject, so when there is no
-earlier model to run it on, the finding is waived with the reason ([a finding is fixed, or waived](#a-finding-is-fixed-or-waived-with-its-reason)).
+kept, and on the changed model, where it holds. Both runs stay with the property
+([proving a change to a model](prove-and-close.md#proving-a-change-to-a-model)). Why: a property can hold for reasons unrelated to the change, for instance
+because the situation it describes never arises, and seeing it violated on the old model shows that it can fail at all. **Enforced by** the check
+`property-failed-first`, as a note. It names the property as its subject, so when there is no earlier model to run it on, the finding is waived with the reason
+([a finding is fixed, or waived](#a-finding-is-fixed-or-waived-with-its-reason)).
 
 The property is backed by a [witness](glossary.md#witness): a second property, linked to it with `witnesses`, that holds and shows the new behaviour can happen.
 Why: a property about a situation that never arises holds on any model. **Enforced by** the check `property-witnessed`, as a note, waived with its reason when a
@@ -147,8 +149,8 @@ and new model are equivalent, and carries every earlier result over, marked as c
 is verified again like any other change.
 
 A model that changes over several landings can be marked [in development](glossary.md#in-development), with an item of type `models`. While it is, a property
-run that is out of date is a note, not a problem, and the two checks above ask nothing. It leaves development only when every property verified on it holds on
-a current run. Why: otherwise `naima check` would keep failing for a state everyone knows is temporary. **Enforced by** the write hook
+run that is out of date is a note, not a problem, and the two checks above ask nothing. It leaves development only when every property verified on it holds on a
+current run. Why: otherwise `naima check` would keep failing for a state everyone knows is temporary. **Enforced by** the write hook
 `leaves-development-proved`, and the check `model-development`.
 
 None of this is asked while a branch is being prepared, only when it lands. **Enforced by** `naima land`: it refuses a branch when a property verified on a file
@@ -188,8 +190,8 @@ rules item ([write a project rule](write-a-project-rule.md)). Switching the `wor
 ### Quiet mode
 
 Agents spend as few AI tokens as the work allows. Routine steps stay silent. During a task an agent speaks only to ask before a high-risk step or to state, in
-one line, an assumption that carries some risk, and at the end it gives a summary of one or two lines, more only on request. It never repeats in chat what it has
-just written somewhere durable, such as an item, a commit or a document: the chat says what changed and what the owner has to do. Raw command output goes
+one line, an assumption that carries some risk, and at the end it gives a summary of one or two lines, more only on request. It never repeats in chat what it
+has just written somewhere durable, such as an item, a commit or a document: the chat says what changed and what the owner has to do. Raw command output goes
 neither into the chat nor into the agent's context. It is redirected to a file, the file's size is checked, and only the relevant part is read.
 
 Why: the owner's attention and the agent's context are the scarcest things in the work, and something durable is read where it is written. Acknowledged as
@@ -202,8 +204,8 @@ in the background, with a worker or after the reply, unless it truly cannot, and
 asks at most one question. When the owner is present, the agent gathers every pending discussion into one meeting: it lists the open questions as the agenda,
 goes through them one question per message without starting work between them, and the owner decides when the meeting stops and resumes. The agent acts on the
 answers once the meeting ends, and a question it finds while acting waits for the next meeting unless it blocks the work. Next steps come as now, next and
-later, and the message names the assumptions nobody stated and the loops still open, in a calm and direct tone. An identifier (an item id, a file, an acronym,
-a label) is always said together with what it is. What was measured is kept apart from what is believed, a claim is checked before it is reported, and every
+later, and the message names the assumptions nobody stated and the loops still open, in a calm and direct tone. An identifier (an item id, a file, an acronym, a
+label) is always said together with what it is. What was measured is kept apart from what is believed, a claim is checked before it is reported, and every
 number comes with the number it is compared to. When the owner corrects something, the agent fixes the thing itself, not the way it described it.
 
 Acknowledged as "Simple mode on". **Convention**.
@@ -216,8 +218,7 @@ question is asked straight away. An agent waits in the foreground only when the 
 and how long it takes. No wait is blind: each one checks progress at short intervals (new commits, changed files, the process still alive), and spare capacity
 goes to the next piece of work.
 
-Acknowledged as "Fast mode on".
-**Convention** ([long work](../agents/long-work.md)).
+Acknowledged as "Fast mode on". **Convention** ([long work](../agents/long-work.md)).
 
 ### The agent talking to the owner coordinates; workers do the work
 
@@ -259,8 +260,7 @@ safeguard. The agent answers it from the rules and says the answer in one line. 
 and never asks whether to commit, so no change is left uncommitted waiting for that answer. Something the owner should know, such as how to turn a safeguard
 off, is told as information, not offered as a choice.
 
-Acknowledged as "Rules answer mode on".
-**Convention** ([asking the human](../agents/asking-the-human.md)).
+Acknowledged as "Rules answer mode on". **Convention** ([asking the human](../agents/asking-the-human.md)).
 
 ### Close every loop
 
@@ -276,8 +276,7 @@ The owner learns Naima's features as the work needs them, not from a tour. When 
 really and unequivocally help at a turning point of the owner's work, the agent uses it and says so in one line, naming the feature and what it is for. It never
 does this for a feature that is merely possible, and never with more than one new feature at a time.
 
-Acknowledged as "Discovery mode on".
-**Convention**.
+Acknowledged as "Discovery mode on". **Convention**.
 
 ### Answer in the user's terms
 
@@ -285,8 +284,7 @@ An agent answers in the words of the person it talks to, as briefly as the quest
 rest of [the glossary](glossary.md)) appears in an answer only when it is pertinent and really helps, whether or not the question was about Naima, so a question
 that has nothing to do with Naima gets an answer with none of it. Only the wording changes: every change still goes through its item.
 
-Acknowledged as "Plain terms mode on".
-**Convention**.
+Acknowledged as "Plain terms mode on". **Convention**.
 
 ### No new status document
 
@@ -334,10 +332,10 @@ and the UI show each person only what waits on them or on nobody in particular. 
 
 ### Don't start implementing until the owner says so
 
-A request isn't an instruction to start building. First its item says what "done" means. For a feature, that is its behaviour, its boundaries and how it will
-be documented. For a defect, it is its [triage](glossary.md#triage) fields and the gesture that proves the fix. Implementation then waits for the owner's
-explicit go, and until then the only work is writing and refining the definition. A requirement that arrives while work is already running goes into the
-definition, never into the running work. **Convention**.
+A request isn't an instruction to start building. First its item says what "done" means. For a feature, that is its behaviour, its boundaries and how it will be
+documented. For a defect, it is its [triage](glossary.md#triage) fields and the gesture that proves the fix. Implementation then waits for the owner's explicit
+go, and until then the only work is writing and refining the definition. A requirement that arrives while work is already running goes into the definition,
+never into the running work. **Convention**.
 
 ### Work handed to a person says why
 
@@ -373,20 +371,20 @@ Why: evidence is copied verbatim on purpose, so a command or log carries the mac
 checked before it reaches the disk, and refused if it adds the name of the machine Naima runs on (a generic one such as `Mac` is let through), a machine named
 in the user's private hosts file (`hosts.json`, beside the private list), an IP address other than the loopback, a URI with a port on a host other than the
 loopback or an example domain, a path under `/Users/`, `/home/` or `C:\Users\`, the user's login name, or a word from the user's private list. Any other
-hostname goes unrecognised, so put such a name on the private list, or write `<host>` for it. Each finding is listed with its line and the placeholder to
-write instead, and nothing is rewritten silently. A deliberate mention goes through with `--allow-private "<reason>"`, and the reason is recorded in the item's
-notes, the session note or the event, with the counts by kind but never the values.
+hostname goes unrecognised, so put such a name on the private list, or write `<host>` for it. Each finding is listed with its line and the placeholder to write
+instead, and nothing is rewritten silently. A deliberate mention goes through with `--allow-private "<reason>"`, and the reason is recorded in the item's notes,
+the session note or the event, with the counts by kind but never the values.
 
 What reached the tracker some other way, such as a file copied in by hand, is caught by the check `private-data`: `naima check` reads every tracker file,
 attachments included, with the same patterns, unless an allowance is recorded or the project keeps private data. The private list holds one word per line (`#`
 starts a comment) in `$XDG_CONFIG_HOME/naima/private-words`, or else `~/.config/naima/private-words`, or `%APPDATA%\naima\private-words` on Windows, outside
 every repository.
 
-Commit messages are read with the same patterns twice. `naima land` refuses a branch whose commits carry one in their messages, in the project or in a
-submodule whose pointer it moves (`--allow-private "<reason>"` lands a deliberate mention). While the trunk guard is on, its `pre-push` hook runs
-`naima push-check`, which refuses a push that would send such a commit; only the owner sends one anyway, with `git push --no-verify`. A commit already on a
-remote is not read again. A merge of another clone's branch is made path-free, because git's default message names the path it was fetched from:
-`git fetch <checkout> main`, then `git merge --no-ff -m "Merge product main" FETCH_HEAD`. What the CLI doesn't write or read (code, docs) is **convention**.
+Commit messages are read with the same patterns twice. `naima land` refuses a branch whose commits carry one in their messages, in the project or in a submodule
+whose pointer it moves (`--allow-private "<reason>"` lands a deliberate mention). While the trunk guard is on, its `pre-push` hook runs `naima push-check`,
+which refuses a push that would send such a commit; only the owner sends one anyway, with `git push --no-verify`. A commit already on a remote is not read
+again. A merge of another clone's branch is made path-free, because git's default message names the path it was fetched from: `git fetch <checkout> main`, then
+`git merge --no-ff -m "Merge product main" FETCH_HEAD`. What the CLI doesn't write or read (code, docs) is **convention**.
 
 Scrubbing is the project's choice, asked of the owner once. A company's internal tracker may want its machine names and paths kept, so while the project has not
 chosen, every refusal ends with the question the agent puts to the owner: keep scrubbing, or keep the information. The answer is the privacy plugin's option
@@ -413,9 +411,10 @@ no shape. Signing makes the agent check before every write, and the recorded has
 field with no list of values), `pass`, `event` and `attach`. Each refuses the write unless `--revised` names the checklist, as in
 `naima note export-drops "..." --revised naima-tracker/naima/docs/agents/NOLEAKS.md`, and the file it names is byte for byte the one the running program ships.
 The first unsigned write in a worktree is not refused: the checklist is printed and the write goes on, its signature marked `shown`, and every later unsigned
-write there is refused until the checklist changes. A signed write records the checklist's hash, who signed (git's `user.name`) and the day, in the item's
-field `revised`, in the front matter of a session note or an event, or in an attachment's record. Fields Naima fills need no signature. A project can turn the
-requirement off with the plugin's option `signed: false` ([configure the project](configure-the-project.md)). Reading the text against the checklist, and who writes the owner's words, are **convention**.
+write there is refused until the checklist changes. A signed write records the checklist's hash, who signed (git's `user.name`) and the day, in the item's field
+`revised`, in the front matter of a session note or an event, or in an attachment's record. Fields Naima fills need no signature. A project can turn the
+requirement off with the plugin's option `signed: false` ([configure the project](configure-the-project.md)). Reading the text against the checklist, and who
+writes the owner's words, are **convention**.
 
 ### Git is the agent's job, done safely
 
@@ -432,8 +431,8 @@ A command that is expected to take more than a few minutes, or that runs on anot
 Hand-written wait loops (`while` or `until` with `sleep`) and any process lookup by pattern (`pgrep -f`, `pkill -f`) are forbidden. So is a long foreground
 command: a shell call is never given a tool timeout over 60 seconds unless the command is `naima run` or `naima wait`.
 
-Why: a run with a budget ends by itself, and a wait by record ends when the run does. Hand-written loops can match their own command line and run for hours,
-and stores nobody removes fill a remote disk.
+Why: a run with a budget ends by itself, and a wait by record ends when the run does. Hand-written loops can match their own command line and run for hours, and
+stores nobody removes fill a remote disk.
 
 This rule ships with Naima, is active for agents in every project, and is acknowledged as "Long work mode on". **Enforced by** the check `wait-loops` on every
 tracked shell script, and a session note that records such a wait gets a note. The long foreground timeout is refused by a hook Naima installs for a tool that
@@ -504,11 +503,11 @@ its day or a decision taken that day. Choosing what deserves an entry is **conve
 ### Requirements are elicited at every prompt
 
 Requirements aren't written once at the start of the work. Whenever the owner says something, the agent checks whether it adds a
-[requirement](glossary.md#requirement) or changes one. A new one is filed in the same turn, after the owner has been answered, in the background where it can;
-a changed one is revised on its page, and a change to exactly how something behaves becomes the next version of its
-[specification](glossary.md#specification). A vague wish is restated as something a test can decide, and the agent works out how it will be checked: by a test,
-by a [property](glossary.md#property) of a model, or, for anything that can be measured, by a [metric](glossary.md#metric) with a budget. The agent proposes the
-check and asks the owner only for what is theirs to give, such as the number a budget holds to.
+[requirement](glossary.md#requirement) or changes one. A new one is filed in the same turn, after the owner has been answered, in the background where it can; a
+changed one is revised on its page, and a change to exactly how something behaves becomes the next version of its [specification](glossary.md#specification). A
+vague wish is restated as something a test can decide, and the agent works out how it will be checked: by a test, by a [property](glossary.md#property) of a
+model, or, for anything that can be measured, by a [metric](glossary.md#metric) with a budget. The agent proposes the check and asks the owner only for what is
+theirs to give, such as the number a budget holds to.
 
 Why: a requirement heard in chat and never filed is lost, and one filed with no way to check it can never be met.
 
@@ -525,10 +524,10 @@ once and never what a test shows plainly. The [model](glossary.md#model) is in m
 drawing or a description alone is not one. Each property the behaviour must have becomes a property item, and `naima verify` shows that every one holds before
 the first line of the code is written. The state space is minimised once and every property is checked on it, by the
 [LTS route](prove-and-close.md#properties-proven-by-a-tool) wherever the formula allows, and a run already made on the same model and formula is reused. Where
-[naima-codegen](https://github.com/naima-project/naima-codegen) supports the language, every such state machine is generated from its model and checked
-against it, with the code around it written to connect to it; elsewhere the code follows the model, which changes in the same change as the code. The rule
-applies only when the behaviour has states or concurrency. Skipping the model for behaviour that isn't trivial is an exception, filed with its reason as a
-waiver of the check, and `naima check` lists every waiver.
+[naima-codegen](https://github.com/naima-project/naima-codegen) supports the language, every such state machine is generated from its model and checked against
+it, with the code around it written to connect to it; elsewhere the code follows the model, which changes in the same change as the code. The rule applies only
+when the behaviour has states or concurrency. Skipping the model for behaviour that isn't trivial is an exception, filed with its reason as a waiver of the
+check, and `naima check` lists every waiver.
 
 ```sh
 naima waive model-first features/job-retries --reason "<the reason>"
@@ -572,9 +571,9 @@ directory, which is `<main checkout>-worktrees` beside the main checkout unless 
 `naima open` creates all three in one step. **Enforced by** the check `worktree-policy`, which fails on a worktree outside the directory or misnamed, on a
 branch off the scheme, and on a worktree whose branch has commits the trunk lacks but has no claim (now, or released in those commits) and no session note. A
 fresh worktree with no claim yet only gets a note. A gate judges its own tree, so the failure is a problem only for the worktree being checked; any other
-worktree in the same state gets a note, so one worker's missing claim never blocks another branch's gate. `naima check --all-worktrees` reports every
-worktree's state as a problem, for the coordinator. Branches the scheme doesn't cover are listed under the coordination plugin's `exempt` option. A worktree
-outside the directory with no claim and no session note was not made by Naima, so the check asks nothing of it.
+worktree in the same state gets a note, so one worker's missing claim never blocks another branch's gate. `naima check --all-worktrees` reports every worktree's
+state as a problem, for the coordinator. Branches the scheme doesn't cover are listed under the coordination plugin's `exempt` option. A worktree outside the
+directory with no claim and no session note was not made by Naima, so the check asks nothing of it.
 
 ### No shared mutable file
 
@@ -655,9 +654,9 @@ trunk guard, a git hook that refuses the commit, and by the check `landings-are-
 The trunk guard is a `reference-transaction` hook (git 2.28 or later), written by `naima init` and `naima update` into the committed `hooks/` folder of the data
 directory, with git's `core.hooksPath` pointed at it. git keeps that setting per clone, so a fresh clone gets it on its first run of Naima (for instance
 `naima hello`), which says so in one line. The hook lets a move of the trunk through only if every commit it adds to the first-parent line is one the check
-accepts (a marker, the record `naima land` makes after it, a commit that only adds to the tracker data or only closes items, or `naima init`'s commit), or if
-it only turns the guard on or off, adopts a tip that `origin` already holds, rewinds, or creates or deletes a branch. Anything else is refused with one line
-that says to open an item and land it. The clone's own hooks in `.git/hooks` keep running, and a `core.hooksPath` already set elsewhere is left alone.
+accepts (a marker, the record `naima land` makes after it, a commit that only adds to the tracker data or only closes items, or `naima init`'s commit), or if it
+only turns the guard on or off, adopts a tip that `origin` already holds, rewinds, or creates or deletes a branch. Anything else is refused with one line that
+says to open an item and land it. The clone's own hooks in `.git/hooks` keep running, and a `core.hooksPath` already set elsewhere is left alone.
 
 The owner, and only the owner, lets a commit through once by giving it a reason:
 
@@ -767,8 +766,8 @@ which never pulls and refuses a changed [source](glossary.md#source) until `naim
 An agent runs `naima hello` at the start of every session and passes on what it says, so the owner always knows which Naima is active and whether a newer one
 exists. A skill is loaded only when the agent judges it relevant, so the instruction is also in the pointer line of the project's entry file, and for an agent
 tool that can run a command when a session starts, a hook runs it
-([running naima hello at every session start](../reference/install-internals.md#running-naima-hello-at-every-session-start)). **Enforced by** the check `session-start`, as a note, and
-by `naima init` and `naima update`, which write the line and the hooks.
+([running naima hello at every session start](../reference/install-internals.md#running-naima-hello-at-every-session-start)). **Enforced by** the check
+`session-start`, as a note, and by `naima init` and `naima update`, which write the line and the hooks.
 
 ### Naima is tied to no agent tool or model
 

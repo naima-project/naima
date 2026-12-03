@@ -297,6 +297,12 @@ export function passedSignals(rest: readonly string[], os: string): Deno.Signal[
   return os === "windows" ? ["SIGINT"] : ["SIGINT", "SIGTERM"]
 }
 
+/** The folders of PATH that hold the file `name`, as the program may be granted to read them; one with a comma cannot be named, and is left out. */
+export function pathFoldersHolding(name: string, env: Record<string, string | undefined>): string[] {
+  const folders = (env["PATH"] ?? env["Path"] ?? "").split(delimiter).filter((d) => d && isAbsolute(d) && !d.includes(","))
+  return [...new Set(folders.filter((d) => existsSync(join(d, name))))]
+}
+
 /**
  * The grant of `command`: only `ui`, `run`, `wait`, `land`, `tools`, `backup create`, `verify`, `model-check`, `stance adopt`, `guard server`, `issues` and, in a project
  * whose origin is on GitHub, `hello` have one; `tools` is the tools directory to write; `rest`, the arguments after the command; `github`, whether
@@ -359,7 +365,10 @@ export function uiGrant(
   if (command === "land") return { net: [], read: [deno], runs: [deno, "ssh", ...(os === "windows" ? ["powershell.exe"] : [])] }
   if (command === "tools") return { net: [], read: [], runs: [], write: tools ? [tools] : [], netAll: true, runAll: true }
   // naima backup create installs gh through the tools plugin, as naima tools install does, then runs it: the same grant.
-  if (command === "backup" && rest[0] === "create") return { net: [], read: [], runs: [], write: tools ? [tools] : [], netAll: true, runAll: true }
+  // It reads the folder of PATH that holds gh, to find the program it runs: only that folder, and only when gh is in it.
+  if (command === "backup" && rest[0] === "create") {
+    return { net: [], read: pathFoldersHolding(os === "windows" ? "gh.exe" : "gh", env), runs: [], write: tools ? [tools] : [], netAll: true, runAll: true }
+  }
   // naima stance adopt runs the adoption a stance declares, which starts the programs it names (the UI stance's, Deno): the stance is not loaded yet when the grant is made.
   if (command === "stance" && rest[0] === "adopt") return { net: [], read: [], runs: [], runAll: true }
   // naima checkpoint sends the tip to a host (git push over ssh, or a bundle copied with scp towards a cmd host) and starts the

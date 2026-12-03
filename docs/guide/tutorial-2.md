@@ -1,11 +1,12 @@
 # A second tutorial: let the company run, not just the ledger
 
-The [first tutorial](tutorial.md) files and closes one bug by yourself. This one shows the project running itself: a feature with its definition of done, your go-ahead, a
-coordinator starting one worker in its own worktree, a property proven by a verifier beside the test, a release gate that holds, and what is left for you. [The primer](primer.md)
-gives the ideas first. It takes about fifteen minutes. Every output is what the commands printed when it was run, and yours differs in ids, dates and commit hashes.
+The [first tutorial](tutorial.md) files and closes one bug by yourself. This one shows the project running itself: a feature with its definition of done, your
+go-ahead, a coordinator starting one worker in its own worktree, a property proven by a verifier beside the test, a release gate that holds, and what is left
+for you. [The primer](primer.md) gives the ideas first. It takes about fifteen minutes. Every output is what the commands printed when it was run, and yours
+differs in ids, dates and commit hashes.
 
-You need a terminal and git. Carry on from an installed project or install one again ([install](install.md#bootstrap-a-project)). It starts from the same tiny `greet.sh`
-script. The agents normally run these commands, and here you run them to see what they do.
+You need a terminal and git. Carry on from an installed project or install one again ([install](install.md#bootstrap-a-project)). It starts from the same tiny
+`greet.sh` script. The agents normally run these commands, and here you run them to see what they do.
 
 ## 1. File a feature, with a definition of done
 
@@ -38,7 +39,8 @@ features/greet-by-name-user-s-own-language: impact=medium priority=next confiden
 
 ## 2. The owner's go
 
-A `requested` feature has only been asked for, and nothing starts until you say go. Your answer is recorded as a status, so a chat message scrolling past can't lose it:
+A `requested` feature has only been asked for, and nothing starts until you say go. Your answer is recorded as a status, so a chat message scrolling past can't
+lose it:
 
 ```console
 $ naima set features/greet-by-name-user-s-own-language status=planned
@@ -53,7 +55,8 @@ $ git add naima-tracker && git commit -qm "File the greet-by-language feature, t
 
 ## 3. A coordinator starts one worker
 
-The coordinator doesn't write the code. It starts a worker in its own worktree and branch and claims the item there ([work on several branches at once](several-branches.md)):
+The coordinator doesn't write the code. It starts a worker in its own worktree and branch and claims the item there
+([work on several branches at once](several-branches.md)):
 
 ```console
 $ naima open features/greet-by-name-user-s-own-language --as worker --name greet-lang --note "implement the language argument"
@@ -98,8 +101,8 @@ $ naima set tests/greet-sh-greets-ada-english-italian-falls status=passed eviden
 tests/greet-sh-greets-ada-english-italian-falls: status=passed evidenceKind=diff redSeen=2026-10-01
 ```
 
-The second is a [property](prove-and-close.md#properties-proven-by-a-tool), which a verifier checks. The example adapter every project ships (`example-regex`) takes the script
-as the model and a regular expression as the property. A real project would name `mcrl2` and its own model:
+The second is a [property](prove-and-close.md#properties-proven-by-a-tool), which a verifier checks. The example adapter every project ships (`example-regex`)
+takes the script as the model and a regular expression as the property. A real project would name `mcrl2` and its own model:
 
 ```console
 $ naima new properties "greet.sh greets in Italian"
@@ -129,13 +132,13 @@ $ git add -A && git commit -qm "Release the claim, session note"
 ```
 
 `docs=USAGE.md` is required by the rule that
-[features are documented as part of their implementation](rules.md#features-are-documented-as-part-of-their-implementation): a feature can't be `shipped` without naming
-where it is written up.
+[features are documented as part of their implementation](rules.md#features-are-documented-as-part-of-their-implementation): a feature can't be `shipped`
+without naming where it is written up.
 
 ## 6. The coordinator lands, and declares a release gate
 
-Back in the main checkout, `naima land` puts the branch on the trunk as one [marker](glossary.md#marker) commit that names the item it closes, taken from the claim the
-branch released. If the trunk has moved meanwhile, it refuses:
+Back in the main checkout, `naima land` puts the branch on the trunk as one [marker](glossary.md#marker) commit that names the item it closes, taken from the
+claim the branch released. If the trunk has moved meanwhile, it refuses:
 
 ```console
 $ cd ../demo
@@ -155,7 +158,8 @@ $ naima gates v1 --check
 v1 — First release (version v1): HOLDS
 ```
 
-Had the gate been declared before the merge, it would have printed `BLOCKED by 1` and named the feature. A gate holds only once the work behind it is on the trunk.
+Had the gate been declared before the merge, it would have printed `BLOCKED by 1` and named the feature. A gate holds only once the work behind it is on the
+trunk.
 
 ## 7. What is left for you
 
@@ -167,6 +171,6 @@ $ naima claims
 no claims
 ```
 
-Nothing is left for you. The feature was asked for, approved once, built by a worker in its own worktree, proven by a test and a property, shipped with its documentation and
-merged, and its gate holds. You asked for nothing beyond step 2. [How the project runs](how-the-project-runs.md) describes the same flow, and
+Nothing is left for you. The feature was asked for, approved once, built by a worker in its own worktree, proven by a test and a property, shipped with its
+documentation and merged, and its gate holds. You asked for nothing beyond step 2. [How the project runs](how-the-project-runs.md) describes the same flow, and
 [while you are away](while-you-are-away.md) shows a coordinator with several workers.

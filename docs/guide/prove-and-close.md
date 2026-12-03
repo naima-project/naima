@@ -1,8 +1,8 @@
 # Prove and close
 
 Saying that something is fixed is only a claim, so an [item](glossary.md#item) is closed only once something proves the fix
-([three states](rules.md#fixed-resolved-and-closed-are-three-states)). This page goes through the steps. [The tutorial](tutorial.md#6-fix-it) runs the whole path
-for real. The agents run these commands for you, unless you want to run them yourself.
+([three states](rules.md#fixed-resolved-and-closed-are-three-states)). This page goes through the steps. [The tutorial](tutorial.md#6-fix-it) runs the whole
+path for real. The agents run these commands for you, unless you want to run them yourself.
 
 ## 1. Mark it fixed
 
@@ -72,8 +72,8 @@ naima set export-keeps evidenceKind=observation
 A number counts only next to what it is compared with, such as before and after, or expected and seen. `naima check` notes any passed test whose `evidenceKind`
 is `inspection`.
 
-A test that verifies a bug is a regression test. Run it on the code from before the fix, where it should fail (red), then on the fixed code, where it should pass
-(green). Write down the day it failed and keep both runs.
+A test that verifies a bug is a regression test. Run it on the code from before the fix, where it should fail (red), then on the fixed code, where it should
+pass (green). Write down the day it failed and keep both runs.
 
 ```sh
 naima set export-keeps redSeen=2026-01-13
@@ -97,14 +97,15 @@ output or sets its status by hand. The test item names the tests it stands for i
 naima set export-keeps testNames="export > keeps the alpha channel"
 ```
 
-Each time `naima metrics run --record` records a run of the suite, the item gets the result: its status becomes `passed` or `failed`, the results are attached with
-the commit and each failure's message, and `evidenceKind` becomes `observation`. `redSeen` is set when the test passes after a recorded run in which it failed. For
-a regression test, record a run on the code before the fix, where it fails, and another on the fix, where it passes. Both stay in `naima-data/test-runs/`.
+Each time `naima metrics run --record` records a run of the suite, the item gets the result: its status becomes `passed` or `failed`, the results are attached
+with the commit and each failure's message, and `evidenceKind` becomes `observation`. `redSeen` is set when the test passes after a recorded run in which it
+failed. For a regression test, record a run on the code before the fix, where it fails, and another on the fix, where it passes. Both stay in
+`naima-data/test-runs/`.
 
 ## Optional: a session for the sitting itself
 
-Usually the test's own page and status say enough. When several tests were run together, or something was noticed beyond one test's result, a `sessions` item (in
-the `planning` plugin) keeps a dated record that is only added to, never edited to change what happened.
+Usually the test's own page and status say enough. When several tests were run together, or something was noticed beyond one test's result, a `sessions` item
+(in the `planning` plugin) keeps a dated record that is only added to, never edited to change what happened.
 
 ```sh
 naima new sessions "2026-11-03 export sitting"
@@ -131,13 +132,13 @@ naima set export-drops commits=https://github.com/naima-project/naima-stance-ui@
 
 That commit counts when the repository is one the project declares and the commit is on its default branch. The declared repositories are the Naima the project
 runs (`source` in `naima.json`), every plugin pinned from git (an adopted stance among them), and those in `plugins.trackers.options.repositories`. Naima reads
-the repository with git and keeps a copy of its commits only. When it can't be read, offline for instance, `naima close` and `naima check` say the commit cannot be
-checked, and it doesn't count.
+the repository with git and keeps a copy of its commits only. When it can't be read, offline for instance, `naima close` and `naima check` say the commit cannot
+be checked, and it doesn't count.
 
 ## 5. Close it
 
-When the item lands with `naima land`, the landing closes it if it is fixed and its proof has passed, in a commit on the trunk right after the marker. If the proof
-has not passed yet, the landing says it is waiting, and the later landing that marks the proof passed closes the item. To close it by hand:
+When the item lands with `naima land`, the landing closes it if it is fixed and its proof has passed, in a commit on the trunk right after the marker. If the
+proof has not passed yet, the landing says it is waiting, and the later landing that marks the proof passed closes the item. To close it by hand:
 
 ```sh
 naima close export-drops
@@ -152,16 +153,16 @@ Naima refuses to close an item, by hand or in a landing, in these cases:
 - Something that verifies it refutes it, such as a failed test.
 - Its proof is no longer current, because the model of a property, a file it includes or the tool's version has changed since the run. Run `naima verify` again.
 - None of its `commits` is a real commit reachable from the trunk, or a commit of a declared repository on that repository's default branch.
-- The branch you are on [claims](glossary.md#claim-file) it. Close the item from the [trunk](glossary.md#trunk), after the merge, once someone other than whoever
-  made the fix has checked the proof ([the rule](rules.md#whoever-fixes-does-not-also-close)).
+- The branch you are on [claims](glossary.md#claim-file) it. Close the item from the [trunk](glossary.md#trunk), after the merge, once someone other than
+  whoever made the fix has checked the proof ([the rule](rules.md#whoever-fixes-does-not-also-close)).
 
 `naima close --force` overrides the last two. It is meant for the person who owns the [evidence](glossary.md#evidence), for instance when someone else performed
 a proof that is recorded here.
 
 The `commits` rule applies from a set date, `plugins.trackers.options.commitsRequiredFrom` in `naima-tracker/naima-data/naima.json` (2026-10-01 by default). An
-item closed before then is not checked for a commit. One closed on that very day was grandfathered with `commits=legacy`, which is never a guessed hash and never
-enough for `naima close` itself. `naima check` reports a closed item from that date onwards that has neither a commit nor `legacy`, and any item whose `commits`
-names a hash git doesn't have.
+item closed before then is not checked for a commit. One closed on that very day was grandfathered with `commits=legacy`, which is never a guessed hash and
+never enough for `naima close` itself. `naima check` reports a closed item from that date onwards that has neither a commit nor `legacy`, and any item whose
+`commits` names a hash git doesn't have.
 
 ### A review or a decision
 
@@ -173,10 +174,10 @@ naima set review-last-two-days kind=review status=done
 naima close review-last-two-days --reason "each change reviewed with the owner; the decisions are in the item's notes"
 ```
 
-Only a todo whose `kind` is `review` or `decision`, and whose status is `done` or `dropped`, can be closed this way. Naima asks for no `fixedOn`, proof or commit,
-and keeps the reason in `closedBecause`. `naima check` lists every such item as a note (`closed-without-proof`) with its reason. The notes of such a review
-usually reach the trunk on a branch that changes only tracker data, landed with `naima land <branch> --tracker-only "<reason>"` ([several
-branches](several-branches.md)).
+Only a todo whose `kind` is `review` or `decision`, and whose status is `done` or `dropped`, can be closed this way. Naima asks for no `fixedOn`, proof or
+commit, and keeps the reason in `closedBecause`. `naima check` lists every such item as a note (`closed-without-proof`) with its reason. The notes of such a
+review usually reach the trunk on a branch that changes only tracker data, landed with `naima land <branch> --tracker-only "<reason>"`
+([several branches](several-branches.md)).
 
 ## Retire what no longer applies
 
@@ -188,22 +189,23 @@ naima retire scheduler-no-deadlock --reason "its model was deleted with the old 
   --replaced-by scheduler-v2-no-deadlock --consent "yes, retire the two old scheduler properties"
 ```
 
-Any type of item can be retired. It moves to `closed/` with the status `retired`. Its `retiredBecause` field keeps the reason, `retiredConsent` keeps the owner's
-yes in the agent's words, `closedFrom` keeps its former type and `closedOn` the day. `--replaced-by` is optional. It links the item to whatever took its place,
-and that item shows the link back as `replaces`. There is no delete: an item filed by mistake is retired with "filed by mistake" as the reason.
+Any type of item can be retired. It moves to `closed/` with the status `retired`. Its `retiredBecause` field keeps the reason, `retiredConsent` keeps the
+owner's yes in the agent's words, `closedFrom` keeps its former type and `closedOn` the day. `--replaced-by` is optional. It links the item to whatever took its
+place, and that item shows the link back as `replaces`. There is no delete: an item filed by mistake is retired with "filed by mistake" as the reason.
 
-A retired item drops out of every queue, gate and long run, and `naima hello` stops mentioning it. `naima show` still reads it and `naima list closed --status
+A retired item drops out of every queue, gate and long run, and `naima hello` stops mentioning it. `naima show` still reads it and
+`naima list closed --status
 retired` lists them all. The timeline and `naima diary` show each one on its day, with its reason.
 
 Retiring must not become a quiet way to get rid of a failing proof, so it stays visible:
 
 - `naima check` lists every retired item as a note (`retired-items`) with its reason and the consent.
 - A gate that depended on a retired item, or on a proof of one of its items, shows it under `naima gates` as `! depended on …`, with the reason.
-- A requirement stops counting a retired test or property as its proof. If the requirement is `met` and has no other passed proof, `naima check` reports a problem
-  that names the retired proof.
+- A requirement stops counting a retired test or property as its proof. If the requirement is `met` and has no other passed proof, `naima check` reports a
+  problem that names the retired proof.
 
-Only `naima retire` sets the status `retired`. Setting or removing it by hand is refused. When a property's model or formula file no longer exists, `naima verify`,
-`naima check`, `naima gates` and `naima hello` say "model file missing" (or "property file missing") and suggest `naima retire`.
+Only `naima retire` sets the status `retired`. Setting or removing it by hand is refused. When a property's model or formula file no longer exists,
+`naima verify`, `naima check`, `naima gates` and `naima hello` say "model file missing" (or "property file missing") and suggest `naima retire`.
 
 ## Properties, proven by a tool
 
@@ -216,9 +218,9 @@ The run records every file the tool read (the model and each file it includes), 
 endings count as LF and a run made on a Windows checkout is current on any other.
 
 A run already made is not made again. A run is identified by its digest, the tool's version, the property, the verifier, the model and `verifierOptions`. When
-`naima verify` finds an earlier run with the same identity that reached a verdict (`holds` or `violated`), it takes that verdict, says `reused` and names the run.
-A model you changed and changed back gets its old verdict at once. A run that ended in an error is always made again. To run a property again anyway, give a
-reason, which is kept in the new run's record.
+`naima verify` finds an earlier run with the same identity that reached a verdict (`holds` or `violated`), it takes that verdict, says `reused` and names the
+run. A model you changed and changed back gets its old verdict at once. A run that ended in an error is always made again. To run a property again anyway, give
+a reason, which is kept in the new run's record.
 
 ```sh
 naima verify <property> --force "the first run was cut short by a reboot"
@@ -242,10 +244,10 @@ naima verify <property> --host lab
 naima run verify-lab --budget-time 8h -- naima verify --all --host lab     # hours-long: runs here, keeps the ssh connection
 ```
 
-Naima sends the commit this checkout is at to the host. The copy of Naima there runs the verifier on a checkout made for the run, without submodules, and prints the
-run. The run is attached here with `host` set to the machine's name, and kept only when it was made on exactly what this checkout has. Uncommitted changes to what
-the verification reads make the command refuse, so commit them first. The tool's version is the host's, and `naima check` says so when it differs from this
-machine's.
+Naima sends the commit this checkout is at to the host. The copy of Naima there runs the verifier on a checkout made for the run, without submodules, and prints
+the run. The run is attached here with `host` set to the machine's name, and kept only when it was made on exactly what this checkout has. Uncommitted changes
+to what the verification reads make the command refuse, so commit them first. The tool's version is the host's, and `naima check` says so when it differs from
+this machine's.
 
 ### The mCRL2 model checker
 
@@ -279,22 +281,22 @@ formula on a shrunk copy of it, which takes seconds per property. Choose it in `
 naima set <property> 'verifierOptions={"route":"lts","threads":8,"maxStates":50000000}'
 ```
 
-Naima picks, for each formula, the most shrinking method that keeps its answer, and the run's record says which and why. `maxStates` stops generating at that many
-states and records the run as `unknown`. `"route":"cross-check"` runs both routes and holds only when they agree. Run it once on a model small enough for the
-standard route before relying on the LTS route alone. A counterexample from the LTS route shows each hidden action as `tau`.
+Naima picks, for each formula, the most shrinking method that keeps its answer, and the run's record says which and why. `maxStates` stops generating at that
+many states and records the run as `unknown`. `"route":"cross-check"` runs both routes and holds only when they agree. Run it once on a model small enough for
+the standard route before relying on the LTS route alone. A counterexample from the LTS route shows each hidden action as `tau`.
 
 `verifierOptions` takes only options that leave the answer as it is. Any other key is an error that names the accepted ones. Two options change how fast the
-tools go. `linearise` set to `"no-rewrite"` can make them about twice as fast on some models and hours slower on others, so try it model by model. `rewriter` set
-to `"jittyc"` (the compiled rewriter) is much faster on large state spaces. The [reference](../reference/reference.md#verifier-mcrl2) lists every option, where
-`rewriter` can be set, what a run records, and the `summandConditionLimit` behind the note `mcrl2-summand-conditions`
+tools go. `linearise` set to `"no-rewrite"` can make them about twice as fast on some models and hours slower on others, so try it model by model. `rewriter`
+set to `"jittyc"` (the compiled rewriter) is much faster on large state spaces. The [reference](../reference/reference.md#verifier-mcrl2) lists every option,
+where `rewriter` can be set, what a run records, and the `summandConditionLimit` behind the note `mcrl2-summand-conditions`
 ([how to keep conditions small](design-with-a-model.md#keep-generated-models-small)).
 
 ### The checks of naima-codegen
 
 [naima-codegen](https://github.com/naima-project/naima-codegen) writes a model's state machine as code
-([generate the code](design-with-a-model.md#generate-the-code-from-the-model)), and its `check-refinement` command checks the generated machine against the model.
-The verifier `naima-codegen` comes with Naima and needs no plugin. It runs those checks through `naima verify`, so each check leaves a run with its evidence. The
-`model` of the property is the codegen project's `codegen.toml`. The `property` says which check to run:
+([generate the code](design-with-a-model.md#generate-the-code-from-the-model)), and its `check-refinement` command checks the generated machine against the
+model. The verifier `naima-codegen` comes with Naima and needs no plugin. It runs those checks through `naima verify`, so each check leaves a run with its
+evidence. The `model` of the property is the codegen project's `codegen.toml`. The `property` says which check to run:
 
 - `refines` runs `naima-codegen check-refinement`. It holds when every check that the generated machine stays inside the model holds. The failing checks are the
   counterexample.
@@ -309,8 +311,8 @@ naima verify <property>
 ```
 
 `verifierOptions` may name the codegen project's directory in `project`, limit the run to some groups in `group`, skip the trace inclusion check with
-`"noModel": true`, and end a long run with `timeoutSeconds`. The run reads every file of the codegen project, so a change to any of them, a regeneration included,
-makes the property no longer current. A project naima-codegen refuses is recorded as an error whose output begins `refused:`.
+`"noModel": true`, and end a long run with `timeoutSeconds`. The run reads every file of the codegen project, so a change to any of them, a regeneration
+included, makes the property no longer current. A project naima-codegen refuses is recorded as an error whose output begins `refused:`.
 
 `naima tools` does not install naima-codegen, and it has no releases yet. The verifier is made for one commit of it. Clone the repository, check out that commit
 and put its `naima-codegen` script on `PATH`. The script runs through uv (`naima tools install uv`), which fetches the Python and the mCRL2 tools it needs.
@@ -325,9 +327,9 @@ Each run records the commit the script runs from, with a note when it isn't the 
 
 ## Proving a change to a model
 
-When an item changes a model, such as a bug in a protocol or a feature that adds a buffer pool, the linked property must show that the change made a difference. A
-property that holds both before and after says nothing, because it may hold for a reason unrelated to the change. So run the property twice: on the model before
-the change, where it should be violated, and on the changed model, where it should hold. It is the same red-then-green order as a regression test.
+When an item changes a model, such as a bug in a protocol or a feature that adds a buffer pool, the linked property must show that the change made a difference.
+A property that holds both before and after says nothing, because it may hold for a reason unrelated to the change. So run the property twice: on the model
+before the change, where it should be violated, and on the changed model, where it should hold. It is the same red-then-green order as a regression test.
 
 ```sh
 naima new properties "a pooled unit can be reused"
@@ -338,10 +340,10 @@ naima verify <property>     # on the model before the change: violated
 naima verify <property>     # on the changed model: holds
 ```
 
-Both runs stay in `attachments/`, and the violated one keeps its counterexample as evidence that the property could fail. `naima check` notes a property that holds
-and verifies or satisfies a bug, a todo or a feature when none of its runs is a violated run of the same property, with a counterexample, on other inputs than the
-ones it holds on (`property-failed-first`). Sometimes there is no earlier model, for instance when the model was written with the change already in it. Then the
-agent waives the note with a reason, and the waiver stays visible in every `naima check`.
+Both runs stay in `attachments/`, and the violated one keeps its counterexample as evidence that the property could fail. `naima check` notes a property that
+holds and verifies or satisfies a bug, a todo or a feature when none of its runs is a violated run of the same property, with a counterexample, on other inputs
+than the ones it holds on (`property-failed-first`). Sometimes there is no earlier model, for instance when the model was written with the change already in it.
+Then the agent waives the note with a reason, and the waiver stays visible in every `naima check`.
 
 ```sh
 naima waive property-failed-first properties/<slug> --reason "the model was written with the pool in it"
@@ -358,8 +360,8 @@ naima link <witness> witnesses <property>
 naima verify <witness>
 ```
 
-`naima check` notes a property that holds and proves a change when no witness that holds is linked to it (`property-witnessed`). When a witness makes no sense, for
-instance because the property is itself about reaching the new behaviour, the agent waives the note with a reason, as above.
+`naima check` notes a property that holds and proves a change when no witness that holds is linked to it (`property-witnessed`). When a witness makes no sense,
+for instance because the property is itself about reaching the new behaviour, the agent waives the note with a reason, as above.
 
 ### A refactoring, proved by equivalence
 
@@ -372,31 +374,31 @@ naima equivalent models/pool.mcrl2
 ```
 
 `naima equivalent` finds in git the version of the model that each property's last run read (`--from <revision>` names another). The verifier compares that
-version with the model as it is now. For mCRL2 that means the state space of each version, then `ltscompare`. When they are equivalent, each property gets a new run
-with the earlier verdict, marked `carried`, which names the run it came from, the earlier version, the equivalence and what the comparison printed. From then on
-`naima verify` reuses that run.
+version with the model as it is now. For mCRL2 that means the state space of each version, then `ltscompare`. When they are equivalent, each property gets a new
+run with the earlier verdict, marked `carried`, which names the run it came from, the earlier version, the equivalence and what the comparison printed. From
+then on `naima verify` reuses that run.
 
 `--modulo` picks the equivalence. `bisim`, strong bisimilarity, is the default, and every property carries over under it. `dpbranching-bisim`,
 divergence-preserving branching bisimilarity, also accepts a model that takes different internal steps, and carries over only the properties the
 [LTS route](#the-mcrl2-model-checker) accepts. A property it doesn't preserve is named, to verify again.
 
-When the versions are not equivalent, nothing carries over. The command names the properties to verify again and prints what tells the versions apart (for mCRL2,
-a formula that one satisfies and the other doesn't). A result also stays where it is when anything besides the model changed since its run, such as the property,
-its options, an included formula file or the tool's version.
+When the versions are not equivalent, nothing carries over. The command names the properties to verify again and prints what tells the versions apart (for
+mCRL2, a formula that one satisfies and the other doesn't). A result also stays where it is when anything besides the model changed since its run, such as the
+property, its options, an included formula file or the tool's version.
 
 ### A model in development
 
-Some changes to a model take several landings, and in between the model is half done. Its properties may be violated or out of date for a while. For such a model,
-file an item of type `models` that names it. It starts in the status `development`.
+Some changes to a model take several landings, and in between the model is half done. Its properties may be violated or out of date for a while. For such a
+model, file an item of type `models` that names it. It starts in the status `development`.
 
 ```sh
 naima new models "Buffer pool" --set model=models/pool.mcrl2
 ```
 
-While the model is in development, a property verified on it whose run is out of date is a note in `naima check` instead of a problem, and the two checks above ask
-nothing of its properties. `naima close` also doesn't stop on such a run, so close an item proved by these properties after the model leaves development. To leave
-development, every property whose `model` is that path must hold on a run of the model as it is now. Setting the status to `stable` is refused otherwise, and the
-refusal names each property that isn't current.
+While the model is in development, a property verified on it whose run is out of date is a note in `naima check` instead of a problem, and the two checks above
+ask nothing of its properties. `naima close` also doesn't stop on such a run, so close an item proved by these properties after the model leaves development. To
+leave development, every property whose `model` is that path must hold on a run of the model as it is now. Setting the status to `stable` is refused otherwise,
+and the refusal names each property that isn't current.
 
 ```sh
 naima verify --all
@@ -409,19 +411,20 @@ while it changes.
 
 ### When the rules apply
 
-Work on a branch is in development by nature. While a branch is prepared, nothing above is asked of it, and the agent runs what it needs, normally the item's own
-property before and after the change. The rules apply at these moments.
+Work on a branch is in development by nature. While a branch is prepared, nothing above is asked of it, and the agent runs what it needs, normally the item's
+own property before and after the change. The rules apply at these moments.
 
-- **Landing.** Every property verified on a file the branch changed, or on the property itself, holds on a current run. Every test suite that reads a changed file
-  has a passing recorded run on the branch. Otherwise the landing is blocked, unless `naima land --stale-proofs "<reason>"`.
+- **Landing.** Every property verified on a file the branch changed, or on the property itself, holds on a current run. Every test suite that reads a changed
+  file has a passing recorded run on the branch. Otherwise the landing is blocked, unless `naima land --stale-proofs "<reason>"`.
 - **Leaving development.** Every property of the model holds on a current run, or the model can't be set `stable`.
 - **A long run is due.** The full suite, or a declared long run, covers something no longer current or hasn't succeeded within its threshold. `naima hello` and
-  `naima summary` say so, `naima run due` files a todo, and the owner decides when it starts ([long work](long-work.md#when-a-long-run-is-due)). Nothing starts on
-  its own.
+  `naima summary` say so, `naima run due` files a todo, and the owner decides when it starts ([long work](long-work.md#when-a-long-run-is-due)). Nothing starts
+  on its own.
 - **Release.** A gate declared with `--full-suite` waits for every property to hold on a current run and every test suite to pass
   ([a release gate](read-the-board.md#a-release-gate-waits-for-the-full-suite)).
 - **Any `naima check`.** It notes `property-failed-first` and `property-witnessed`. A property that claims to hold on an out-of-date run is a problem outside
   development, and blocks `naima close`.
 
-`naima verify` reuses every run whose inputs haven't changed, so a property of a model nobody touched costs nothing at any of these moments. Suites that take hours
-or days belong to the release and to a long run the owner starts, never to a landing or a clock ([nothing runs unattended](rules.md#nothing-runs-unattended)).
+`naima verify` reuses every run whose inputs haven't changed, so a property of a model nobody touched costs nothing at any of these moments. Suites that take
+hours or days belong to the release and to a long run the owner starts, never to a landing or a clock
+([nothing runs unattended](rules.md#nothing-runs-unattended)).

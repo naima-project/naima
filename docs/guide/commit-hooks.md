@@ -39,8 +39,8 @@ adds its own rules in `naima.json`:
 }
 ```
 
-A malformed rule makes Naima refuse to load and name the rule, so a broken rule cannot quietly check nothing. To write a rule down for people as well, file it as
-a [project rule](write-a-project-rule.md) with `enforcedBy` set to `companions`.
+A malformed rule makes Naima refuse to load and name the rule, so a broken rule cannot quietly check nothing. To write a rule down for people as well, file it
+as a [project rule](write-a-project-rule.md) with `enforcedBy` set to `companions`.
 
 ## Checking a commit before making it
 
@@ -68,7 +68,8 @@ rules' paths, and then runs `naima check --staged`. Any problem it finds stops t
 
 - `git commit --no-verify` skips the hook. Say why in the commit message.
 - A hook already in `.git/hooks/pre-commit` still runs, first.
-- If `core.hooksPath` already names another directory, `install` refuses, because those hooks would stop running. `--force` points it at Naima's directory anyway.
+- If `core.hooksPath` already names another directory, `install` refuses, because those hooks would stop running. `--force` points it at Naima's directory
+  anyway.
 - `naima hooks uninstall` unsets `core.hooksPath` when it names Naima's directory, and leaves anything else alone.
 - After changing the rules, run `naima hooks install` again. The hook-current check fails while the committed hook watches different paths from the rules.
 
@@ -92,16 +93,16 @@ Commit `naima.json` and the hook after changing the guard. That commit goes stra
 
 Setup commits go straight on the trunk too, each with a `Naima-Setup:` trailer that the command already carries: the installer's first commit (`install`), its
 move of a copied program to a git clone (`migrate`), and the update that brings the guard into a project whose trunk lacks it (`update`). The guard takes such a
-commit only when it touches nothing but the tracker folder, `AGENTS.md` and the files each agent tool's setup writes (its entry file such as `CLAUDE.md`, and its
-settings such as `.claude/settings.json`). Once the guard is on the trunk, an update is landed through an item like any other change.
+commit only when it touches nothing but the tracker folder, `AGENTS.md` and the files each agent tool's setup writes (its entry file such as `CLAUDE.md`, and
+its settings such as `.claude/settings.json`). Once the guard is on the trunk, an update is landed through an item like any other change.
 
 Each checkout runs the main checkout's copy of the hooks, so a branch made before the program moved is guarded like the trunk. When the program changes without
 `naima update` writing the hooks, `naima hello` in the main checkout rewrites them and prints the commit to make. The trunk takes that commit without a
 `Trunk-reason:`.
 
-When the tracker is kept as a repository of its own ([sibling mode](private-tracker.md#sibling-mode)), that repository runs the same hook, and its trunk is guarded
-too. Naima commits every write to it with a `Naima-Command:` trailer naming the command, which the hook recognises without starting Naima. The tracker's trunk
-takes those commits, landing markers and commits with a `Trunk-reason:` trailer, and refuses any other commit made by hand.
+When the tracker is kept as a repository of its own ([sibling mode](private-tracker.md#sibling-mode)), that repository runs the same hook, and its trunk is
+guarded too. Naima commits every write to it with a `Naima-Command:` trailer naming the command, which the hook recognises without starting Naima. The tracker's
+trunk takes those commits, landing markers and commits with a `Trunk-reason:` trailer, and refuses any other commit made by hand.
 
 ### Guarding the trunk on the server
 
@@ -116,7 +117,7 @@ naima guard server --print   # only say the ruleset, the request and the web pag
 
 `naima guard server` makes a branch ruleset named `naima: only the coordinator pushes the trunk`. It refuses an update, a deletion or a force-push of the trunk
 from everyone except the repository's admins, and the coordinator pushes as an admin. It needs the GitHub CLI, `gh`, signed in with an account that may
-administer the repository, and does nothing if the ruleset exists. Without `gh`, or with `--print`, it sends nothing and prints the ruleset as JSON, the `gh api`
-and `curl` requests that make it, and the repository settings page where it can be made by hand.
+administer the repository, and does nothing if the ruleset exists. Without `gh`, or with `--print`, it sends nothing and prints the ruleset as JSON, the
+`gh api` and `curl` requests that make it, and the repository settings page where it can be made by hand.
 
 Every option is in the [reference](../reference/reference.md#commit-hooks).

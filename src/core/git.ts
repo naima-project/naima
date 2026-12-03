@@ -10,6 +10,7 @@ import { homedir } from "node:os"
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { isRegularFile, walkFiles } from "./files.ts"
+import { sleepSync, transientText } from "./net.ts"
 import { spawnSyncFed } from "./spawn-fed.ts"
 
 let calls = 0
@@ -179,7 +180,7 @@ export function runGit(cwd: string, args: string[], opts: GitOptions = {}): GitR
   const key = memo ? `${cwd}\0${args.join("\0")}` : ""
   const kept = memo?.get(key)
   if (kept) return kept
-  const run = runGitNow(cwd, args, opts)
+  const run = retryingNetwork(args, () => runGitNow(cwd, args, opts), NETWORK_RETRY_PAUSES_MS, sleepSync)
   memo?.set(key, run)
   return run
 }
@@ -191,9 +192,36 @@ function runGitNow(cwd: string, args: string[], opts: GitOptions): GitRun {
   return !run.ok && http2Refused(args, run.err) ? runGitNow(cwd, ["-c", "http.version=HTTP/1.1", ...args], opts) : run
 }
 
+/** The waits before the second and third try of a network git run that failed for the network's moment. */
+export const NETWORK_RETRY_PAUSES_MS: readonly number[] = [1500, 4000]
+
+/** Whether a failed git run is a network command that failed for a moment: another try may go through. */
+export function networkTransient(args: readonly string[], err: string): boolean {
+  return args.some((a) => /^(clone|fetch|ls-remote|pull|push|submodule)$/.test(a)) && transientText(err)
+}
+
+/**
+ * `attempt`, again after each of `pauses` while it fails for the network's moment (a name that did not resolve, a
+ * connection that broke, GitHub failing for a short while). A failure that lasts says so at its end, with how often it was
+ * tried; any other failure is returned at once.
+ */
+export function retryingNetwork(args: readonly string[], attempt: () => GitRun, pauses: readonly number[], sleep: (ms: number) => void): GitRun {
+  let run = attempt()
+  let tries = 1
+  for (const pause of pauses) {
+    if (run.ok || !networkTransient(args, run.err)) return run
+    sleep(pause)
+    run = attempt()
+    tries++
+  }
+  return !run.ok && tries > 1 && networkTransient(args, run.err)
+    ? { ...run, err: `${run.err}\nthe network failed ${tries} times in a row, ${pauses.reduce((a, b) => a + b, 0) / 1000} s of waiting between them` }
+    : run
+}
+
 /**
  * Whether a failed git run over https is one GitHub refused over HTTP/2: some git versions (2.43, the one Ubuntu 24.04
- * and so Claude's cloud sessions ship) get an authentication challenge for an anonymous protocol v2 request over
+ * and so the cloud sessions of coding agents ship) get an authentication challenge for an anonymous protocol v2 request over
  * HTTP/2, even on a public repository, and then fail on the prompt they may not show. The same request over HTTP/1.1
  * goes through, so such a run is made once more that way.
  */
@@ -466,8 +494,9 @@ export const LAND_IT = "on the branch of an item of its own, in its worktree, an
 
 /**
  * The trailer of a commit Naima's own setup asks for on the trunk: the installer's first commit, its migration of a
- * copied program, and the update that brings the trunk guard in. The guard takes such a commit when it touches only
- * the files a setup writes (setupPaths), and, for `update`, only while the trunk does not carry the guard yet.
+ * copied program, and an update of Naima (the one Naima commits itself when it leaves the lock on a published
+ * release, and the one that brings the trunk guard in). The guard takes such a commit when it touches only the
+ * files a setup writes (setupPaths) and the tracker folder.
  */
 export const SETUP_TRAILER = "Naima-Setup"
 /** The setup steps a `Naima-Setup:` trailer names. */

@@ -68,11 +68,14 @@ nothing open beside it, the header unfolded. `stage.bugs` and `stage.features` o
 a goal's gate as their argument (`stage.bugs("release-1.2")`) they hold that goal's own, and `stage.item` then opens one beside the list. `stage.item` with a
 day (`2026-11-17`) opens that day's story beside the Diary narrowed to a column of dates, `stage.inner` with an item's reference opens an item the story names
 in its place, `stage.story` gives the story back and `stage.list` the whole Diary. `stage.meeting` holds a meeting in Home's stage by its name (none: the
-questions of the meetings with no date), and `stage.calendar` shows the month as a calendar there. A meeting due today or missed shows on Home as one quiet amber or red line and in the Calendar in the same colours; `stage.meeting` with its name holds it. `meetingHeld.bring` brings the question up into the chat and
+questions of the meetings with no date), and `stage.calendar` shows the month as a calendar there. A meeting due today or missed shows on Home as one quiet
+amber or red line and in the Calendar in the same colours; `stage.meeting` with its name holds it. `meetingHeld.bring` brings the question up into the chat and
 `meetingDate.choose` changes a meeting's date: both change the project (they run `naima meeting raise` and `naima meeting date`), so call them only when the
 owner asked for that. `mark.reach` with the gate of a goal ahead (`mark.reach("release-1.5")`), later or earlier than the default, moves Home's focus horizon
 there, so what Home counts as waiting for the owner widens to that goal's events, meetings and questions, or narrows to what comes before it; a missed goal (its
-due day passed) is drawn in the past and is never a horizon. `mark.now` brings it back to the default goal, the next major goal of the line followed. `mark.choose` with a goal's gate, a missed one too, makes it the project's current goal as the menu under the river does, and keeps the choice for the project in the browser; the owner's choice, so call it only when asked.
+due day passed) is drawn in the past and is never a horizon. `mark.now` brings it back to the default goal, the next major goal of the line followed.
+`mark.choose` with a goal's gate, a missed one too, makes it the project's current goal as the menu under the river does, and keeps the choice for the project
+in the browser; the owner's choice, so call it only when asked.
 
 ## Showing a place
 
@@ -104,7 +107,6 @@ the text cannot answer, such as a layout or a colour.
 The other way round, the owner brings anything in the UI to your chat with a right-click: an item, a count, a goal, a day, the diary, a study, a selection.
 `naima ui --mcp` declares Claude Code's channel (`claude/channel`), and while it runs it writes each message into your session as a `<channel>` event whose
 attributes are `brought_id`, `kind`, `ref` (when the element has a reference) and `view` (the screen it was on), with the message as its text. Call the tool
-`chat_taken` with the `brought_id` first, so the owner's window shows that it reached you, then take it up with the owner at once, as if they had said it.
-The event arrives only in a session the owner started with the channel on
-(`claude --dangerously-load-development-channels server:<the server's name>`); otherwise the window offers the owner the message to paste, and it reaches you
-as an ordinary message.
+`chat_taken` with the `brought_id` first, so the owner's window shows that it reached you, then take it up with the owner at once, as if they had said it. The
+event arrives only in a session the owner started with the channel on (`claude --dangerously-load-development-channels server:<the server's name>`); otherwise
+the window offers the owner the message to paste, and it reaches you as an ordinary message.

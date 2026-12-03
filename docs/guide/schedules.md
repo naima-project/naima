@@ -33,8 +33,8 @@ naima schedule plan features/export --start 2026-11-04T09:00Z --end 2026-11-04T1
 ```
 
 A day given to `--start` means its start, and a day given to `--end` means its end. Each plan records who proposed it (the git user, or the name given with
-`--by`) and the role of the checkout it was made in. It is one new file in the tracker's `schedules/` folder, committed like a note. A later plan replaces the one
-in force, and the first is kept as the baseline, so the chart can still show the plan as first set.
+`--by`) and the role of the checkout it was made in. It is one new file in the tracker's `schedules/` folder, committed like a note. A later plan replaces the
+one in force, and the first is kept as the baseline, so the chart can still show the plan as first set.
 
 `propose` places the piece after the expected end of whatever it waits on (the items it is linked `blocked-by`), and gives it the median duration of the ended
 pieces of the same kind, or eight hours when none has ended.
@@ -57,11 +57,11 @@ runs, the end drift is measured against the expected end and marked provisional.
 Two kinds of overlap are reported:
 
 - by dependency: a piece that started while one it waits on had not ended, with how long the two ran together;
-- by capacity: a day on which more pieces had work going on than the option `capacity` allows. The day-by-day count is the resource histogram, actual up to today
-  and forecast after it, and the days above capacity are over-allocated.
+- by capacity: a day on which more pieces had work going on than the option `capacity` allows. The day-by-day count is the resource histogram, actual up to
+  today and forecast after it, and the days above capacity are over-allocated.
 
-The prediction quality is measured per kind of work and for all kinds together, overall and month by month. It gives how many finished pieces had a plan, the mean
-error of their end, the mean error of their duration, and the share that ended within the tolerance.
+The prediction quality is measured per kind of work and for all kinds together, overall and month by month. It gives how many finished pieces had a plan, the
+mean error of their end, the mean error of their duration, and the share that ended within the tolerance.
 
 ## Seeing it
 
