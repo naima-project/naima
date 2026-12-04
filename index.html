@@ -62,6 +62,19 @@ h1 span{display:block}
 .cmd code{font-size:13.5px;color:var(--code);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 .cmd button{all:unset;cursor:pointer;font:500 12.5px 'IBM Plex Mono';color:var(--phos);border:1px solid rgba(143,184,255,.4);border-radius:6px;padding:5px 9px;flex:none}
 .cmd button:hover{background:rgba(143,184,255,.12)}
+/* the hero's install box: one tab strip, Agents (the prompt, preselected) | Mac | Win | Linux (each system's one-liner) */
+.get{max-width:640px;margin:26px auto 0;display:flex;flex-direction:column;align-items:center}
+.get .cmd{margin-top:8px}
+.cmd.prompt{width:100%;text-align:left;padding:12px 8px 12px 16px;gap:14px}
+.cmd.prompt code{font-size:14.5px;white-space:normal;overflow-wrap:anywhere;line-height:1.55}
+.cmd[hidden],.hint[hidden]{display:none}
+.hint{margin-top:6px;color:var(--faint);font-size:13px}
+.os{display:flex;align-items:center;gap:4px;font:400 12.5px 'IBM Plex Mono';color:var(--faint)}
+.os button{all:unset;cursor:pointer;padding:2px 8px;border-radius:5px;border:1px solid transparent;color:var(--dim)}
+.os button[aria-pressed="true"]{color:var(--phos);border-color:rgba(143,184,255,.4);background:rgba(143,184,255,.08)}
+.os button:hover{color:var(--ink)}
+.os button:focus-visible,.cmd button:focus-visible{outline:2px solid var(--phos);outline-offset:2px}
+.get + .eyebrow{margin:16px auto 0;max-width:62ch;font-size:14px}
 
 /* the real app, in the hero */
 .shot{max-width:980px;margin:56px auto 0}
@@ -252,8 +265,14 @@ footer{text-align:center;padding:56px 16px 64px;color:var(--faint);font-size:13.
     <h1><span>Your AI writes the code.</span><span>NAIMA makes it software.</span></h1>
     <p class="sub">NAIMA records every decision, chases every issue to its fix, measures every commit and proves the critical parts with formal methods. You stay in control.</p>
     <div class="actions"><a class="btn" href="install.html">Install in one line</a><a class="lnk" href="docs.html">Start here, in one minute</a></div>
-    <div><div class="cmd"><code id="cmdtext">curl -fsSL https://naima-project.github.io/naima/install.sh | sh</code><button type="button" id="copy">Copy</button></div></div>
-    <p class="eyebrow">This installs the 1.2 beta channel, which is updated often; 1.2.0 will be the first public release. Start by telling your coding agent: <q>Please install https://github.com/naima-project/naima in the root of this repository; create a repository at the root if missing.</q> When it is done, <code>naima ui</code> opens the dashboard shown below.</p>
+    <div class="get">
+      <div class="os" role="group" aria-label="Install with"><button type="button" data-os="agents" aria-pressed="true">Agents</button><button type="button" data-os="mac" aria-pressed="false">Mac</button><button type="button" data-os="windows" aria-pressed="false">Win</button><button type="button" data-os="linux" aria-pressed="false">Linux</button></div>
+      <div class="cmd prompt" data-for="agents"><code id="cmdtext">Please install https://github.com/naima-project/naima in the root of this repository; create a repository at the root if missing.</code><button type="button" id="copy">Copy</button></div>
+      <p class="hint" data-for="agents">Copy and paste in Claude, Codex or your favourite agent.</p>
+      <div class="cmd prompt" data-for="mac linux" hidden><code>curl -fsSL https://naima-project.github.io/naima/install.sh | sh</code><button type="button" class="copy2">Copy</button></div>
+      <div class="cmd prompt" data-for="windows" hidden><code>irm https://naima-project.github.io/naima/install.ps1 | iex</code><button type="button" class="copy2">Copy</button></div>
+    </div>
+    <p class="eyebrow">This installs the 1.2 beta channel, which is updated often; 1.2.0 will be the first public release. When it is done, <code>naima ui</code> opens the dashboard shown below.</p>
 
     <figure class="shot" id="shots" aria-roledescription="carousel" aria-label="NAIMA's app, page by page">
       <div class="win">
@@ -379,6 +398,12 @@ forall c, d: Client .
 })();
 // the map is drawn when it comes into view
 new IntersectionObserver((es,o)=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('run');o.disconnect();}}),{threshold:.35}).observe(document.getElementById('map'));
+// the install tabs: Agents shows the prompt, each system its one-liner
+(function(){
+  const bs=[...document.querySelectorAll('.os button')];
+  const choose=os=>{bs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.os===os)));document.querySelectorAll('.get [data-for]').forEach(c=>c.hidden=!c.dataset.for.split(' ').includes(os));};
+  bs.forEach(b=>b.addEventListener('click',()=>choose(b.dataset.os)));
+})();
 // copy the install line
 document.querySelectorAll('#copy,.copy2').forEach(b=>b.addEventListener('click',async()=>{
   const txt=b.previousElementSibling.textContent;
