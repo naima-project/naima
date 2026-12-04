@@ -502,6 +502,8 @@ function branchHere(dir: string): { branch?: string } {
 /** What each host last answered to `run list --json`, while hosts are asked in the background (hostsInBackground). */
 const listed = new Map<string, { at: number; out: string; asking: boolean }>()
 const LISTED_FOR_MS = 30_000
+/** How long past its time budget an unreported run stays possible, before it counts as over. */
+const GHOST_GRACE_MS = 3_600_000
 
 /**
  * A host's `run list --json`: asked now and waited for; or, while hosts are asked in the background, its last answer
@@ -537,7 +539,7 @@ function hostRuns(host: Host): string {
 /** Every run recorded here, newest first, as its reader reports it; a host is asked once for all of its runs. */
 function allViews(ctx: Context, hosts: Map<string, Host>): RunView[] {
   const now = Date.now()
-  const answers = new Map<string, Map<string, RunView>>()
+  const answers = new Map<string, { byName: Map<string, RunView>; answered: boolean }>()
   const views = recordDirs(tracker(ctx)).map((dir): RunView => {
     const spec = readSpec(dir)
     if (!spec?.host) return view(dir, now)
@@ -545,24 +547,36 @@ function allViews(ctx: Context, hosts: Map<string, Host>): RunView[] {
     if (!host) return { ...view(dir, now), host: spec.host, state: "unknown", over: false, error: `host "${spec.host}" is no longer declared` }
     if (!answers.has(host.name)) {
       const byName = new Map<string, RunView>()
+      let answered = false
       try {
         for (const v of JSON.parse(hostRuns(host)) as RunView[]) byName.set(v.name, { ...v, state: currentState(v.state) })
+        answered = true
       } catch { /* the host could not be asked */ }
-      answers.set(host.name, byName)
+      answers.set(host.name, { byName, answered })
     }
-    const v = answers.get(host.name)!.get(spec.name)
+    const { byName, answered } = answers.get(host.name)!
+    const v = byName.get(spec.name)
     const branch = spec.branch ? { branch: spec.branch } : {}
-    return v ? { ...v, host: host.name, ...branch } : {
+    if (v) return { ...v, host: host.name, ...branch }
+    const startedMs = Date.parse(spec.started)
+    // A host that answered and does not know the run: it is over. A host that did not answer proves nothing, unless the
+    // run is long past its time budget (the supervisor ends a run at its budget), so it cannot still run.
+    const pastBudget = !answered && Number.isFinite(startedMs) && now > startedMs + spec.budgetTimeMs + GHOST_GRACE_MS
+    return {
       name: spec.name,
       host: host.name,
       ...branch,
       state: "unknown",
-      over: false,
+      over: answered || pastBudget,
       started: spec.started,
       elapsedMs: 0,
       budgetTimeMs: spec.budgetTimeMs,
       log: "",
-      error: `${host.ssh} did not report it`,
+      error: answered
+        ? `${host.ssh} no longer knows it`
+        : pastBudget
+        ? `${host.ssh} did not report it, and its time budget ended long ago`
+        : `${host.ssh} did not report it`,
     }
   })
   return views
@@ -600,8 +614,17 @@ function cleanRun(ctx: Context, hosts: Map<string, Host>, name: string): number 
   const spec = readSpec(dir)
   if (!existsSync(dir)) throw refuse(`no run "${name}" here — naima run list shows the runs of this worktree`)
   if (spec?.host) {
-    const code = forward(ctx, hostOf(hosts, spec.host), ["run", "clean", name])
-    if (code !== 0) return code
+    const host = hostOf(hosts, spec.host)
+    const r = onHost(host, ["run", "clean", name])
+    // The host's own answer that it has no such run: the record here is all that is left of it.
+    if (r.code !== 0 && r.err.split("\n").some((l) => l.includes(`no run "${name}" here`))) {
+      rmSync(dir, { recursive: true, force: true })
+      ctx.out(`run ${name}: ${host.name} no longer knows it; its record here removed`)
+      return EXIT.OK
+    }
+    for (const l of r.out.split("\n").filter(Boolean)) ctx.out(`${host.name}: ${l}`)
+    for (const l of r.err.split("\n").filter(Boolean)) ctx.err(`${host.name}: ${l}`)
+    if (r.code !== 0) return r.code
     rmSync(dir, { recursive: true, force: true })
     ctx.out(`run ${name}: its record here removed`)
     return EXIT.OK
