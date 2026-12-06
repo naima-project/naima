@@ -1325,6 +1325,44 @@ function treeWith(root: string, rev: string, path: string, text: string): string
   }
 }
 
+/** The sorted JSON of a value: the same for the same pin whatever order its keys are written in. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(
+    v,
+    (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x),
+  )
+
+/** What decides the code a project's plugins run: each plugin's name, whether it is on, and its source or replacement, as naima.json says. */
+export function pluginCode(plugins: Record<string, { enabled?: boolean; source?: unknown; replacedBy?: unknown }> | undefined): string {
+  return canonical(
+    Object.entries(plugins ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map((
+      [name, p],
+    ) => [name, p?.enabled !== false, p?.source ?? null, p?.replacedBy ?? null]),
+  )
+}
+
+/**
+ * The context a landing check on the checkout `made` runs in: this one, when the checkout loads the same plugins at the same
+ * pins; else the checkout opened as it is (its naima.json, its plugins at its pins), so that a check is the tip's own and not
+ * the one of the program's or the host's checkout that happens to run it (a host's checkout that is left at an older stance
+ * pin asked the UI stance's older rules of a tip that pins its newer ones).
+ */
+export async function tipContext(ctx: Context, made: Context): Promise<Context> {
+  if (!ctx.reopen) return made
+  let tip: string
+  try {
+    tip = pluginCode(
+      (JSON.parse(readFileSync(join(made.trackerRoot, DATA_FILE), "utf8")) as {
+        plugins?: Record<string, { enabled?: boolean; source?: unknown; replacedBy?: unknown }>
+      }).plugins,
+    )
+  } catch {
+    return made
+  }
+  if (tip === pluginCode(ctx.config.plugins)) return made
+  return await ctx.reopen({ root: made.root, data: made.trackerRoot }, { out: ctx.out, err: ctx.err, now: ctx.now })
+}
+
 /** `naima landing-check`: one landing check on a commit's files, in a checkout of it, its findings on one line. */
 export const landingCheckCommand: Command = {
   name: "landing-check",
@@ -1345,8 +1383,6 @@ export const landingCheckCommand: Command = {
     const from = str(p, "from")
     const name = str(p, "check")
     if (!rev || rest.length || !from || !name) throw usageError(this)
-    const contribution = ctx.registry.contributions("landing-reports").find((c) => c.name === name)
-    if (!contribution) throw new Error(`no landing check ${name} here: naima docs lists the landing reports the plugins contribute`)
     const tip = gitOrNull(ctx.root, "rev-parse", "--verify", "--quiet", `${rev}^{commit}`)
     const base = from === EMPTY_TREE ? from : gitOrNull(ctx.root, "rev-parse", "--verify", "--quiet", `${from}^{commit}`)
     if (!tip || !base) throw new Error(`no commit ${tip ? from : rev} here`)
@@ -1355,9 +1391,12 @@ export const landingCheckCommand: Command = {
     progress.stage("checkout")
     const made = checkoutAt(ctx, tip)
     try {
+      const own = await tipContext(ctx, made.ctx)
+      const contribution = own.registry.contributions("landing-reports").find((c) => c.name === name)
+      if (!contribution) throw new Error(`no landing check ${name} here: naima docs lists the landing reports the plugins contribute`)
       progress.overall(1, 2, "stages")
       progress.stage(name)
-      const found = await runCheck(made.ctx, contribution.value as LandingReport, {
+      const found = await runCheck(own, contribution.value as LandingReport, {
         branch: rev,
         from: base,
         to: tip,

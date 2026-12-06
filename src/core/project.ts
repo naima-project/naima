@@ -93,7 +93,9 @@ export async function openProject(place: Place, opts: OpenOptions, io: IO = cons
     )
       .then((all) => () => (whole ??= registryOf(all)))
     : () => registry
-  return createContext(place, config, registry, io, undefined, programRegistry, opts.firstParty.filter((p) => p.optIn).map((p) => p.name))
+  const ctx = createContext(place, config, registry, io, undefined, programRegistry, opts.firstParty.filter((p) => p.optIn).map((p) => p.name))
+  ctx.reopen = (at, as = io) => openProject({ root: at.root, data: at.data, program: place.program }, opts, as)
+  return ctx
 }
 
 /** The formats a new project starts at: every plugin's own that has moved past format 1. */

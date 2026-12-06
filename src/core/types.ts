@@ -706,6 +706,12 @@ export interface Context {
   readonly programRegistry?: () => Registry
   /** The first-party plugins that are off until `naima plugin enable`, whether this project has them on or not. */
   readonly optInPlugins?: readonly string[]
+  /**
+   * Opens another checkout of this project as that checkout has it: its naima.json read, its plugins loaded at the pins it
+   * names (fetched into its tracker folder when it lacks them), the registry built from them, with the program that runs this
+   * one. Set where the project is opened for a command (core/project.ts); absent on a context made another way.
+   */
+  reopen?(place: { root: string; data: string }, io?: { out(line?: string): void; err(line: string): void; now(): Date }): Promise<Context>
   /** The items, read on first access, again after any write through the core's helpers, and after `reload()`. */
   readonly repo: Repo
   /** Forget the items read, for a change made on disk without the helpers (by hand, by git). */
