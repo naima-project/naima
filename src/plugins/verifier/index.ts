@@ -739,40 +739,95 @@ async function keptFromHost(ctx: Context, item: Item, opts: VerifyOptions): Prom
 }
 
 /**
- * Verify one property in `host`'s checkout, through the host's own Naima (`naima verify --emit`, which writes
- * nothing there), and attach the run here. The run is kept only when it was made on exactly what this checkout
- * has — the property, the verifier, the options, and every input by its committed content — so a run from a host
- * whose checkout differs is refused, and nothing is written.
+ * Verify one property in `host`'s checkout: `verifyOnHostMany` for one.
  */
 export async function verifyOnHost(ctx: Context, host: Host, item: Item, progress: Progress, opts: VerifyOptions = {}): Promise<VerifyOutcome> {
-  const { verifier } = prepared(ctx, item)
-  const refused = refusedToolArgs(verifier, opts.toolArgs ?? [])
-  if (refused) throw new Error(`${label(item)}: ${refused}`)
-  const kept = await keptFromHost(ctx, item, opts)
-  if (kept) {
-    adopt(ctx, item, kept)
-    return { verdict: kept.run.verdict, reused: kept.name }
+  const done = (await verifyOnHostMany(ctx, host, [item], progress, opts)).get(item)!
+  if (done instanceof Error) throw done
+  return done
+}
+
+/**
+ * Verify `items` in `host`'s checkout, through the host's own Naima (`naima verify --emit`, which writes
+ * nothing there), and attach each run here. The run is kept only when it was made on exactly what this checkout
+ * has — the property, the verifier, the options, and every input by its committed content — so a run from a host
+ * whose checkout differs is refused, and nothing is written for it. The properties share one send of this checkout's commit
+ * and one checkout there, and the host is asked once for all of them: a property whose run is already kept here is not asked
+ * at all, and none sent when every one is. An item's answer is its outcome, or the error that refused it, which the caller
+ * raises in its turn.
+ */
+export async function verifyOnHostMany(
+  ctx: Context,
+  host: Host,
+  items: readonly Item[],
+  progress: Progress,
+  opts: VerifyOptions = {},
+): Promise<Map<Item, VerifyOutcome | Error>> {
+  const answers = new Map<Item, VerifyOutcome | Error>()
+  const asking: Item[] = []
+  for (const item of items) {
+    try {
+      const { verifier } = prepared(ctx, item)
+      const refused = refusedToolArgs(verifier, opts.toolArgs ?? [])
+      if (refused) throw new Error(`${label(item)}: ${refused}`)
+      const kept = await keptFromHost(ctx, item, opts)
+      if (kept) {
+        adopt(ctx, item, kept)
+        answers.set(item, { verdict: kept.run.verdict, reused: kept.name })
+      } else asking.push(item)
+    } catch (e) {
+      answers.set(item, e as Error)
+    }
   }
-  progress.stage(`${label(item)} on ${host.name}`)
+  if (!asking.length) return answers
+  progress.stage(asking.length === 1 ? `${label(asking[0]!)} on ${host.name}` : `${asking.length} properties on ${host.name}`)
   // The commit this checkout is at goes to the host under a ref of its own and is verified there in a checkout made for
   // it, so the host's own branch does not matter: a property filed on a branch is verified without the host holding it.
   const tip = gitOrNull(ctx.root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-  if (!tip) throw new Error(`${label(item)}: this checkout has no commit to send to ${host.name}; nothing was written`)
+  const refuse = (why: string): void => {
+    for (const item of asking) answers.set(item, new Error(`${label(item)}: ${why}; nothing was written`))
+  }
+  if (!tip) {
+    refuse(`this checkout has no commit to send to ${host.name}`)
+    return answers
+  }
   const exec = realExec(ctx.root)
   const sent = sendTipWith(ctx.root, host, tip, exec, undefined, verifyRef)
-  if (sent) throw new Error(`${label(item)}: ${sent}; nothing was written`)
+  if (sent) {
+    refuse(sent)
+    return answers
+  }
   try {
-    return await verifyThere(ctx, host, item, progress, opts, verifyRef(tip))
+    const emitted = await askHost(ctx, host, asking, progress, opts, verifyRef(tip))
+    for (const item of asking) {
+      const said = emitted.get(label(item))
+      try {
+        answers.set(item, said ? attachFromHost(ctx, host, item, said) : new Error(noRun(host, item, emitted.error)))
+      } catch (e) {
+        answers.set(item, e as Error)
+      }
+    }
   } finally {
     const left = dropRef(host, verifyRef(tip), exec)
     if (left) ctx.err(left)
   }
+  return answers
 }
 
-async function verifyThere(ctx: Context, host: Host, item: Item, progress: Progress, opts: VerifyOptions, ref: string): Promise<VerifyOutcome> {
+/** The refusal for a property the host's call returned no run of. */
+const noRun = (host: Host, item: Item, said: string): string =>
+  `${label(item)}: ${host.name} (${host.ssh}) returned no run${said} — its Naima must know naima verify --emit; nothing was written`
+
+/** What a call of the host's Naima answered: the line of each property it returned, by its label, and how the call ended. */
+interface Answered extends Map<string, Emitted> {
+  error: string
+}
+
+/** The host's Naima asked to verify `items` on the commit sent under `ref`: one call, one checkout there. */
+async function askHost(ctx: Context, host: Host, items: readonly Item[], progress: Progress, opts: VerifyOptions, ref: string): Promise<Answered> {
   const args = [
     "verify",
-    label(item),
+    ...items.map(label),
     "--emit",
     "--at",
     ref,
@@ -784,18 +839,19 @@ async function verifyThere(ctx: Context, host: Host, item: Item, progress: Progr
     if (line.startsWith("progress: ")) progress.note(`${host.name}: ${line.slice("progress: ".length)}`)
     else ctx.err(`${host.name}: ${line}`)
   })
-  const last = asked.out.trim().split("\n").filter(Boolean).pop()
-  let emitted: Emitted | undefined
-  try {
-    emitted = last ? JSON.parse(last) as Emitted : undefined
-  } catch { /* not a record: said below */ }
-  if (!emitted || typeof emitted !== "object" || emitted.item !== label(item)) {
-    throw new Error(
-      `${label(item)}: ${host.name} (${host.ssh}) returned no run${
-        asked.error ? `: ${asked.error}` : ` (exit ${asked.code})`
-      } — its Naima must know naima verify --emit; nothing was written`,
-    )
+  const answered = new Map<string, Emitted>() as Answered
+  for (const line of asked.out.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    try {
+      const e = JSON.parse(line) as Emitted
+      if (e && typeof e === "object" && typeof e.item === "string") answered.set(e.item, e)
+    } catch { /* not a record: the property it was for is said to have none */ }
   }
+  answered.error = asked.error ? `: ${asked.error}` : ` (exit ${asked.code})`
+  return answered
+}
+
+/** Attach the run the host returned for `item`, or throw why it is refused. */
+function attachFromHost(ctx: Context, host: Host, item: Item, emitted: Emitted): VerifyOutcome {
   const run = asRun(emitted.run)
   if (typeof run === "string") throw new Error(`${label(item)}: the run ${host.name} returned is malformed: ${run}; nothing was written`)
   const whys = run.inputs ? staleness(ctx, item, run) : ["it lists no inputs"]
@@ -949,7 +1005,7 @@ const verify: Command = {
   name: "verify",
   says: "run the verifier of properties and attach each run as evidence, here or in a declared host's checkout",
   enforces:
-    "a property holds only with a run of its verifier on exactly what it has now, attached as evidence; every input is hashed by its committed content, a text file's CRLF line endings read as LF, so every checkout hashes alike; a model or input outside the project is refused; a conclusive run (holds or violated) already recorded on the same identity — every input's digest with the tool's version, and the options — is reused, not repeated, unless --force gives the reason to run it again; --tool-args passes only flags the verifier declares as leaving the verdict alone, recorded with the run; with --host, this checkout's commit is sent to the host under a ref that is removed after, the run is made in a checkout of it made there for the run, which writes nothing in the host's own checkout, and kept here only when it was made on exactly what this checkout has",
+    "a property holds only with a run of its verifier on exactly what it has now, attached as evidence; every input is hashed by its committed content, a text file's CRLF line endings read as LF, so every checkout hashes alike; a model or input outside the project is refused; a conclusive run (holds or violated) already recorded on the same identity — every input's digest with the tool's version, and the options — is reused, not repeated, unless --force gives the reason to run it again; --tool-args passes only flags the verifier declares as leaving the verdict alone, recorded with the run; with --host, this checkout's commit is sent to the host once for all the properties of the call, under a ref that is removed after, the runs are made in one checkout of it made there for the call, which writes nothing in the host's own checkout, and kept here only when it was made on exactly what this checkout has",
   usage: 'verify <property>... | verify --all [--force "<reason>"] [--tool-args="<flags>"] [--host <host>] [--emit [--at <commit>]]',
   long: {
     reports:
@@ -1030,6 +1086,12 @@ const verify: Command = {
       ...(toolArgs.length ? { toolArgs } : {}),
     }
     let failing = 0
+    // A property whose files are gone is said missing; the others, verified on a host, are asked of it together, once.
+    const missingOf = (item: Item): string[] => {
+      const known = typeof item.meta["verifier"] === "string" && verifierOf(ctx, item.meta["verifier"]) !== undefined
+      return known ? missingFiles(ctx, item) : []
+    }
+    let hosted: Map<Item, VerifyOutcome | Error> | undefined
     for (const item of items) if (item.type !== TYPE) throw new Error(`${label(item)} is not a property`)
     // A host's call can be dropped at any step: a run is spooled in the host's work folder the moment it is solved, so the call
     // run again answers from it, and the host's verifier goes on when the connection is gone (a hangup ends nothing, a closed
@@ -1050,8 +1112,7 @@ const verify: Command = {
       for (const [i, item] of items.entries()) {
         progress.overall(i, items.length, "properties")
         // A property whose verifier is not loaded is refused as such first, by prepared(): that is what to fix.
-        const known = typeof item.meta["verifier"] === "string" && verifierOf(ctx, item.meta["verifier"]) !== undefined
-        const missing = known ? missingFiles(ctx, item) : []
+        const missing = missingOf(item)
         if (missing.length) {
           // Nothing can run on a file that is gone: said as missing, and the rest of --all still runs.
           failing++
@@ -1068,7 +1129,13 @@ const verify: Command = {
           ctx.out(JSON.stringify(out))
           continue
         }
-        const { verdict, reused } = host ? await verifyOnHost(ctx, host, item, progress, opts) : await verifyItem(ctx, item, progress, opts)
+        let outcome: VerifyOutcome
+        if (host) {
+          const done = (hosted ??= await verifyOnHostMany(ctx, host, items.filter((i) => !missingOf(i).length), progress, opts)).get(item)!
+          if (done instanceof Error) throw done
+          outcome = done
+        } else outcome = await verifyItem(ctx, item, progress, opts)
+        const { verdict, reused } = outcome
         if (verdict !== "holds") failing++
         const said = reused ? `  (reused ${ATTACHMENTS}/${reused}: a run on the same inputs, tool version and options)` : host ? `  (on ${host.name})` : ""
         ctx.out(`${verdict.padEnd(9)} ${label(item)}  ${item.meta.title}${said}`)
