@@ -59,6 +59,14 @@ folders it found. Pass `--app <folder>` for that app, or `--app .` to adopt at t
 The adoption writes into the checkout you run it from. In another worktree of the project, run with the trunk checkout's Naima, the pin and files land on that
 worktree's branch. If the worktree has no data of its own, Naima refuses and says which Naima to run instead.
 
+The pin moves only once the adoption step has succeeded. If the step stops, on a conflict in a file or any other error, `naima.json` is put back as it was and
+Naima says so.
+
+Where the pin goes is chosen before anything is written. Without a flag it is the stance's newest release, or, for a stance with no releases, the head of the
+line the pin already follows. `--branch <name>` follows another branch of the stance's repository and records it in the pin as `branch`; `--commit <hash>` pins
+a commit of the repository (a branch or a tag name works too), after Naima has checked that the repository holds it. A move to a commit older than the pin, or
+one that is not a descendant of it, is refused before `naima.json` is written; `--commit` moves it there on purpose and says so.
+
 Commit the change to `naima.json`, and whatever the adoption step wrote, like any other change.
 
 ## Keep up with a stance
@@ -67,7 +75,9 @@ Commit the change to `naima.json`, and whatever the adoption step wrote, like an
 naima stance status
 ```
 
-This lists the adopted stances, the commit each is pinned to, and whether a newer commit exists. Nothing moves by itself. To take the newer commit, read what
+This lists the adopted stances, the commit each is pinned to, and whether a newer commit exists along the line the pin follows: the branch recorded with the
+pin, else the stance's default branch when it holds the pin, else the branch that does. A commit older than the pin, such as the default branch's head when the
+pin follows a development line the default branch has not merged, is never offered as newer. Nothing moves by itself. To take the newer commit, read what
 changed in the stance's repository, then run `naima stance adopt ui` again. It moves the pin and runs the adoption step again.
 
 The daily update check also looks at every adopted stance, and the greeting at the start of a session says, one line per stance, that a newer version exists.

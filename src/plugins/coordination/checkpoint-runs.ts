@@ -35,6 +35,8 @@ import {
   trunk,
   updateCheckpoint,
 } from "../../core/api.ts"
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { naimaHere } from "./land.ts"
 
 export { type Exec, sendTipWith } from "../../core/api.ts"
@@ -131,7 +133,7 @@ export async function startRuns(
   suites: CheckpointRunSpec[],
   verifyOn: string | undefined,
   send: (ctx: Context, host: string, tip: string) => string | undefined = sendTip,
-  opts: { verify?: boolean } = {},
+  opts: { verify?: boolean; metrics?: boolean } = {},
 ): Promise<CheckpointRun[]> {
   const runs: CheckpointRun[] = []
   for (const s of suites) {
@@ -171,7 +173,60 @@ export async function startRuns(
       ], VERIFY),
     )
   }
+  // The project's metrics: measured on the checkpoint's host, never on the machine the checkpoint starts from (the whole test suite and coverage are among them).
+  if (opts.metrics && verifyOn) {
+    const sent = send(ctx, verifyOn, tip)
+    const name = "metrics"
+    const what = "naima metrics run --record"
+    runs.push(
+      sent
+        ? { run: `checkpoint-${tip.slice(0, 12)}-${name}`, name, kind: "metrics", what, host: verifyOn, state: "failed", why: clean(ctx, sent) }
+        : await start(ctx, tip, name, "metrics", what, verifyOn, [hostLine(ctx, verifyOn, tip, metricsCommand(ctx, verifyOn))], METRICS),
+    )
+  }
   return runs
+}
+
+/** How long the metrics may run and stay silent: they are the whole of a project's measures. */
+const METRICS = { budget: "4h", stale: "1h" }
+
+/** The command the host runs in its checkout of the tip: the tip's own launcher, measuring and recording, ending with the record as one line. */
+function metricsCommand(ctx: Context, host: string): string {
+  let windows = false
+  try {
+    windows = projectHosts(ctx.config.plugins["long-work"]?.options ?? {}).get(host)?.shell === "cmd"
+  } catch {
+    // the host is reported where it is read
+  }
+  const tracker = trackerFolder(ctx.root, ctx.trackerRoot)
+  const launcher = tracker && !tracker.startsWith("..") ? tracker : "naima-tracker"
+  return windows ? `${launcher.split("/").join("\\")}\\naima.cmd metrics run --record --emit` : `sh ${launcher}/naima.sh metrics run --record --emit`
+}
+
+/** The line the host's run ends with, from `naima metrics run --record --emit`: followed by the record it wrote. */
+const RECORD_LINE = "NAIMA-METRICS-RECORD "
+
+/**
+ * The metrics record a finished run printed, written beside the checkpoint's own record in the data directory, so it is
+ * committed with it; the reason it could not be had, or none. A tip that already has a record is not written twice.
+ */
+export function keepMetricsRecord(ctx: Context, tip: string, tail: readonly string[]): string | undefined {
+  const line = [...tail].reverse().find((l) => l.includes(RECORD_LINE))
+  if (!line) return "the run ended without printing its record"
+  let record: { commit?: unknown; values?: unknown }
+  try {
+    record = JSON.parse(line.slice(line.indexOf(RECORD_LINE) + RECORD_LINE.length)) as typeof record
+  } catch {
+    return "the record it printed could not be read"
+  }
+  if (record.commit !== tip || typeof record.values !== "object" || !record.values) {
+    return `the record it printed is not of the checkpoint's tip ${tip.slice(0, 12)}`
+  }
+  const dir = join(ctx.trackerRoot, "metrics")
+  if (existsSync(dir) && readdirSync(dir).some((f) => f.startsWith(`${tip}-`))) return undefined
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, `${tip}-${Math.random().toString(16).slice(2, 10)}.json`), JSON.stringify(record, null, 2) + "\n")
+  return undefined
 }
 
 /** Push the tip to the host's checkout as a ref, for its suite to check out; the reason it could not, or none. */
@@ -197,8 +252,8 @@ export function sendTip(ctx: Context, host: string, tip: string): string | undef
 }
 
 /** What `naima run status` says of a run, read once. */
-async function state(ctx: Context, run: string): Promise<{ state: CheckpointRun["state"]; why?: string }> {
-  const r = await ask(ctx, "run", ["status", run, "--json", "--tail", "20"])
+async function state(ctx: Context, run: string): Promise<{ state: CheckpointRun["state"]; why?: string; tail?: string[] }> {
+  const r = await ask(ctx, "run", ["status", run, "--json", "--tail", "60"])
   let v: { state?: string; over?: boolean; error?: string; tail?: string[] }
   try {
     v = JSON.parse(r.lines.join("\n")) as typeof v
@@ -207,7 +262,7 @@ async function state(ctx: Context, run: string): Promise<{ state: CheckpointRun[
   }
   const last = (v.tail ?? []).filter(Boolean).pop()
   if (!v.over) return { state: "running", ...(last ? { why: last } : {}) }
-  if (v.state === "succeeded") return { state: "passed" }
+  if (v.state === "succeeded") return { state: "passed", tail: v.tail ?? [] }
   return { state: "failed", why: `${v.state ?? "ended"}${v.error ? `: ${v.error}` : last ? `: ${last}` : ""}` }
 }
 
@@ -221,9 +276,17 @@ export function fileBug(ctx: Context, r: CheckpointRun, tip: string): string | u
   const open = ctx.repo.items.find((i) => i.type === "bugs" && i.meta["title"] === title && isOpen(ctx, i))
   const said = clean(
     ctx,
-    `The ${r.kind === "verify" ? "verification of the properties not current" : r.kind === "check" ? "landing check" : "suite"} \`${r.what}\`${
-      r.host ? ` on ${r.host}` : ""
-    } failed at the checkpoint of ${tip.slice(0, 12)}: ${r.why ?? "no reason read"}. Its log: naima run status ${r.run}.`,
+    `The ${
+      r.kind === "verify"
+        ? "verification of the properties not current"
+        : r.kind === "metrics"
+        ? "measure of the project's metrics"
+        : r.kind === "check"
+        ? "landing check"
+        : "suite"
+    } \`${r.what}\`${r.host ? ` on ${r.host}` : ""} failed at the checkpoint of ${tip.slice(0, 12)}: ${
+      r.why ?? "no reason read"
+    }. Its log: naima run status ${r.run}.`,
   )
   if (open) {
     const prose = splitProse(readReadme(open))
@@ -245,7 +308,16 @@ export async function settle(ctx: Context, record: CheckpointRecord): Promise<Ch
   const current = readCheckpoints(ctx).find((r) => r.id === record.id)
   if (current?.yielded) return current
   const runs: CheckpointRun[] = []
-  for (const r of record.runs ?? []) runs.push(r.state === "running" ? { ...r, ...(await state(ctx, r.run)) } : r)
+  for (const r of record.runs ?? []) {
+    if (r.state !== "running") {
+      runs.push(r)
+      continue
+    }
+    const { tail, ...now } = await state(ctx, r.run)
+    // The metrics were measured on the host: the record they made comes back through the run's last lines.
+    const why = r.kind === "metrics" && now.state === "passed" ? keepMetricsRecord(ctx, record.tip, tail ?? []) : undefined
+    runs.push(why ? { ...r, state: "failed", why } : { ...r, ...now })
+  }
   const open = runs.some((r) => r.state === "running")
   if (open) return updateCheckpoint(ctx, record.id, { runs })
   const out = runs.map((r) => {

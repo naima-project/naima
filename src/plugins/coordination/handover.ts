@@ -1025,6 +1025,14 @@ export const handoverSection = (options: HandoverOptions): SummarySection => ({
   atStart(ctx) {
     const session = currentSession(ctx.root)
     if (!session || !inMainCheckout(ctx.root) || !roleFile(ctx.root)) return { said: [], needs: [] }
+    // A session that handed the role over never takes it back by itself, whatever starts it again: the owner's word does, as naima handover --take.
+    const gave = readRole(ctx.root)?.retired.find((x) => x.session === session && readRole(ctx.root)?.holder !== session)
+    if (gave) {
+      return {
+        said: [`this session handed the coordinator role over at ${gave.at} and does not take it back; naima handover --take does, on the owner's word`],
+        needs: [],
+      }
+    }
     const r = takeRole(ctx, session, options)
     if (!r.took) return { said: [], needs: [] }
     if (!r.from) return { said: [`took the coordinator role (session ${session})`], needs: [] }
