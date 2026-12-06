@@ -28,6 +28,7 @@ import {
   redactPrivate,
   saveProse,
   sendTipWith,
+  sleepSync,
   splitProse,
   today,
   trackerFolder,
@@ -86,24 +87,22 @@ function hostLine(ctx: Context, host: string, tip: string, command: string): str
     h,
     tip,
     lowPriority(command, windows),
-    tracker && !tracker.startsWith("..") ? { trackerDir: tracker, ...sourceOf(ctx, tip, tracker) } : {},
+    tracker && !tracker.startsWith("..") ? { trackerDir: tracker, ...lockOf(ctx, tip, tracker) } : {},
   )
 }
 
-/** The source the tip's lock names (naima.json in the tracker's data), which the program's origin on the host must be; none when unread. */
-function lockSource(ctx: Context, tip: string, tracker: string): string | undefined {
+/** What the tip's lock names (naima.json in the tracker's data): the source the program's origin on the host must be, and the commit the program is at; none of either when unread. */
+function lockOf(ctx: Context, tip: string, tracker: string): { source?: string; lock?: string } {
   try {
     const text = gitOrNull(ctx.root, "show", `${tip}:${tracker}/naima-data/naima.json`)
-    const source = (JSON.parse(text ?? "") as { source?: unknown }).source
-    return typeof source === "string" && source ? source : undefined
+    const read = JSON.parse(text ?? "") as { source?: unknown; commit?: unknown }
+    return {
+      ...(typeof read.source === "string" && read.source ? { source: read.source } : {}),
+      ...(typeof read.commit === "string" && /^[0-9a-f]{40}$/.test(read.commit) ? { lock: read.commit } : {}),
+    }
   } catch {
-    return undefined
+    return {}
   }
-}
-
-const sourceOf = (ctx: Context, tip: string, tracker: string): { source?: string } => {
-  const source = lockSource(ctx, tip, tracker)
-  return source ? { source } : {}
 }
 
 /** Start one run through `naima run`; its record, started or failed at once. */
@@ -237,12 +236,16 @@ export function sendTip(ctx: Context, host: string, tip: string): string | undef
     const h = hosts.get(host)
     if (!h) return noHost(host, hosts)
     const exec = realExec(ctx.root)
-    const sent = sendTipWith(ctx.root, h, tip, exec)
+    const waiting = (ms: number) => {
+      ctx.err(`waiting for ${host}: its link dropped, sending again in ${Math.round(ms / 1000)} s`)
+      sleepSync(ms)
+    }
+    const sent = sendTipWith(ctx.root, h, tip, exec, waiting)
     if (sent) return sent
     // The trunk goes too, under a ref of its own: the checkpoint's check reads that trunk, never the host's, which can be stale.
     const main = trunk(ctx.root)
     const sha = (main && gitOrNull(ctx.root, "rev-parse", "--verify", "--quiet", `refs/heads/${main}^{commit}`)) || tip
-    return sendTipWith(ctx.root, h, sha, exec, undefined, () => checkpointTrunkRef(tip))
+    return sendTipWith(ctx.root, h, sha, exec, waiting, () => checkpointTrunkRef(tip))
   } catch (e) {
     return `could not send ${tip.slice(0, 12)} to ${host}: ${e instanceof Error ? e.message : String(e)}`
   }
