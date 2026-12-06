@@ -76,7 +76,7 @@ export const carryCommand: Command = {
       }
     }
     const failed = commitTrackerPaths(ctx.root, "carry", files, prefix)
-    if (failed) throw new Error(`the item is copied to ${where} but not committed (${failed}): commit it on ${main}`)
+    if (failed) throw new Error(`the item is copied to ${where} but not committed (${failed}): commit ${where} on the trunk`)
     ctx.out(`carried ${ref} (${id}) from ${from} to ${main}, committed: its landing meets the same item`)
     return 0
   },
