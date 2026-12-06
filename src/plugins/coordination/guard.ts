@@ -51,6 +51,7 @@ import {
   parse,
   pointHooksPath,
   posixRelative,
+  readHookText,
   rendered,
   runGit,
   type Setup,
@@ -415,7 +416,7 @@ function followProgram(ctx: Context): string | null {
   if (!main || !worktrees(ctx.root)[0]?.self || gitOrNull(ctx.root, "symbolic-ref", "--quiet", "--short", "HEAD") !== main) return null
   const project = projectCommand(ctx)
   const push = pushHook(project.command, { launcher: project.launcher, committed: project.committed })
-  if (readFileSync(hookFile(ctx), "utf8") === projectGuardHook(ctx) && (!existsSync(pushHookFile(ctx)) || readFileSync(pushHookFile(ctx), "utf8") === push)) {
+  if (readHookText(hookFile(ctx)) === projectGuardHook(ctx) && (!existsSync(pushHookFile(ctx)) || readHookText(pushHookFile(ctx)) === push)) {
     return null
   }
   installGuard(ctx)

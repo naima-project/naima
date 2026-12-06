@@ -200,7 +200,7 @@ const baseName = (dir: string): string => dir.replace(/[\\/]+$/, "").split(/[\\/
  * only what the checkpoint sent (the commit under test, as a detached checkout, and the trunk, as its `main`), so edits
  * left in the host's checkout, its stale trunk and its leftover branches never reach a checkpoint.
  */
-export const checkpointTreeName = (h: Host): string => `${baseName(h.dir)}-checkpoint`
+export const checkpointTreeName = (h: Host, name = ""): string => `${baseName(h.dir)}-checkpoint${name ? `-${name}` : ""}`
 
 /**
  * The tracker's folder in the project, relative to its root: the folder that holds the program clone (`naima`) beside the
@@ -255,11 +255,20 @@ function lockedProgram(
   } || (${own} && echo the program is the hosts own, which does not hold the commit the lock names, ${lock.slice(0, 12)})) || git version`
 }
 
-export function hostTreeLine(h: Host, tip: string, command: string, opts: { trackerDir?: string; source?: string; lock?: string } = {}): string {
+export function hostTreeLine(
+  h: Host,
+  tip: string,
+  command: string,
+  opts: { trackerDir?: string; source?: string; lock?: string; name?: string; ref?: string; trunk?: boolean } = {},
+): string {
   const windows = h.shell === "cmd"
   const q = (w: string): string => (windows ? cmdQuote(w) : shellQuote(w))
   const base = baseName(h.dir)
-  const tree = `../${checkpointTreeName(h)}`
+  // `name` gives the run a checkout of its own beside the checkpoint's (two runs of one checkpoint on a host, such as the suite and
+  // the metrics, never work in one folder); `ref` is the ref the commit was sent under when it is not the checkpoint's; `trunk: false`
+  // is a commit sent without the trunk.
+  const tree = `../${checkpointTreeName(h, opts.name)}`
+  const withTrunk = opts.trunk !== false
   const there = `../${base}`
   const program = opts.trackerDir ? `${tree}/${opts.trackerDir}/naima` : undefined
   // The host's program clone, as the program's own folder reaches it: out of the program, the tracker folder and the checkout.
@@ -267,11 +276,13 @@ export function hostTreeLine(h: Host, tip: string, command: string, opts: { trac
   const noHooks = "-c core.hooksPath=naima-no-hooks"
   const steps = [
     `git init -q ${q(tree)}`,
-    `git -C ${q(tree)} fetch -q --no-tags ${q(there)} +${checkpointRef(tip)}:refs/naima/tip +${checkpointTrunkRef(tip)}:refs/naima/trunk`,
+    `git -C ${q(tree)} fetch -q --no-tags ${q(there)} +${opts.ref ?? checkpointRef(tip)}:refs/naima/tip${
+      withTrunk ? ` +${checkpointTrunkRef(tip)}:refs/naima/trunk` : ""
+    }`,
     // The checkpoint's own moves of its checkout's refs: no hook of the project runs for them (a launcher run there sets core.hooksPath,
     // and the trunk guard would read the sent trunk as a trunk moved by hand, or fail to start the host's program), whatever it left.
     `git -C ${q(tree)} ${noHooks} checkout -q -f --detach refs/naima/tip`,
-    `git -C ${q(tree)} ${noHooks} branch -q -f main refs/naima/trunk`,
+    ...(withTrunk ? [`git -C ${q(tree)} ${noHooks} branch -q -f main refs/naima/trunk`] : []),
     // The product's checkout on the host serves the commit the tip's pointer names, which only a ref of Naima's holds there.
     `(git -C ${q(`${there}/naima`)} config uploadpack.allowAnySHA1InWant true || git version)`,
     `git -C ${q(tree)} config submodule.naima.url ${q(`${there}/naima`)}`,

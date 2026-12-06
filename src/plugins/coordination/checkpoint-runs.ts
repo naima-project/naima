@@ -11,8 +11,6 @@ import {
   contextIn,
   createItem,
   gitOrNull,
-  type Host,
-  hostTreeLine,
   isOpen,
   type Item,
   joinProse,
@@ -37,6 +35,7 @@ import {
 } from "../../core/api.ts"
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { hostLine } from "./host-line.ts"
 import { naimaHere } from "./land.ts"
 
 export { type Exec, sendTipWith } from "../../core/api.ts"
@@ -68,42 +67,6 @@ async function ask(ctx: Context, command: string, args: string[]): Promise<{ cod
 }
 
 const lastLine = (lines: string[]): string => lines.filter(Boolean).pop() ?? "nothing said"
-
-/**
- * The word of the run for a host's shell: the command line the host runs, in the checkpoint's own checkout there, at the
- * checkpoint's tip, never in the host's own checkout.
- */
-function hostLine(ctx: Context, host: string, tip: string, command: string): string {
-  let h: Host | undefined
-  try {
-    h = projectHosts(ctx.config.plugins["long-work"]?.options ?? {}).get(host)
-  } catch {
-    // the host is reported where it is read
-  }
-  const windows = h?.shell === "cmd"
-  if (!h) return lowPriority(command, windows)
-  const tracker = trackerFolder(ctx.root, ctx.trackerRoot)
-  return hostTreeLine(
-    h,
-    tip,
-    lowPriority(command, windows),
-    tracker && !tracker.startsWith("..") ? { trackerDir: tracker, ...lockOf(ctx, tip, tracker) } : {},
-  )
-}
-
-/** What the tip's lock names (naima.json in the tracker's data): the source the program's origin on the host must be, and the commit the program is at; none of either when unread. */
-function lockOf(ctx: Context, tip: string, tracker: string): { source?: string; lock?: string } {
-  try {
-    const text = gitOrNull(ctx.root, "show", `${tip}:${tracker}/naima-data/naima.json`)
-    const read = JSON.parse(text ?? "") as { source?: unknown; commit?: unknown }
-    return {
-      ...(typeof read.source === "string" && read.source ? { source: read.source } : {}),
-      ...(typeof read.commit === "string" && /^[0-9a-f]{40}$/.test(read.commit) ? { lock: read.commit } : {}),
-    }
-  } catch {
-    return {}
-  }
-}
 
 /** Start one run through `naima run`; its record, started or failed at once. */
 async function start(
@@ -181,7 +144,7 @@ export async function startRuns(
     runs.push(
       sent
         ? { run: `checkpoint-${tip.slice(0, 12)}-${name}`, name, kind: "metrics", what, host: verifyOn, state: "failed", why: clean(ctx, sent) }
-        : await start(ctx, tip, name, "metrics", what, verifyOn, [hostLine(ctx, verifyOn, tip, metricsCommand(ctx, verifyOn))], METRICS),
+        : await start(ctx, tip, name, "metrics", what, verifyOn, [hostLine(ctx, verifyOn, tip, metricsCommand(ctx, verifyOn), { name: "metrics" })], METRICS),
     )
   }
   return runs

@@ -151,6 +151,26 @@ export function trailerHook(back: string, data: string): string {
 export const HOOKS_DIR = "hooks"
 
 /**
+ * What a hook file says, whatever line endings a checkout gave it: a clone made where git converts line endings (Windows, by
+ * default) holds the committed hooks with CRLF, which is the same hook, and one that is not to be rewritten for that.
+ */
+export const readHookText = (file: string): string => readFileSync(file, "utf8").replace(/\r\n/g, "\n")
+
+/**
+ * The attributes of the hooks folder: its files are scripts that git's own shell runs, which must keep LF whatever the
+ * clone's settings convert (a `#!/bin/sh` line ending in CR names no shell), so every checkout of them is the same bytes.
+ */
+export const HOOKS_ATTRIBUTES = "# Written by Naima: the hooks are scripts for a POSIX shell, kept with LF line endings in every checkout.\n* text eol=lf\n"
+
+/** Write the hooks folder's attributes where they are not there; whether they were written. */
+export function writeHooksAttributes(data: string): boolean {
+  const file = join(data, HOOKS_DIR, ".gitattributes")
+  if (existsSync(file) && readHookText(file) === HOOKS_ATTRIBUTES) return false
+  writeFileAtomic(file, HOOKS_ATTRIBUTES)
+  return true
+}
+
+/**
  * The file in the data directory's hooks that names the folder core.hooksPath named before Naima's was set, from the
  * project's root (or absolute): the project's own committed hooks, which every hook Naima writes runs too.
  */
@@ -190,6 +210,7 @@ export function installTrailerHooks(root: string, data: string): string[] {
   const back = relativePosix(data, root)
   const fromRoot = relativePosix(root, data)
   const file = join(data, HOOKS_DIR, TRAILER_HOOK)
+  writeHooksAttributes(data)
   writeFileAtomic(file, trailerHook(back, fromRoot))
   runGit(data, ["update-index", "--chmod=+x", "--", `${HOOKS_DIR}/${TRAILER_HOOK}`])
   try {
@@ -360,10 +381,11 @@ export function trunkGuardRuns(root: string, data: string): boolean {
 /** Write the stub of every hook name that has no file in the data directory's hooks yet. Returns the names written. */
 export function writeDelegates(data: string): string[] {
   const out: string[] = []
+  writeHooksAttributes(data)
   for (const name of GIT_HOOKS) {
     const file = join(data, HOOKS_DIR, name)
     // A stub of an older Naima is rewritten, so that it chains too; a hook that is not a stub is never touched.
-    if (existsSync(file) && (!isDelegate(data, name) || readFileSync(file, "utf8") === delegateHook(name))) continue
+    if (existsSync(file) && (!isDelegate(data, name) || readHookText(file) === delegateHook(name))) continue
     writeFileAtomic(file, delegateHook(name))
     try {
       chmodSync(file, 0o755)
@@ -381,7 +403,7 @@ export function writeDelegates(data: string): string[] {
  */
 export function writeGitHook(root: string, data: string, name: string, text: string): string[] {
   const file = join(data, HOOKS_DIR, name)
-  const same = existsSync(file) && readFileSync(file, "utf8") === text
+  const same = existsSync(file) && readHookText(file) === text
   writeDelegates(data)
   if (!same) {
     writeFileAtomic(file, text)
@@ -398,7 +420,7 @@ export function writeGitHook(root: string, data: string, name: string, text: str
 /** Whether the trailer hook file in the data directory is the one Naima writes now. */
 export function trailerHookCurrent(root: string, data: string): boolean {
   const file = join(data, HOOKS_DIR, TRAILER_HOOK)
-  return existsSync(file) && readFileSync(file, "utf8") === trailerHook(relativePosix(data, root), relativePosix(root, data))
+  return existsSync(file) && readHookText(file) === trailerHook(relativePosix(data, root), relativePosix(root, data))
 }
 
 function relativePosix(from: string, to: string): string {

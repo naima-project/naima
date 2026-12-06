@@ -75,6 +75,7 @@ import {
   textsAt,
   TRACKER_TRAILER,
   trackerChanges,
+  trackerFolder,
   trackerPath,
   trunk,
   usageError,
@@ -85,6 +86,7 @@ import {
 import { changeNoteTrailers, NO_CHANGE_NOTE } from "./changes.ts"
 import { guardLandingMessages } from "./messages.ts"
 import { startDue } from "./check-plan.ts"
+import { hostLine, tipLauncher } from "./host-line.ts"
 import { CLAIMS } from "./index.ts"
 import { keepSubmoduleCommits, plural } from "./worktrees.ts"
 import { abandonedLineOf, fixedOnLine, FIXES, gateOfLine, lineBranch, lineOf, lineWorkIn, openLines, SYNC, SYNC_PREFIX, UNFIXES, unlanded } from "./lines.ts"
@@ -342,9 +344,7 @@ async function heavyCheck(ctx: Context, name: string, landing: Landing, at: Cont
   const quiet = contextIn(ctx, ctx.root, { out: (l = "") => void lines.push(l), err: () => {}, now: ctx.now })
   const checkArgs = (rev: string): string[] => ["landing-check", rev, "--from", landing.from, "--check", name]
   // On a host, one command line for its shell; here, the program and its arguments, with no shell between them.
-  const command = host
-    ? [[host.naima, ...checkArgs(landingRef(runName)).map(host.shell === "cmd" ? (w: string) => windowsArg(w) : shellQuote)].join(" ")]
-    : [...naimaHere(ctx.trackerRoot), ...checkArgs(landing.to)]
+  const command = host ? [heavyHostLine(ctx, host, landing.to, runName, name, checkArgs)] : [...naimaHere(ctx.trackerRoot), ...checkArgs(landing.to)]
   const clean = async (): Promise<void> => {
     try {
       await run.run(["clean", runName], quiet)
@@ -402,6 +402,35 @@ async function heavyCheck(ctx: Context, name: string, landing: Landing, at: Cont
     await clean()
     if (host) dropRef(host, landingRef(runName), realExec(ctx.root))
   }
+}
+
+/**
+ * The command line a landing check runs on a host's shell. The check runs in a checkout of the tip made for it, with the program
+ * the tip's own lock names, as a checkpoint's suite does: a check that read the host's own program and checkout would run the
+ * rules of whatever stance and Naima that host was left at (a stance pinned older than the tip's flagged what the tip's own
+ * allows). A project with no program clone of its own in it runs the host's Naima, from the host's checkout.
+ */
+export function heavyHostLine(
+  ctx: Context,
+  host: Host,
+  tip: string,
+  runName: string,
+  name: string,
+  checkArgs: (rev: string) => string[],
+): string {
+  const quote = host.shell === "cmd" ? (w: string) => windowsArg(w) : shellQuote
+  if (!hostRunsTip(ctx)) return [host.naima, ...checkArgs(landingRef(runName)).map(quote)].join(" ")
+  return hostLine(ctx, host.name, tip, tipLauncher(ctx, host.shell === "cmd", checkArgs("refs/naima/tip"), quote), {
+    name: `landing-${name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(0, 40)}`,
+    ref: landingRef(runName),
+    trunk: false,
+  })
+}
+
+/** Whether the project has a program clone of its own in it, which a checkout of the tip on a host then runs. */
+function hostRunsTip(ctx: Context): boolean {
+  const tracker = trackerFolder(ctx.root, ctx.trackerRoot)
+  return Boolean(tracker) && !tracker.startsWith("..")
 }
 
 /** The one line a landing check prints: where it ran and what it found, or that it did not run. */

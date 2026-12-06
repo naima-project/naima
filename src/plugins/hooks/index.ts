@@ -42,6 +42,7 @@ import {
   type PluginOptions,
   pointHooksPath,
   posixRelative,
+  readHookText,
   runGit,
   stagedChanges,
   textsAt,
@@ -449,7 +450,7 @@ export default function hooks(options: PluginOptions = {}): Plugin {
       const file = hookFile(ctx)
       // Absent, or the stub that only runs the clone's own pre-commit: never written by install.
       if (!ours(file)) return []
-      return readFileSync(file, "utf8") === preCommit(ctx, opts)
+      return readHookText(file) === preCommit(ctx, opts)
         ? []
         : [{ level: "problem", message: `${fromRoot(ctx, file)} is not the hook the companion rules make now — naima hooks install rewrites it` }]
     },

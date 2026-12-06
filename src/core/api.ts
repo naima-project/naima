@@ -283,6 +283,7 @@ export {
   pairTracker,
   pointHooksPath,
   pointSubmoduleHooksPaths,
+  readHookText,
   SIBLING_FILE,
   TRACKER_TRAILER,
   trackerChanges,
