@@ -5,13 +5,17 @@
 
   interface Props extends HTMLButtonAttributes {
     variant?: "primary" | "secondary" | "ghost" | "danger";
+    /** "compact" is a shorter control for dense lists under a fine pointer (a mouse or pen); a finger always gets the touch size. */
+    density?: "comfortable" | "compact";
+    /** Makes the button a toggle: whether it is on. Drawn with the accent, said to screen readers as pressed. */
+    pressed?: boolean;
     children: Snippet;
   }
 
-  let { variant = "secondary", type = "button", children, ...rest }: Props = $props();
+  let { variant = "secondary", density = "comfortable", pressed, type = "button", children, ...rest }: Props = $props();
 </script>
 
-<button class="button {variant}" {type} {...rest}>{@render children()}</button>
+<button class="button {variant}" class:compact={density === "compact"} aria-pressed={pressed} {type} {...rest}>{@render children()}</button>
 
 <style>
   .button {
@@ -44,6 +48,17 @@
   .button:disabled {
     color: var(--color-text-muted);
     cursor: not-allowed;
+  }
+  .button[aria-pressed="true"]:not(.primary) {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+  /* A fine pointer can aim at a smaller control: dense lists use it. A coarse pointer keeps the touch size. */
+  @media (pointer: fine) {
+    .compact {
+      min-height: var(--size-compact);
+      padding: var(--space-xs) var(--space-md);
+    }
   }
   .primary {
     border-color: var(--color-accent);
