@@ -151,7 +151,7 @@ export interface CheckpointRun {
   /** Its name in the checkpoint, the same on every tip: what a bug it files is titled by. */
   name: string
   /** What it is: a configured command (`suite`), `naima verify` of the properties not current (`verify`), a landing check whose failure is reported (`check`), or a kind a plugin adds (the coordination plugin's measurement of the project's metrics on the checkpoint's host). */
-  kind: "suite" | "verify" | "check" | (string & {})
+  kind: "suite" | "verify" | "check" | (string & Record<never, never>)
   /** What it runs, as its name says it: the command, or the properties. */
   what: string
   host?: string
