@@ -43,18 +43,26 @@ export const transferEnv = (env: Record<string, string | undefined> = process.en
 /** Why a transfer that was ended at its limit failed: in words a person can act on. */
 const stalled = (cmd: string, ms: number): string => `${cmd} transfer timed out after ${Math.ceil(ms / 1000)} s without finishing: the connection looks dead`
 
-/** How often a command that met a dropped link is run, and the pause before each new try. */
-const TRIES = 3
-const PAUSE_MS = 2000
+/**
+ * How a command that met a dropped link is run again: the pauses before each new try. A link that is down for some
+ * minutes (as hosts' links are now and then) is waited out, about three and a half minutes in all; a transfer that
+ * stalled until its time limit is tried again twice only, since each of those tries can take the whole limit.
+ */
+export const PAUSES_MS = [2000, 4000, 8000, 15_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000]
+const STALL_TRIES = 3
+const STALLED = /transfer timed out after/i
 
-const sleepSync = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+/** Wait `ms`, blocking: the pause between two tries. */
+export const sleepSync = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
 /** Run `cmd` until it succeeds, or fails for a reason that is not a dropped link, or the tries are used; its last result. */
 function persist(exec: Exec, pause: (ms: number) => void, cmd: string, args: string[]): { ok: boolean; err: string } {
   let r = exec(cmd, args)
-  for (let n = 1; !r.ok && n < TRIES && DROPPED.test(r.err); n++) {
-    pause(PAUSE_MS * n)
+  let stalls = STALLED.test(r.err) ? 1 : 0
+  for (let n = 0; !r.ok && n < PAUSES_MS.length && DROPPED.test(r.err) && stalls < STALL_TRIES; n++) {
+    pause(PAUSES_MS[n]!)
     r = exec(cmd, args)
+    if (STALLED.test(r.err)) stalls++
   }
   return r
 }
@@ -63,7 +71,7 @@ function persist(exec: Exec, pause: (ms: number) => void, cmd: string, args: str
  * Put the tip in the host's checkout under the checkpoint's ref. Towards a POSIX host, a git push over ssh. Towards a
  * host whose shell is cmd, git's own ssh quoting breaks the path, so the tip travels as a bundle: made here, copied with
  * scp into the host's checkout folder (a submodule's checkout has a .git file, not a git directory), fetched there
- * and removed. A dropped link is tried again, twice. The reason it
+ * and removed. A dropped link is tried again, waiting for it up to about three and a half minutes (PAUSES_MS). The reason it
  * could not be sent, or none.
  */
 export function sendTipWith(
@@ -180,7 +188,7 @@ export function dropRefCommand(h: Host, ref: string): string {
 
 /** Remove the ref a commit was sent under on the host, once what it was sent for is over: the reason it could not, or none. */
 export function dropRef(h: Host, ref: string, exec: Exec): string | undefined {
-  const r = exec("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", h.ssh, dropRefCommand(h, ref)])
+  const r = exec("ssh", [...SSH_LIMITS.split(" "), h.ssh, dropRefCommand(h, ref)])
   return r.ok ? undefined : `could not remove ${ref} on ${h.name}: ${r.err}`
 }
 
@@ -224,7 +232,30 @@ export function clearLauncherEnv(windows: boolean): string {
   return windows ? `(${HOST_LAUNCHER_ENV.map((k) => `set "${k}="`).join(" & ")} & ver >nul)` : `unset ${HOST_LAUNCHER_ENV.join(" ")}`
 }
 
-export function hostTreeLine(h: Host, tip: string, command: string, opts: { trackerDir?: string; source?: string } = {}): string {
+/**
+ * The steps that check the program clone out at the lock's commit `lock`, as the source's own (fetched under the ref the launcher reads
+ * as the source's) from the product's checkout in the checkpoint's tree, else from the host's program clone; else at the host's program as it is (the ref it was fetched under), saying so. Without a lock to name, the host's program as it is.
+ */
+function lockedProgram(
+  lock: string | undefined,
+  program: string,
+  where: { product: string; productFrom: string; source: string; sourceFrom: string },
+  q: (w: string) => string,
+): string {
+  const own = `git -C ${q(program)} checkout -q -f --detach refs/naima/host-program`
+  if (!lock || !/^[0-9a-f]{40}$/.test(lock)) return `${own} || git version`
+  const locked = `+${lock}:refs/remotes/origin/naima-locked`
+  const fetch = (from: string) => `git -C ${q(program)} fetch -q --force ${q(from)} ${q(locked)}`
+  // allowAnySHA1InWant: a commit is asked for by its hash, which a repository answers only when it is set (as for the product's checkout).
+  const allow = (repo: string) => `(git -C ${q(repo)} config uploadpack.allowAnySHA1InWant true || git version)`
+  return `${allow(where.product)} && ${allow(where.source)} && ((${fetch(where.productFrom)} || ${fetch(where.sourceFrom)}) && git -C ${
+    q(program)
+  } checkout -q -f --detach ${lock} && echo the program is at the commit the lock names, ${
+    lock.slice(0, 12)
+  } || (${own} && echo the program is the hosts own, which does not hold the commit the lock names, ${lock.slice(0, 12)})) || git version`
+}
+
+export function hostTreeLine(h: Host, tip: string, command: string, opts: { trackerDir?: string; source?: string; lock?: string } = {}): string {
   const windows = h.shell === "cmd"
   const q = (w: string): string => (windows ? cmdQuote(w) : shellQuote(w))
   const base = baseName(h.dir)
@@ -245,14 +276,23 @@ export function hostTreeLine(h: Host, tip: string, command: string, opts: { trac
     `(git -C ${q(`${there}/naima`)} config uploadpack.allowAnySHA1InWant true || git version)`,
     `git -C ${q(tree)} config submodule.naima.url ${q(`${there}/naima`)}`,
     `git -C ${q(tree)} -c protocol.file.allow=always submodule update --init -q`,
-    // The program clone is the host's own, at its commit; a project with no tracker program there has nothing to take.
+    // The program clone is at the commit the lock names, taken from the product's checkout the tip just made (which holds it
+    // whenever the tip's pointer descends from it) or else from the host's program clone; the host's own program, at whatever
+    // commit it is, only when neither has it, and the run says which it took. A project with no tracker program there has nothing to take.
     ...(program
       ? [
         `(git init -q ${q(program)} && git -C ${q(program)} fetch -q --force ${q(programSource)} ${
           q("+refs/remotes/origin/*:refs/remotes/origin/*")
-        } && git -C ${q(program)} fetch -q --force ${q(programSource)} HEAD && ${
+        } && git -C ${q(program)} fetch -q --force ${q(programSource)} +HEAD:refs/naima/host-program && ${
           opts.source ? `git -C ${q(program)} config remote.origin.url ${q(opts.source)} && ` : ""
-        }git -C ${q(program)} checkout -q -f --detach FETCH_HEAD || git version)`,
+        }${
+          lockedProgram(opts.lock, program, {
+            product: `${tree}/naima`,
+            productFrom: `${"../".repeat((opts.trackerDir ?? "").split("/").length + 1)}naima`,
+            source: `${there}/${opts.trackerDir ?? ""}/naima`,
+            sourceFrom: programSource,
+          }, q)
+        })`,
       ]
       : []),
     // The command reads the checkpoint's own checkout, never the host's: a host whose own Naima predates the run's clean

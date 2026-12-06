@@ -1648,6 +1648,12 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
         default: "none: this machine",
       },
       {
+        name: "heavyBudgets",
+        says:
+          'how long a heavy landing check may run before its run is ended, per check: an object of check name → duration (`<n>s|m|h|d`), such as { "ui-stance-checks": "3h" }; a check not named has one hour; a check ended by its budget is reported as that, and refuses the landing',
+        default: "{}",
+      },
+      {
         name: "checks",
         says:
           "when the landing checks, suites and model checks run: `continuous` runs every landing check on every landing; `checkpoint` has naima land run only the checks fastChecks names and write the others into the landing marker as owed (a `Checks-owed:` trailer), and has workers run only a build and their own new test; naima checkpoint, a gate step closing and a goal reached run what is owed, and a failed checkpoint blocks the gate",

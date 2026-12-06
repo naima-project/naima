@@ -331,7 +331,7 @@ async function onHost(ctx: Context, world: ToolsWorld, host: Host, sub: string |
   } catch {
     relay(ctx, host, asked)
     throw refuse(
-      `${host.name} (${host.ssh}) did not give its plan for ${name} (exit ${asked.code}) — its own Naima must have the tools plugin and the plugin declaring ${name}`,
+      `${host.name} (${host.ssh}) did not give its plan for ${name} (exit ${asked.code}) — its own Naima must have the tools plugin and the plugin declaring ${name}, on in its project's naima.json (naima plugin enable <plugin> there; the plugin is named by naima tools show ${name} here)`,
     )
   }
   for (const l of planLines(plan, `${host.name} (${host.ssh})`)) ctx.out(l)
