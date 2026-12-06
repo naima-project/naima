@@ -158,6 +158,39 @@ export function writeThroughGit(worktree: string, file: string, text: string): v
   }
 }
 
+/** The text of `file` in another worktree, tracked or not, read through git (the program may read only its own project); null when there is none. */
+export function readThroughGit(worktree: string, file: string): string | null {
+  const listed = runGit(worktree, ["ls-files", "--cached", "--others", "--exclude-standard", "--", file])
+  if (!listed.ok || !listed.out.trim()) return null
+  const blob = runGit(worktree, ["hash-object", "-w", "--", file])
+  if (!blob.ok) throw new Error(`git hash-object: ${gitReason(blob)}`)
+  const text = runGit(worktree, ["cat-file", "blob", blob.out.trim()])
+  if (!text.ok) throw new Error(`git cat-file: ${gitReason(text)}`)
+  // runGit drops the last newline; the tracker's files all end with one.
+  return `${text.out}\n`
+}
+
+/** Replace the text of a file that another worktree tracks, through git, leaving it modified in the worktree and staged. */
+export function rewriteThroughGit(worktree: string, file: string, text: string): void {
+  const blob = runGit(worktree, ["hash-object", "-w", "--stdin"], { input: text })
+  if (!blob.ok) throw new Error(`git hash-object: ${gitReason(blob)}`)
+  mustGit(worktree, "update-index", "--cacheinfo", `100644,${blob.out.trim()},${file}`)
+  mustGit(worktree, "checkout-index", "-f", "--", file)
+}
+
+/** Delete an untracked file of another worktree, through git. */
+export function removeThroughGit(worktree: string, file: string): void {
+  mustGit(worktree, "clean", "-fq", "--", file)
+}
+
+/** The names of the files directly in a folder of another worktree, tracked or not, through git. */
+export function listThroughGit(worktree: string, dir: string): string[] {
+  const out = runGit(worktree, ["ls-files", "--cached", "--others", "--exclude-standard", "--", dir])
+  if (!out.ok) return []
+  const prefix = `${dir.replace(/\/$/, "")}/`
+  return out.out.split("\n").filter((f) => f.startsWith(prefix)).map((f) => f.slice(prefix.length)).filter((n) => n && !n.includes("/"))
+}
+
 /**
  * Before a worktree is removed: copy every commit its submodules hold that exists nowhere else — not in the main
  * checkout's clone of the same submodule, not on any remote-tracking branch — into the main checkout's clone, under the

@@ -94,14 +94,37 @@ function trunkHolds(ctx: Context, item: Item): boolean {
   return gitOrNull(ctx.root, "rev-parse", "--verify", "--quiet", `refs/heads/${main}:${dir}`) !== null
 }
 
-/** Whether the item is the work of this branch: claimed by it, linked to an item it claims, or filed on the line. */
+/** The files whose content differs from the trunk's, as the checkout has them: what the branch and its line added or changed. */
+function changedFromTrunk(ctx: Context): Set<string> {
+  const main = trunk(ctx.root)
+  if (!main) return new Set()
+  const out = gitOrNull(ctx.root, "diff", "--name-only", "--relative", `${main}...HEAD`) ?? ""
+  const dirty = gitOrNull(ctx.root, "status", "--porcelain", "--untracked-files=all") ?? ""
+  return new Set([...out.split("\n"), ...dirty.split("\n").map((l) => l.slice(3))].map((f) => f.trim()).filter(Boolean))
+}
+
+/** The model and formula files a property or a refinement is about, from the project root. */
+function filesOf(item: Item): string[] {
+  const names = item.type === "refinements" ? ["lower", "upper"] : item.type === "properties" ? ["model", "property"] : []
+  return names.flatMap((n) => (typeof item.meta[n] === "string" ? [(item.meta[n] as string).replace(/\\/g, "/").replace(/^\.\//, "").trim()] : []))
+}
+
+/**
+ * Whether the item is the work of this branch: claimed by it, linked to an item it claims, filed on the line, or a
+ * property or refinement about a model or formula file the branch or its line added or changed: formal work on the
+ * line's own files, explained and refined there, and carried to the trunk with the line.
+ */
 function branchItem(ctx: Context, on: OnLine, item: Item, kind: Write["kind"]): boolean {
   if (on.branch === on.line) return false // the line itself takes only landings
   if (!trunkHolds(ctx, item)) return true
   if (kind === "move") return false // a move of an item the trunk holds would collide with the trunk's own copy
   const mine = claimedIds(ctx, on)
   if (mine.has(item.meta.id)) return true
-  return ctx.repo.linksOf(item).some((l) => mine.has(l.id))
+  if (ctx.repo.linksOf(item).some((l) => mine.has(l.id))) return true
+  const files = filesOf(item)
+  if (!files.length) return false
+  const changed = changedFromTrunk(ctx)
+  return files.some((f) => changed.has(f))
 }
 
 /** What a refused write was, in words. */

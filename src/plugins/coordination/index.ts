@@ -100,6 +100,7 @@ import { idOf, land, landingCheckCommand, landingReportsPoint, landingsAreMarker
 import { claimsReports, claimsReportsPoint } from "./claims-reports.ts"
 import { handoverCommand, handoverSection, readHandoverOptions } from "./handover.ts"
 import { pushCheckCommand } from "./messages.ts"
+import { carryCommand } from "./carry.ts"
 import { fixCommand } from "./fix.ts"
 import { guardCheckCommand, guardCommand, guardedFrom, guardOffSection, guardSetup, readTrunkGuard, takenByGuard } from "./guard.ts"
 import {
@@ -1751,6 +1752,7 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
       checkPlanCommand,
       heavyChecksCommand,
       fixCommand(policy, openWork),
+      carryCommand,
       guardCommand(guarded),
       guardCheckCommand,
       pushCheckCommand,

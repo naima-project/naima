@@ -62,7 +62,7 @@ Every command: what it does, and the policy or invariant it enforces — or noth
 | [`version`](#naima-version) | core | print the banner naima hello opens with: the running Naima's version and commit; naima --version prints the same | nothing: it only prints |
 | [`help`](#naima-help) | core | list every command the loaded plugins provide, with its usage | nothing: it only prints |
 | [`new`](#naima-new) | core | open an item | every field is validated against its type's declarations before the item exists, and every write hook runs: a typo or a refusal leaves nothing behind; an archive type takes no new item |
-| [`show`](#naima-show) | core | print one item: fields, what the plugins say of it (such as a fix on a development line), links in both directions, attachments, who asked for it and who filed it, each change with the person who ordered it, prose | nothing: it only reads |
+| [`show`](#naima-show) | core | print one item, or each of several in turn: fields, what the plugins say of it (such as a fix on a development line), links in both directions, attachments, who asked for it and who filed it, each change with the person who ordered it, prose | nothing: it only reads |
 | [`list`](#naima-list) | core | list items, most urgent first | nothing: it only reads |
 | [`waiting`](#naima-waiting) | core | list what waits on the person at the keyboard: what the plugins know waits for an owner (the point waiting), each item once, a decision before a proof to give, leaving out what waits on another person; the one list naima hello counts and the UI's waiting views show | nothing: it only reads |
 | [`set`](#naima-set) | core | set fields on an item; an empty value removes the field | every pair is validated against the declared fields and passes every write hook (a status moves only along its type's transitions, and each plugin's own hooks); nothing is written unless all pass |
@@ -95,6 +95,7 @@ Every command: what it does, and the policy or invariant it enforces — or noth
 | [`check-plan`](#naima-check-plan) | coordination | show each milestone's check plan — fast checks at every landing, a checkpoint at about half its items closed, one when all are closed, then the release check — with each point's state and expected duration; --start starts what is due, as the landing and the tick do | a planned point starts only once its threshold is reached, by Naima itself (the landing that crosses it, or the hourly tick), never by hand; one heavy run at a time, only where the heavy checks run is idle (no heavy run of the person's own there, the machine's load under idleLoad) and the checks are not paused; a checkpoint that runs when either changes stops without a result and its point is due again; between milestones a background run starts when its schedule (backgroundChecks) comes due, on a commit with no results yet |
 | [`heavy-checks`](#naima-heavy-checks) | coordination | show or record when and where heavy checks run (a browser, a test suite, model checking): at every landing, at a checkpoint, only on demand, or never; Naima asks the owner first and runs none until the project has answered | the answer is the owner's: an agent records it only after the owner chose; a project with a heavy check and no answer gets the question, never a run; the answer says where (this machine or a declared host) and how often, and `off` turns every heavy check off, which every start of one honours |
 | [`fix`](#naima-fix) | coordination | take a small fix from filing to landing in one step, as the normal steps would: on the main checkout, on the trunk, file the item, open its worktree, move the change there, commit it and land it; on a worker's branch, file the item, commit the change on the branch and hand it over to the coordinator | the change is what the checkout holds uncommitted outside the tracker data, and there must be one unless an earlier run left the item's branch; the item's type has fixedOn, which is set on the branch; the command releases its own claim before a landing and before a run ends done; a worker's run never touches the trunk; the coordinator's commits on the trunk are the new item (tracker data only) and the landing marker; who works is --as, the coordination plugin's who option, or coordinator when an agent runs it on the trunk, and otherwise it refuses before writing anything; a coordinator's run stops where the normal path stops: a landing refused because the trunk moved merges the trunk into the branch and is tried once more, and any other refusal once the worktree is open leaves the branch, the worktree, what was committed and the claim in place, records the reason of a refused landing on the item, committed on the branch, and says what to do next; a later run for the same title takes up that branch and worktree instead of opening new ones |
+| [`carry`](#naima-carry) | coordination | copy an item filed on a branch to the trunk under its own id, as it was filed: its folder, id, title, fields and links, as filed, committed on the trunk, so that the landing of the branch merges cleanly | it runs on the trunk of a project whose tracker shares the code's repository, and refuses an item the trunk holds already, by id or by folder, or one the branch does not have; the fixed mark and the run fields stay the branch's own; the commit names the command, which the trunk guard takes for a tracker addition |
 | [`guard`](#naima-guard) | coordination | the trunk guard: whether it is on and runs in this clone; off turns it off for the project (recorded in naima.json, the hook removed), on turns it back on; server, on the owner's word, makes a GitHub ruleset that lets only the repository's admins push the trunk (with gh, else it says the request and the web page; --print only says them) | while on, the git hook refuses a commit, merge or fast-forward of the trunk made by hand (naima guard-check says what passes); off is the owner's choice, recorded, and update does not put the hook back |
 | [`guard-check`](#naima-guard-check) | coordination | what the trunk guard's git hook runs when the trunk is about to move: exit 0 when it may, else one line saying why not and what to do | a commit, merge or fast-forward of the trunk made by hand is refused unless every commit it adds to the first-parent line is a landing marker, the record land makes, a commit that only adds to the tracker data (a claim may also be rewritten or removed) or only closes items, naima init's commit, one that only switches the guard, one that only rewrites Naima's hooks to the text the running program writes, a commit Naima's setup asks for (a Naima-Setup: trailer: the install, the migration of a copied program, the update that brings the guard in) touching only the tracker folder and the files a setup writes, or one with a Trunk-reason: trailer; a tip the upstream holds, a rewind, a ref created or deleted pass; a commit that brings the work of a development line that has not landed, or of an abandoned one, is refused whatever its trailers |
 | [`push-check`](#naima-push-check) | coordination | what the trunk guard's pre-push hook runs: exit 0 when no commit the push sends carries private infrastructure in its message, else each one with what to write instead | a push is refused when a commit it sends — one the remote's tip does not hold, or no remote-tracking branch holds when that tip is new or unknown here — has a home-directory path, a machine or user name, an IP address, a URI with a port or a word of the private list in its message; a deletion sends nothing; git push --no-verify skips the hook, on the owner's word |
@@ -108,7 +109,7 @@ Every command: what it does, and the policy or invariant it enforces — or noth
 | [`diary`](#naima-diary) | coordination | the project's story, day by day and in order: events recorded with --kind diary, every decision with its reason, every artifact delivered, every item retired with its reason, every session note; nothing stored but those files | nothing: it reads the records, the decisions, the artifacts, the retired items and the session notes, and writes nothing |
 | [`triage`](#naima-triage) | triage | coverage of the four fields; set them; list what needs a human; derive what the page proves | the four fields take only their declared values, through the write hooks; derive writes only with --write |
 | [`gates`](#naima-gates) | gates | every gate, whoever declared it, and whether it holds; --check exits 1 if one does not | with --check, every listed gate holds: exit 1 if one does not |
-| [`gate`](#naima-gate) | gates | declare a gate — a milestone, with a date and a version, or one that follows a stance's method — put items on it or take them off, add steps of its own, close its steps, close it as superseded by another, and show one; writes go to naima.json and to the items, validated, through the write hooks | writes to naima.json and to the items are validated and pass the write hooks |
+| [`gate`](#naima-gate) | gates | declare a gate — a milestone, with a date and a version, or one that follows a stance's method — put items on it or take them off, add steps of its own, close its steps, close it as superseded by another, and show one; writes go to naima.json and to the items, validated, through the write hooks | writes to naima.json and to the items are validated and pass the write hooks; gate new, set and step on the trunk of a project whose tracker shares its repository commit naima.json at once, with the trailer naima plugin set gives, when it is the only tracker file changed |
 | [`plan`](#naima-plan) | gates | the plan of a goal: its open items and what they wait for as a graph, in waves that run at once within maxWorkers, with the critical path and the heavy runs at the checkpoint; an agent proposes a note on it, the owner approves it | --approve is refused for the roles worker and agent: an agent proposes, the owner approves; plain plan prints derived state and writes nothing |
 | [`queue`](#naima-queue) | gates | open items on a gate, split by whose hands the proof needs; at its foot, the summary sections that stand beside the work, such as the metrics. With --role, one role's queue instead | nothing: it prints derived state, never stored |
 | [`start`](#naima-start) | gates | put open items on the ready queue to start now, on the word of the person who orders it: the coordinator starts them first, whenever a worker slot is free | only an open item is put on the queue, and only on a person's word: --by, else the person at the keyboard; an agent's own --by agent is refused. The item's ready record says the day, start: true, by whom and the consent; nothing else changes |
@@ -147,7 +148,7 @@ Every command: what it does, and the policy or invariant it enforces — or noth
 | [`run`](#naima-run) | long-work | start a long command detached — locally, or on a declared host through its own Naima — with a log, a progress file, a time budget and, on what it declares it creates, a disk budget, ending itself when one runs out; list the runs against their budgets, show one, stop one, or remove what one created | every run has a time budget, and is ended, its whole process group with it, when it runs out or its declared paths outgrow the disk budget; a declared path is never the root, the home directory, the repository or above it, nor holds a tracked file; a run is never cleaned while it runs; a remote run is always guarded, failing when it changes a tracked file; nothing starts on its own: a due long run is reported and filed, and starts only when a person or an agent runs it |
 | [`wait`](#naima-wait) | long-work | block until a run started by naima run ends, or the timeout passes, saying how it goes meanwhile, then print its state, exit status, budgets, last progress line and the log's tail: found by its record, never by a process pattern | a wait is always bounded: it ends at its --timeout (default 10m) and says the run is still running, exiting 1, so waiting again is a decision; it exits 0 only for a run that succeeded |
 | [`rule-templates`](#naima-rule-templates) | rule-templates | list the ready-made rule templates this plugin ships, or add one as a project rule (a rules item, audience agents): none is added until asked for | nothing: a template becomes a rule only when asked for, as an ordinary rules item |
-| [`hooks`](#naima-hooks) | commit-hooks | the pre-commit hook and the companion rules it holds: list them, install the hook — tracked in the data directory, named by core.hooksPath once per clone — or uninstall it | the installed pre-commit hook runs the staged checks and the companion rules before every commit; install refuses to take over a core.hooksPath that is not Naima's unless --force |
+| [`hooks`](#naima-hooks) | commit-hooks | the pre-commit hook and the companion rules it holds: list them, install the hook — tracked in the data directory, named by core.hooksPath once per clone — or uninstall it | the installed pre-commit hook runs the staged checks and the companion rules before every commit; install refuses to take over a core.hooksPath that is not Naima's unless --force, which records the folder it names so that its hooks keep running, and uninstall gives it back |
 | [`attach`](#naima-attach) | privacy | copy a file into an item's attachments with a record of whose it is: the owner's, only with their explicit yes restated in --consent, or your own with --own; a file holding a secret is refused | an owner's file is attached only with their yes restated in --consent, or the writer's own with --own; a file holding a secret, a hidden name, a path leaving attachments/, or a name already used is refused; a file already in attachments/, in a folder, is recorded where it is, and so is a text holding private infrastructure (a machine name, an IP address, a URI with a port, a home-directory path, the user's name, a word of the private list) unless --allow-private "<reason>" is given, which the item's notes record |
 | [`privacy`](#naima-privacy) | privacy | show or set what the project does with private data (machine names, addresses, home paths, user names) in its tracker (privacy option privateData): scrub, the default, refuses it; keep lets it through while the tracker is private; what leaves the project is scrubbed either way | the choice is the owner's, asked once the first time private data is refused: an agent sets it only after the owner said which; keep is refused on a tracker that is or may be public unless --despite-public restates why |
 | [`adopt`](#naima-adopt) | adopt | adopt a board the project already keeps (a TODO.md, an issue list in markdown) as items, without losing a line: propose markers, split, audit, links — each a dry run until --write; the source is never deleted | no line of the source is lost and the source is never deleted; nothing is written without --write, and the only edit to the source is adding marker lines |
@@ -499,23 +500,24 @@ naima new bugs "Export crashes on an empty layer" --from export-keeps
 
 ### naima show
 
-Print one item: fields, what the plugins say of it (such as a fix on a development line), links in both directions, attachments, who asked for it and who filed it, each change with the person who ordered it, prose.
+Print one item, or each of several in turn: fields, what the plugins say of it (such as a fix on a development line), links in both directions, attachments, who asked for it and who filed it, each change with the person who ordered it, prose.
 
 **Enforces**: Nothing: it only reads.
 
 ```sh
-naima show <item> [--json]
+naima show <item>... [--json]
 ```
 
 | Option | Default | What it does |
 |---|---|---|
-| `--json` |  | print the item as JSON: its fields, what the plugins say of it (facts), its links with the other end's title and status and whether it is evidence that proves or refutes, its attachments, its prose, its authors (who asked, who filed), its history (each change with who ordered it) and its comments (its notes with author and date) |
+| `--json` |  | print the item as JSON: its fields, what the plugins say of it (facts), its links with the other end's title and status and whether it is evidence that proves or refutes, its attachments, its prose, its authors (who asked, who filed), its history (each change with who ordered it) and its comments (its notes with author and date); with several items, a list of those |
 
 Examples:
 
 ```sh
 naima show export-drops
 naima show bugs/export-drops-alpha-channel
+naima show export-drops export-keeps
 naima show export-drops --json
 ```
 
@@ -1545,6 +1547,26 @@ naima fix "The board drops the last column" --asked-by owner
 naima fix "A typo in the help of naima land" --no-change-note "a typo in a help line"
 ```
 
+### naima carry
+
+Copy an item filed on a branch to the trunk under its own id, as it was filed: its folder, id, title, fields and links, as filed, committed on the trunk, so that the landing of the branch merges cleanly.
+
+**Enforces**: It runs on the trunk of a project whose tracker shares the code's repository, and refuses an item the trunk holds already, by id or by folder, or one the branch does not have; the fixed mark and the run fields stay the branch's own; the commit names the command, which the trunk guard takes for a tracker addition.
+
+```sh
+naima carry <item> --from <branch>
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `--from` |  | the branch that holds the item: a development line (line/<gate>) or a worker's branch |
+
+Examples:
+
+```sh
+naima carry bugs/export-drops-alpha --from line/release-1.3
+```
+
 ### naima guard
 
 The trunk guard: whether it is on and runs in this clone; off turns it off for the project (recorded in naima.json, the hook removed), on turns it back on; server, on the owner's word, makes a GitHub ruleset that lets only the repository's admins push the trunk (with gh, else it says the request and the web page; --print only says them).
@@ -2081,7 +2103,7 @@ naima gates --json
 
 Declare a gate — a milestone, with a date and a version, or one that follows a stance's method — put items on it or take them off, add steps of its own, close its steps, close it as superseded by another, and show one; writes go to naima.json and to the items, validated, through the write hooks.
 
-**Enforces**: Writes to naima.json and to the items are validated and pass the write hooks.
+**Enforces**: Writes to naima.json and to the items are validated and pass the write hooks; gate new, set and step on the trunk of a project whose tracker shares its repository commit naima.json at once, with the trailer naima plugin set gives, when it is the only tracker file changed.
 
 ```sh
 naima gate new <name> "<title>" [--says <s>] [--due YYYY-MM-DD] [--version <v>] [--holds-on code|proof] [--coverage <list>,...] [--full-suite] [--method <stance>/<method>]
@@ -2298,6 +2320,7 @@ naima order first-public
 |---|---|
 | `gated-proof-is-gated` | an open item that verifies an open gated item carries a gate itself |
 | `milestone-overdue` | warns when a gate with a due date is past it and does not hold |
+| `goals-in-order` | no goal is done before every goal it comes after: a goal whose items are all settled, while a goal ordered before it (by after, version or due date) does not hold, is a problem naming the open goals |
 | `coverage-lists` | a coverage list's source can be read; an item's covers names an entry its list holds |
 | `dependencies-acyclic` | no open items wait on each other in a cycle of blocked-by links: none of them could ever start |
 | `dependencies-wait-on-work` | every blocked-by names work: a requirement is not work, so a wait on it is a note -- wait on what delivers or proves it |
@@ -4383,7 +4406,7 @@ Options, each with the default it takes when nothing sets it:
 
 The pre-commit hook and the companion rules it holds: list them, install the hook — tracked in the data directory, named by core.hooksPath once per clone — or uninstall it.
 
-**Enforces**: The installed pre-commit hook runs the staged checks and the companion rules before every commit; install refuses to take over a core.hooksPath that is not Naima's unless --force.
+**Enforces**: The installed pre-commit hook runs the staged checks and the companion rules before every commit; install refuses to take over a core.hooksPath that is not Naima's unless --force, which records the folder it names so that its hooks keep running, and uninstall gives it back.
 
 ```sh
 naima hooks [list]
@@ -4393,7 +4416,7 @@ naima hooks uninstall
 
 | Option | Default | What it does |
 |---|---|---|
-| `--force` |  | install even when core.hooksPath already names another directory, whose hooks then stop running |
+| `--force` |  | install even when core.hooksPath already names another directory, whose hooks are recorded and keep running after Naima's |
 
 Examples:
 

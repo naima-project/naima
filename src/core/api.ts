@@ -264,6 +264,9 @@ export {
   workerTranscript,
 } from "./adapters/index.ts"
 export {
+  CHAIN_FILE,
+  chainedHookLines,
+  chainedHooksPath,
   checkedOutSubmodules,
   CLI_TRAILER,
   cliCommitMessage,

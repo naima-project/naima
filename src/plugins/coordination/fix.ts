@@ -11,8 +11,6 @@
 // develop/models/small-fix/fix.mcrl2, verified before this code.
 
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
 import {
   appliesTo,
   type Command,
@@ -33,9 +31,8 @@ import {
   trunk,
   usageError,
   worktrees,
-  writeJson,
 } from "../../core/api.ts"
-import { type Policy, SEGMENT, SEGMENT_SAYS } from "./worktrees.ts"
+import { listThroughGit, type Policy, readThroughGit, removeThroughGit, rewriteThroughGit, SEGMENT, SEGMENT_SAYS, writeThroughGit } from "./worktrees.ts"
 
 /** What `fix` needs of `open`: the worktree, its branch and the claim file, as `open` makes them. */
 export type OpenWork = (
@@ -220,9 +217,12 @@ export function fixCommand(policy: Policy, openWork: OpenWork): Command {
         mustGit(path, "stash", "pop", "-q")
       }
       at = "the change is in the worktree, not committed"
-      const meta = join(path, itemDir, "meta.json")
-      writeJson(meta, { ...JSON.parse(readFileSync(meta, "utf8")) as Record<string, unknown>, fixedOn: today(ctx) })
-      if (existsSync(join(path, claim.file))) unlinkSync(join(path, claim.file))
+      // The worktree is outside what a launched run may read or write: git reads and writes there.
+      const meta = `${itemDir}/meta.json`
+      const text = readThroughGit(path, meta)
+      if (text === null) throw new Error(`${meta} is not in ${path}`)
+      rewriteThroughGit(path, meta, JSON.stringify({ ...JSON.parse(text) as Record<string, unknown>, fixedOn: today(ctx) }, null, 2) + "\n")
+      if (readThroughGit(path, claim.file) !== null) removeThroughGit(path, claim.file)
       released = true
       ctx.out(`moved the change to ${path}, set ${ref} fixed and released its claim`)
       mustGit(path, "add", "-A")
@@ -299,11 +299,11 @@ function leftover(ctx: Context, branch: string): Work | undefined {
 type Held = { file: string; text: string }
 
 function held(ctx: Context, work: Work, item: Item): Held {
-  if (work.claimFile) return { file: work.claimFile, text: readFileSync(join(work.path, work.claimFile), "utf8") }
+  if (work.claimFile) return { file: work.claimFile, text: readThroughGit(work.path, work.claimFile) ?? "" }
   const dir = `${ctx.trackerDir}/claims` // the coordination plugin's claims directory, as open writes it
-  for (const name of existsSync(join(work.path, dir)) ? readdirSync(join(work.path, dir)) : []) {
+  for (const name of listThroughGit(work.path, dir)) {
     if (!name.endsWith(".json")) continue
-    const text = readFileSync(join(work.path, dir, name), "utf8")
+    const text = readThroughGit(work.path, `${dir}/${name}`) ?? ""
     try {
       if ((JSON.parse(text) as { branch?: unknown }).branch === work.branch) return { file: `${dir}/${name}`, text }
     } catch {
@@ -319,8 +319,7 @@ function held(ctx: Context, work: Work, item: Item): Held {
 
 /** The claim written back in the worktree, not committed: the work left there is claimed, and the branch's tip stays released for a landing. */
 function hold(path: string, claim: Held): void {
-  mkdirSync(dirname(join(path, claim.file)), { recursive: true })
-  writeFileSync(join(path, claim.file), claim.text)
+  writeThroughGit(path, claim.file, claim.text)
 }
 
 /** Whether `branch` is on the trunk. */

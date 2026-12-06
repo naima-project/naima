@@ -13,7 +13,7 @@
 // The model these follow: develop/models/lines/lines.mcrl2.
 
 import { closedOnTip, type Context, gitOrNull, isAncestor, today, trunk } from "../../core/api.ts"
-import { type GateDef, gatesOf, releaseTags, versionKey } from "./index.ts"
+import { type GateDef, gatedItems, type GateResult, gatesOf, releaseTags, versionKey } from "./index.ts"
 
 /** The type whose items are features: a landing that closes one is refused during a freeze. Read by name. */
 const FEATURES = "features"
@@ -131,6 +131,27 @@ export function closingOnLine(ctx: Context, gate: string): string[] {
 }
 
 /**
+ * A goal's verdict read on a line's tip, made to follow the trunk: which goal an item stands on is the trunk's word, since
+ * the owner moves items between goals there, and the line's copy of an item the trunk moved off the goal is stale. An item the
+ * trunk has, and does not gate on `gate`, is left out of the count, whatever the line's copy says; one the trunk does not have
+ * (made on the line) stays. The verdict is recomputed from what is left.
+ */
+export function followTrunk(trunkCtx: Context, gate: string, r: GateResult): GateResult {
+  const members = new Set(gatedItems(trunkCtx, gate).map((i) => i.meta.id))
+  const stays = (i: { meta: { id: string } }): boolean => members.has(i.meta.id) || !trunkCtx.repo.byId.has(i.meta.id)
+  const blocking = r.blocking.filter(stays)
+  const dropped = r.blocking.length - blocking.length + r.owed.filter((i) => !stays(i)).length
+  if (!dropped) return r
+  const out: GateResult = { ...r, blocking, owed: r.owed.filter(stays) }
+  if (r.onLine) out.onLine = r.onLine.filter(stays)
+  if (r.arriving) out.arriving = r.arriving.filter(stays)
+  if (r.stuck) out.stuck = r.stuck.filter(stays)
+  if (r.items !== undefined) out.items = Math.max(0, r.items - dropped)
+  if (!out.reasons?.length) out.holds = blocking.length === 0
+  return out
+}
+
+/**
  * Why the line of `gate` may not land on the trunk, each in one line; empty when the trunk and the line are ready.
  * `tip` is the tracker as the line's tip has it, where the goal must hold; `closes`, the items the landing closes.
  */
@@ -145,7 +166,7 @@ export async function lineNotReady(ctx: Context, tip: Context, gate: string, clo
   }
   const main = trunk(ctx.root)
   if (main && !isAncestor(ctx.root, main, `refs/heads/line/${gate}`)) out.push(`the line is not up to date with ${main}: naima line sync ${gate}`)
-  const r = await def.evaluate(tip)
+  const r = followTrunk(ctx, gate, await def.evaluate(tip))
   if (!r.holds) {
     const what = [...r.blocking.map((i) => `${i.type}/${i.slug}`), ...(r.reasons ?? [])]
     out.push(`the line is not ready: ${gate} does not hold on its tip (${what.slice(0, 5).join(", ")}${what.length > 5 ? ", …" : ""})`)

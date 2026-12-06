@@ -46,10 +46,12 @@ import {
   checkpointLines,
   code,
   type Command,
+  commitTrackerPaths,
   type Context,
   contextAt,
   CONTRACT,
   type Contribution,
+  currentBranch,
   DATA_FILE,
   DEFAULT_DATA,
   type Explanation,
@@ -76,6 +78,7 @@ import {
   planLine,
   planOf,
   type Plugin,
+  posixRelative,
   READY,
   readyQueue,
   type ReadyRecord,
@@ -83,6 +86,7 @@ import {
   recordsOnTip,
   refutes,
   rendered,
+  runGit,
   saveMeta,
   sessionLine,
   setFields,
@@ -91,6 +95,7 @@ import {
   type SummarySection,
   table,
   today,
+  trunk,
   usageError,
   type WaitingEntry,
   waitingOn,
@@ -99,7 +104,7 @@ import {
   writeJson,
 } from "../../core/api.ts"
 import { type CoverageConfig, coverageLines, coverageOf, coverageReasons, coverageUiView, COVERS, readCoverage, staleCovers } from "./coverage.ts"
-import { closingOnLine, finished, fixedOnLine, goalBefore, goalOrder, goalsLanding, lineNotReady } from "./goals.ts"
+import { closingOnLine, finished, fixedOnLine, followTrunk, goalBefore, goalOrder, goalsLanding, lineNotReady } from "./goals.ts"
 import { dependenciesAcyclic, dependenciesWaitOnWork, GROUP, orderCommand, readyCommand, standsFor } from "./dependencies.ts"
 import { planCommand, type PlanDeps, planUiView } from "./plan.ts"
 import { checkpointsUiView } from "./checkpoint-view.ts"
@@ -1395,11 +1400,12 @@ function supersede(ctx: Context, name: string, by: string, reasonArg: string | u
   return 0
 }
 
-const gateCommand: Command = {
+const gateWrites: Command = {
   name: "gate",
   says:
     "declare a gate — a milestone, with a date and a version, or one that follows a stance's method — put items on it or take them off, add steps of its own, close its steps, close it as superseded by another, and show one; writes go to naima.json and to the items, validated, through the write hooks",
-  enforces: "writes to naima.json and to the items are validated and pass the write hooks",
+  enforces:
+    "writes to naima.json and to the items are validated and pass the write hooks; gate new, set and step on the trunk of a project whose tracker shares its repository commit naima.json at once, with the trailer naima plugin set gives, when it is the only tracker file changed",
   usage:
     'gate new <name> "<title>" [--says <s>] [--due YYYY-MM-DD] [--version <v>] [--holds-on code|proof] [--coverage <list>,...] [--full-suite] [--method <stance>/<method>] | gate set <name> [--title <t>] [--says <s>] [--due YYYY-MM-DD] [--version <v>] [--holds-on code|proof] [--coverage <list>,...] [--full-suite | --no-full-suite] [--method <stance>/<method>] [--after <gate>,...] [--freeze YYYY-MM-DD] | gate set <name> --superseded-by <gate> --reason "<why>" --consent "<the owner\'s yes, restated>" | gate set <name> --superseded-by "" | gate add <gate> <item>... | gate remove <gate> <item>... | gate step <gate> <step> --by <item> | gate step <gate> <step> --reopen --reason "<why>" | gate step add <gate> <step> "<title>" --exit <exit> [--after <step> | --first] | gate step remove <gate> <step> | gate show <gate> [--line]',
   options: [
@@ -1597,6 +1603,34 @@ const gateCommand: Command = {
   },
 }
 
+/**
+ * `naima gate new|set|step` on the trunk, when the tracker shares the code's repository: what it wrote in naima.json is
+ * committed at once, as `naima plugin set` commits an option, with the same Naima-Command: trailer the trunk guard takes
+ * for a commit that changes plugin options alone. Only when naima.json is the one tracker file changed; elsewhere (an
+ * item's branch, a line) it is committed with the work, as before.
+ */
+function commitGateOptions(ctx: Context): void {
+  if (ctx.trackerGit !== ctx.root) return
+  const main = trunk(ctx.root)
+  if (!main || currentBranch(ctx.root) !== main) return
+  const prefix = posixRelative(ctx.root, ctx.trackerRoot)
+  const file = prefix ? `${prefix}/${DATA_FILE}` : DATA_FILE
+  const changed = runGit(ctx.root, ["status", "--porcelain", "--untracked-files=no", "--", prefix || "."]).out.split("\n").filter(Boolean)
+  if (changed.length !== 1 || !/^(M.|.M) /.test(changed[0]!) || changed[0]!.slice(3) !== file) return
+  const failed = commitTrackerPaths(ctx.root, "plugin", [file], prefix)
+  if (failed) ctx.err(`naima: the gate is written but not committed (${failed}): commit ${file} on ${main}`)
+  else ctx.out(`committed ${file} on ${main}`)
+}
+
+const gateCommand: Command = {
+  ...gateWrites,
+  async run(args, ctx) {
+    const code = await gateWrites.run.call(gateWrites, args, ctx)
+    if (code === 0 && ["new", "set", "step"].includes(args.find((a) => !a.startsWith("-")) ?? "")) commitGateOptions(ctx)
+    return code
+  },
+}
+
 /** `gate show <gate> --line`: the gate judged on its line's tip, and whether the line may land. */
 async function showOnLine(ctx: Context, gate: GateDef): Promise<number> {
   if (gitOrNull(ctx.root, "rev-parse", "--verify", "--quiet", `refs/heads/line/${gate.name}`) === null) {
@@ -1605,7 +1639,7 @@ async function showOnLine(ctx: Context, gate: GateDef): Promise<number> {
   const at = contextAt(ctx, `refs/heads/line/${gate.name}`)
   try {
     const def = gatesOf(at.ctx).find((g) => g.name === gate.name)?.value ?? gate
-    printGate(ctx, def, await def.evaluate(at.ctx), true)
+    printGate(ctx, def, followTrunk(ctx, gate.name, await def.evaluate(at.ctx)), true)
     const why = await lineNotReady(ctx, at.ctx, gate.name, fixedOnLine(ctx, gate.name))
     ctx.out(why.length ? `line/${gate.name} may not land yet:` : `line/${gate.name} is ready to land: naima land line/${gate.name}`)
     for (const w of why) ctx.out(`  ✗ ${w}`)
@@ -1630,6 +1664,39 @@ const overdue: Check = {
           days(-daysLeft(ctx, g.due))
         } ago, and is blocked by ${r.blocking.length} — naima gate show ${g.name}`,
       })
+    }
+    return out
+  },
+}
+
+/**
+ * A goal is not done before every goal it comes after (by `after`, version or due date): a goal with items, all of them
+ * settled, while an earlier goal is not finished, is a problem naming the open ones. A goal with no items holds only
+ * because it is empty, and a goal whose version is released or that was superseded is history: neither is held to it.
+ */
+const goalsInOrder: Check = {
+  name: "goals-in-order",
+  says:
+    "no goal is done before every goal it comes after: a goal whose items are all settled, while a goal ordered before it (by after, version or due date) does not hold, is a problem naming the open goals",
+  async run(ctx) {
+    const out: Finding[] = []
+    const all = gatesOf(ctx).map((g) => g.value)
+    for (const g of all) {
+      if (g.supersededBy || (g.version && releaseTags(ctx).has(versionKey(g.version)))) continue
+      const own = ctx.repo.items.filter((i) => onGates(i).includes(g.name))
+      if (!own.length || own.some((i) => isOpen(ctx, i))) continue
+      if (!(await g.evaluate(ctx)).holds) continue
+      const open: string[] = []
+      for (const b of all) {
+        if (b.name === g.name || !goalBefore(ctx, b.name, g.name) || (await finished(ctx, b)) || (await b.evaluate(ctx)).holds) continue
+        open.push(`${b.title} (${b.name})`)
+      }
+      if (open.length) {
+        out.push({
+          level: "problem",
+          message: `goal ${g.title} (${g.name}) is done while ${open.join(", ")}, which it comes after, ${open.length === 1 ? "is" : "are"} still open`,
+        })
+      }
     }
     return out
   },
@@ -1857,6 +1924,7 @@ export default function gates(options: Record<string, unknown> = {}): Plugin {
     checks: [
       gatedProofIsGated,
       overdue,
+      goalsInOrder,
       coverageCheck(lists),
       dependenciesAcyclic,
       dependenciesWaitOnWork,

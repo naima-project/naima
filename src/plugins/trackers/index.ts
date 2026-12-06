@@ -23,7 +23,9 @@ import {
   type Explanation,
   fieldValue,
   type Finding,
+  gitOrNull,
   isAncestor,
+  isGitRepo,
   isOpen,
   isRetired,
   type Item,
@@ -154,9 +156,23 @@ function readOptions(options: Record<string, unknown>): { commitsRequiredFrom: s
   return { commitsRequiredFrom: v, repositories: r as string[] }
 }
 
+/**
+ * What the trunk is read from: the trunk branch; in a clone made from a work branch, which has no local trunk, the
+ * remote-tracking branch origin's HEAD names, else origin/main or origin/master; null when there is none of them.
+ */
+function trunkRef(ctx: Context): string | null {
+  const t = trunk(ctx.root)
+  if (t) return t
+  const head = gitOrNull(ctx.root, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")?.replace(/^refs\/remotes\//, "")
+  for (const ref of [head, "origin/main", "origin/master"]) {
+    if (ref && gitOrNull(ctx.root, "rev-parse", "--verify", "--quiet", `refs/remotes/${ref}`) !== null) return ref
+  }
+  return null
+}
+
 /** Whether one of `item`'s `commits` is a real commit of the project, reachable from the trunk: read locally, never the network. */
 function hasCommitFromTrunk(ctx: Context, item: Item): boolean {
-  const t = trunk(ctx.root)
+  const t = trunkRef(ctx)
   if (!t) return false
   return (fieldValue(item, COMMITS) ?? []).some((h) => !parseForeign(h) && commitExists(ctx.root, h) && isAncestor(ctx.root, h, t))
 }
@@ -752,18 +768,26 @@ export default function trackers(options: Record<string, unknown> = {}): Plugin 
     name: "closed-names-its-commits",
     says:
       `an item closed on or after ${commitsRequiredFrom} names a commit reachable from the trunk, or one of another repository the project declares (<repository>@<hash>) on that repository's default branch — one that cannot be read, offline, is reported as not checkable, never accepted — unless it was closed with a reason as a review or a decision, or retired`,
-    run: (ctx) =>
-      ctx.repo.items
-        .filter((i) =>
-          i.type === "closed" && (fieldValue(i, CLOSED_ON) ?? "") >= commitsRequiredFrom && !closedWithReason(i) && !isRetired(ctx, i) &&
-          !isGrandfathered(i)
-        )
-        .flatMap((i): Finding[] => {
-          const found = commitFromTrunk(ctx, i, repositories)
-          if (found.ok) return []
-          const why = found.why.length ? `: ${found.why.join("; ")}` : ""
-          return [{ level: "problem", message: `${label(i)} is closed without a commit reachable from the trunk${why}`, item: i }]
-        }),
+    run: (ctx) => {
+      const due = ctx.repo.items.filter((i) =>
+        i.type === "closed" && (fieldValue(i, CLOSED_ON) ?? "") >= commitsRequiredFrom && !closedWithReason(i) && !isRetired(ctx, i) &&
+        !isGrandfathered(i)
+      )
+      // A repository with no trunk to read is one finding, not one for each closed item.
+      if (due.length && isGitRepo(ctx.root) && !trunkRef(ctx)) {
+        return [{
+          level: "problem",
+          message:
+            `this repository has no trunk branch (no main or master, no origin HEAD to follow), so the commits of ${due.length} closed items cannot be checked: create the trunk (git branch main origin/main) or set init.defaultBranch`,
+        }]
+      }
+      return due.flatMap((i): Finding[] => {
+        const found = commitFromTrunk(ctx, i, repositories)
+        if (found.ok) return []
+        const why = found.why.length ? `: ${found.why.join("; ")}` : ""
+        return [{ level: "problem", message: `${label(i)} is closed without a commit reachable from the trunk${why}`, item: i }]
+      })
+    },
   }
   const phrases = readExcusePhrases(options)
   return {

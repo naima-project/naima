@@ -137,6 +137,7 @@ export function trailerHook(back: string, data: string): string {
     "# Every commit names the commit of the other repository it was made with, in a trailer.",
     'legacy="$(git rev-parse --git-common-dir)/hooks/commit-msg"',
     'if [ -x "$legacy" ]; then "$legacy" "$@" || exit $?; fi',
+    ...chainedHookLines("commit-msg", false),
     'top="$(git rev-parse --show-toplevel)" || exit 0',
     `if [ -f "$top/${DATA_FILE}" ]; then other="$top/${back}"; key=${CODE_TRAILER}; else other="$top/${data}"; key=${TRACKER_TRAILER}; fi`,
     'head="$( (unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR; git -C "$other" rev-parse --verify -q HEAD) )" || exit 0',
@@ -148,6 +149,35 @@ export function trailerHook(back: string, data: string): string {
 
 /** The hooks directory in the data directory, which core.hooksPath of both repositories names. */
 export const HOOKS_DIR = "hooks"
+
+/**
+ * The file in the data directory's hooks that names the folder core.hooksPath named before Naima's was set, from the
+ * project's root (or absolute): the project's own committed hooks, which every hook Naima writes runs too.
+ */
+export const CHAIN_FILE = "chained-hooks-path"
+
+/** The folder the project's own hooks are in, as recorded by `pointHooksPath`; null when none is. */
+export function chainedHooksPath(data: string): string | null {
+  try {
+    return readFileSync(join(data, HOOKS_DIR, CHAIN_FILE), "utf8").trim() || null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The shell lines that run the hook `name` of the chained folder (the one CHAIN_FILE names, from the project's root
+ * unless absolute) before the rest of a hook Naima writes, with the same arguments and, when `stdin`, the hook's
+ * input held in `$input`; a failing hook ends the hook with its code. Nothing happens while no folder is chained.
+ */
+export const chainedHookLines = (name: string, stdin: boolean): string[] => [
+  "# The folder core.hooksPath named before Naima's was set is chained: its hook of this name runs too, with the same lines.",
+  `chained="$(cat "$(dirname "$0")/${CHAIN_FILE}" 2>/dev/null)"`,
+  'if [ -n "$chained" ]; then',
+  '  case "$chained" in /*) ;; *) chained="$(git rev-parse --show-toplevel)/$chained" ;; esac',
+  `  if [ -x "$chained/${name}" ]; then ${stdin ? `printf '%s\\n' "$input" | ` : ""}"$chained/${name}" "$@" || exit $?; fi`,
+  "fi",
+]
 
 /**
  * Write the trailer hook into the data directory and point core.hooksPath of
@@ -201,27 +231,39 @@ export function naimaHooks(data: string): string[] {
 }
 
 /**
- * Point core.hooksPath of the code repository at the data directory's hooks where it is unset: a fresh clone has
- * the hook files, committed, and not the setting, which git keeps per clone. A core.hooksPath set elsewhere is left
- * alone, and said; one a clone turned off with `naima hooks uninstall` is left unset. Returns what it did, a line each.
+ * Point core.hooksPath of the code repository at the data directory's hooks: where it is unset, because a fresh clone
+ * has the hook files, committed, and not the setting, which git keeps per clone; and where it names another folder of
+ * the project's own hooks, which is recorded in the data directory's hooks (CHAIN_FILE, committed) so that every hook
+ * of Naima's runs that folder's hook of the same name too, and no hook stops running. A clone turned off with
+ * `naima hooks uninstall` is left as it is. With `quietWhenSet`, a setting elsewhere is left alone and unsaid: a
+ * submodule's. Returns what it did, a line each.
  */
 export function pointHooksPath(root: string, data: string, opts: { quietWhenSet?: boolean } = {}): string[] {
   const path = `${relativePosix(root, data)}/${HOOKS_DIR}`
   const set = gitOrNull(root, "config", "--get", "core.hooksPath")
   if (set === path) return []
-  if (set) return opts.quietWhenSet ? [] : [`core.hooksPath of the code repository is ${set}, not ${path}: Naima's git hooks are not run there`]
   if (gitOrNull(root, "config", "--get", HOOKS_OFF_KEY) === "off") return []
+  if (set && opts.quietWhenSet) return []
   // Every hook of the clone's own directory keeps running: a stub of each name Naima does not write calls it.
   writeDelegates(data)
+  const chain = set ? chainFolder(root, set) : null
+  if (chain !== null && chainedHooksPath(data) !== chain) {
+    writeFileAtomic(join(data, HOOKS_DIR, CHAIN_FILE), `${chain}\n`)
+  }
   const r = runGit(root, ["config", "core.hooksPath", path])
   if (!r.ok) return [`core.hooksPath could not be set to ${path}: ${gitReason(r)}`]
   const own = naimaHooks(data).filter((n) => !isDelegate(data, n))
   return [
-    `core.hooksPath is ${path} now, for this clone and every worktree of it: git runs the project's hooks (${
+    `core.hooksPath ${set ? `was ${set}, and ` : ""}is ${path} now, for this clone and every worktree of it: git runs the project's hooks (${
       own.join(", ") || "none yet"
-    }), and every hook of the clone's own still runs — naima hooks uninstall undoes it`,
+    }), and every hook of the clone's own${
+      chain ? ` and of ${chain}, recorded in ${path}/${CHAIN_FILE} for you to commit,` : ""
+    } still runs — naima hooks uninstall undoes it`,
   ]
 }
+
+/** `set` as the chain file records it: from the project's root, as git reads a relative core.hooksPath; `~` is not followed. */
+const chainFolder = (_root: string, set: string): string => set.replace(/\/+$/, "")
 
 /** The submodules checked out in `root`, by path from it. */
 export function checkedOutSubmodules(root: string): string[] {
@@ -272,14 +314,29 @@ export const GIT_HOOKS: readonly string[] = [
 
 export const DELEGATE_MARK = "# Written by Naima to delegate"
 
-/** The stub for hook `name`: the clone's own hook of that name, when it exists and is executable, with the same arguments, input and exit code. */
+/**
+ * The stub for hook `name`: the clone's own hook of that name, when it exists and is executable, and then the chained
+ * folder's (CHAIN_FILE), with the same arguments, input and exit code; one alone takes the process over.
+ */
 export const delegateHook = (name: string): string =>
   [
     "#!/bin/sh",
     `${DELEGATE_MARK}: core.hooksPath names this folder, so the clone's own ${name} runs from here.`,
     `own="$(git rev-parse --git-common-dir)/hooks/${name}"`,
-    '[ -x "$own" ] || exit 0',
-    'exec "$own" "$@"',
+    '[ -x "$own" ] || own=',
+    `chained="$(cat "$(dirname "$0")/${CHAIN_FILE}" 2>/dev/null)"`,
+    'if [ -n "$chained" ]; then',
+    '  case "$chained" in /*) ;; *) chained="$(git rev-parse --show-toplevel)/$chained" ;; esac',
+    `  chained="$chained/${name}"`,
+    '  [ -x "$chained" ] || chained=',
+    "fi",
+    '[ -n "$own$chained" ] || exit 0',
+    '[ -n "$chained" ] || exec "$own" "$@"',
+    '[ -n "$own" ] || exec "$chained" "$@"',
+    "input=$(cat)",
+    `printf '%s\\n' "$input" | "$own" "$@" || exit $?`,
+    `printf '%s\\n' "$input" | "$chained" "$@"`,
+    "exit $?",
     "",
   ].join("\n")
 
@@ -305,7 +362,8 @@ export function writeDelegates(data: string): string[] {
   const out: string[] = []
   for (const name of GIT_HOOKS) {
     const file = join(data, HOOKS_DIR, name)
-    if (existsSync(file)) continue
+    // A stub of an older Naima is rewritten, so that it chains too; a hook that is not a stub is never touched.
+    if (existsSync(file) && (!isDelegate(data, name) || readFileSync(file, "utf8") === delegateHook(name))) continue
     writeFileAtomic(file, delegateHook(name))
     try {
       chmodSync(file, 0o755)

@@ -2534,7 +2534,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
       // A fresh clone has the project's git hooks, committed, and not core.hooksPath, which git keeps per clone.
       // So has each submodule it checked out: the product's pushes from a worktree are read for private infrastructure like the rest.
       if (naimaHooks(place.data).length) {
-        for (const line of [...pointHooksPath(place.root, place.data, { quietWhenSet: true }), ...pointSubmoduleHooksPaths(place.root, place.data)]) {
+        for (const line of [...pointHooksPath(place.root, place.data), ...pointSubmoduleHooksPaths(place.root, place.data)]) {
           io.err(`naima: ${line}`)
         }
       }

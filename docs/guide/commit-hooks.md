@@ -68,8 +68,8 @@ rules' paths, and then runs `naima check --staged`. Any problem it finds stops t
 
 - `git commit --no-verify` skips the hook. Say why in the commit message.
 - A hook already in `.git/hooks/pre-commit` still runs, first.
-- If `core.hooksPath` already names another directory, `install` refuses, because those hooks would stop running. `--force` points it at Naima's directory anyway.
-- `naima hooks uninstall` unsets `core.hooksPath` when it names Naima's directory, and leaves anything else alone.
+- If `core.hooksPath` already names another directory, `install` refuses. `--force` points it at Naima's directory and records the other directory in `chained-hooks-path` there, so that every hook Naima writes runs the other directory's hook of the same name too, and none stops running. Commit that file with the rest.
+- `naima hooks uninstall` gives `core.hooksPath` back to the recorded directory, or unsets it when none is recorded, when it names Naima's directory, and leaves anything else alone.
 - After changing the rules, run `naima hooks install` again. The hook-current check fails while the committed hook watches different paths from the rules.
 
 ## The trunk guard

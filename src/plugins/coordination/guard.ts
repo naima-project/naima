@@ -34,6 +34,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import {
   bool,
+  chainedHookLines,
   checkedOutSubmodules,
   CLI_TRAILER,
   type Command,
@@ -174,6 +175,7 @@ export function guardHook(
     "# A hook the clone had before core.hooksPath pointed here still runs, first, with the same lines.",
     `legacy="$(git rev-parse --git-common-dir)/hooks/${GUARD_HOOK}"`,
     `if [ -x "$legacy" ]; then printf '%s\\n' "$input" | "$legacy" "$@" || exit $?; fi`,
+    ...chainedHookLines(GUARD_HOOK, true),
     '[ "$1" = prepared ] || exit 0',
     "old=",
     "new=",
@@ -224,6 +226,7 @@ export function pushHook(command: string, opts: { launcher?: string; committed?:
     "# A hook the clone had before core.hooksPath pointed here still runs, first, with the same lines.",
     `legacy="$(git rev-parse --git-common-dir)/hooks/${PUSH_HOOK}"`,
     `if [ -x "$legacy" ]; then printf '%s\\n' "$input" | "$legacy" "$@" || exit $?; fi`,
+    ...chainedHookLines(PUSH_HOOK, true),
     'repo="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0',
     "set --",
     "while read -r lref lsha rref rsha; do",
@@ -273,6 +276,7 @@ function trackerGuardHook(trunkName: string, command: string, tracker: TrackerSi
     "# A hook the clone had before core.hooksPath pointed here still runs, first, with the same lines.",
     `legacy="$(git rev-parse --git-common-dir)/hooks/${GUARD_HOOK}"`,
     `if [ -x "$legacy" ]; then printf '%s\\n' "$input" | "$legacy" "$@" || exit $?; fi`,
+    ...chainedHookLines(GUARD_HOOK, true),
     '[ "$1" = prepared ] || exit 0',
     'top="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0',
     `guarded=${quote(`refs/heads/${trunkName}`)}`,

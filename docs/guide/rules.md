@@ -657,7 +657,7 @@ directory, with git's `core.hooksPath` pointed at it. git keeps that setting per
 `naima hello`), which says so in one line. The hook lets a move of the trunk through only if every commit it adds to the first-parent line is one the check
 accepts (a marker, the record `naima land` makes after it, a commit that only adds to the tracker data or only closes items, or `naima init`'s commit), or if
 it only turns the guard on or off, adopts a tip that `origin` already holds, rewinds, or creates or deletes a branch. Anything else is refused with one line
-that says to open an item and land it. The clone's own hooks in `.git/hooks` keep running, and a `core.hooksPath` already set elsewhere is left alone.
+that says to open an item and land it. The clone's own hooks in `.git/hooks` keep running. A `core.hooksPath` already set to a folder of the project's own hooks is recorded in `chained-hooks-path` in that `hooks/` folder, which is committed, and Naima's hooks run that folder's hook of the same name too, so the project's hooks keep running with the guard on.
 
 The owner, and only the owner, lets a commit through once by giving it a reason:
 

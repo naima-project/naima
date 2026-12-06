@@ -19,6 +19,8 @@ import { chmodSync, existsSync, readFileSync } from "node:fs"
 import { dirname, isAbsolute, join, relative } from "node:path"
 import {
   bool,
+  chainedHookLines,
+  chainedHooksPath,
   type Check,
   type Command,
   type Context,
@@ -38,6 +40,7 @@ import {
   parse,
   type Plugin,
   type PluginOptions,
+  pointHooksPath,
   posixRelative,
   runGit,
   stagedChanges,
@@ -340,6 +343,7 @@ export function preCommit(ctx: Context, opts: HooksOptions): string {
     "# A hook the clone had before core.hooksPath pointed here still runs, first.",
     'legacy="$(git rev-parse --git-common-dir)/hooks/pre-commit"',
     'if [ -x "$legacy" ]; then "$legacy" "$@" || exit $?; fi',
+    ...chainedHookLines("pre-commit", false),
     "",
     ...(ctx.sibling
       ? [
@@ -369,12 +373,14 @@ function install(ctx: Context, opts: HooksOptions, force: boolean): number {
   const mine = hooksPath(ctx)
   const set = currentHooksPath(ctx)
   if (set && set !== mine && !force) {
-    throw new Error(`core.hooksPath is already ${set}, which is not Naima's: its hooks would stop running — --force points it at ${mine} anyway`)
+    throw new Error(`core.hooksPath is already ${set}, which is not Naima's — --force points it at ${mine} and runs the hooks there too`)
   }
   const file = hookFile(ctx)
   writeFileAtomic(file, preCommit(ctx, opts))
   chmodSync(file, 0o755)
-  if (set !== mine) {
+  // The folder it replaces is chained: its hooks keep running, and uninstall gives it back.
+  if (set && set !== mine) { for (const line of pointHooksPath(ctx.root, ctx.trackerRoot)) ctx.out(line) }
+  else if (set !== mine) {
     const r = runGit(ctx.root, ["config", "core.hooksPath", mine])
     if (!r.ok) throw new Error(`git config core.hooksPath: ${gitReason(r)}`)
   }
@@ -392,11 +398,19 @@ function uninstall(ctx: Context): number {
     ctx.out(set ? `core.hooksPath is ${set}, not Naima's: left as it is` : "core.hooksPath is not set: nothing to undo")
     return 0
   }
-  const r = runGit(ctx.root, ["config", "--unset", "core.hooksPath"])
-  if (!r.ok) throw new Error(`git config --unset core.hooksPath: ${gitReason(r)}`)
+  // The folder the project's own hooks were in when Naima's was set: given back, so that none stops running.
+  const chained = chainedHooksPath(ctx.trackerRoot)
+  const r = chained ? runGit(ctx.root, ["config", "core.hooksPath", chained]) : runGit(ctx.root, ["config", "--unset", "core.hooksPath"])
+  if (!r.ok) throw new Error(`git config core.hooksPath: ${gitReason(r)}`)
   // Remembered for this clone, so that a launched run does not point it back.
   runGit(ctx.root, ["config", HOOKS_OFF_KEY, "off"])
-  ctx.out(`core.hooksPath unset: git runs the clone's own hooks again; ${fromRoot(ctx, hookFile(ctx))} is left for the other clones`)
+  ctx.out(
+    chained
+      ? `core.hooksPath is ${chained} again, as it was before Naima's: git runs those hooks and the clone's own; ${
+        fromRoot(ctx, hookFile(ctx))
+      } is left for the other clones`
+      : `core.hooksPath unset: git runs the clone's own hooks again; ${fromRoot(ctx, hookFile(ctx))} is left for the other clones`,
+  )
   return 0
 }
 
@@ -446,9 +460,12 @@ export default function hooks(options: PluginOptions = {}): Plugin {
     says:
       "the pre-commit hook and the companion rules it holds: list them, install the hook — tracked in the data directory, named by core.hooksPath once per clone — or uninstall it",
     enforces:
-      "the installed pre-commit hook runs the staged checks and the companion rules before every commit; install refuses to take over a core.hooksPath that is not Naima's unless --force",
+      "the installed pre-commit hook runs the staged checks and the companion rules before every commit; install refuses to take over a core.hooksPath that is not Naima's unless --force, which records the folder it names so that its hooks keep running, and uninstall gives it back",
     usage: "hooks [list] | hooks install [--force] | hooks uninstall",
-    options: [{ name: "--force", says: "install even when core.hooksPath already names another directory, whose hooks then stop running" }],
+    options: [{
+      name: "--force",
+      says: "install even when core.hooksPath already names another directory, whose hooks are recorded and keep running after Naima's",
+    }],
     examples: ["hooks", "hooks install", "hooks uninstall"],
     run(args, ctx) {
       const p = parse(args, { force: { type: "boolean" } })

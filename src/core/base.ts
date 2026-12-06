@@ -296,38 +296,46 @@ export function itemData(ctx: Context, item: Item): ItemData {
 const show: Command = {
   name: "show",
   says:
-    "print one item: fields, what the plugins say of it (such as a fix on a development line), links in both directions, attachments, who asked for it and who filed it, each change with the person who ordered it, prose",
+    "print one item, or each of several in turn: fields, what the plugins say of it (such as a fix on a development line), links in both directions, attachments, who asked for it and who filed it, each change with the person who ordered it, prose",
   enforces: "nothing: it only reads",
-  usage: "show <item> [--json]",
+  usage: "show <item>... [--json]",
   options: [{
     name: "--json",
     says:
-      "print the item as JSON: its fields, what the plugins say of it (facts), its links with the other end's title and status and whether it is evidence that proves or refutes, its attachments, its prose, its authors (who asked, who filed), its history (each change with who ordered it) and its comments (its notes with author and date)",
+      "print the item as JSON: its fields, what the plugins say of it (facts), its links with the other end's title and status and whether it is evidence that proves or refutes, its attachments, its prose, its authors (who asked, who filed), its history (each change with who ordered it) and its comments (its notes with author and date); with several items, a list of those",
   }],
-  examples: ["show export-drops", "show bugs/export-drops-alpha-channel", "show export-drops --json"],
+  examples: ["show export-drops", "show bugs/export-drops-alpha-channel", "show export-drops export-keeps", "show export-drops --json"],
   run(args, ctx) {
     const p = parse(args, { json: { type: "boolean" } })
-    const ref = p.positionals[0]
-    if (!ref?.trim()) throw usageError(this)
-    const d = itemData(ctx, resolveHere(ctx, ref))
+    const refs = p.positionals
+    if (!refs.length || refs.some((r) => !r.trim())) throw usageError(this)
+    // Every item is resolved before anything is printed: one that matches nothing refuses the whole call.
+    const all = refs.map((ref) => itemData(ctx, resolveHere(ctx, ref)))
     if (bool(p, "json")) {
-      ctx.out(JSON.stringify(d, null, 2))
+      ctx.out(JSON.stringify(all.length === 1 ? all[0] : all, null, 2))
       return 0
     }
-    ctx.out(`${d.title}\n${d.ref}  ${d.id}  [${d.status}]`)
-    for (const [k, v] of Object.entries(d.fields)) ctx.out(`  ${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
-    for (const f of d.facts) ctx.out(`  ${f}`)
-    for (const l of d.links) ctx.out(`  ${l.says} ${l.ref ? `${l.ref} [${l.status}]` : l.id}${l.implied ? "  (inverse)" : ""}`)
-    if (d.attachments.length) ctx.out(`  attachments: ${d.attachments.join(", ")}`)
-    if (d.authors) ctx.out(`  asked by ${d.authors.askedBy}, filed by ${d.authors.filedBy}`)
-    if (d.history.length) {
-      ctx.out("  changes, and who ordered them:")
-      for (const o of d.history) ctx.out(`    ${orderLine(o)}`)
-    }
-    ctx.out("")
-    ctx.out(d.readme)
+    all.forEach((d, i) => {
+      if (i > 0) ctx.out("\n----\n")
+      printItem(ctx, d)
+    })
     return 0
   },
+}
+
+function printItem(ctx: Context, d: ReturnType<typeof itemData>): void {
+  ctx.out(`${d.title}\n${d.ref}  ${d.id}  [${d.status}]`)
+  for (const [k, v] of Object.entries(d.fields)) ctx.out(`  ${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
+  for (const f of d.facts) ctx.out(`  ${f}`)
+  for (const l of d.links) ctx.out(`  ${l.says} ${l.ref ? `${l.ref} [${l.status}]` : l.id}${l.implied ? "  (inverse)" : ""}`)
+  if (d.attachments.length) ctx.out(`  attachments: ${d.attachments.join(", ")}`)
+  if (d.authors) ctx.out(`  asked by ${d.authors.askedBy}, filed by ${d.authors.filedBy}`)
+  if (d.history.length) {
+    ctx.out("  changes, and who ordered them:")
+    for (const o of d.history) ctx.out(`    ${orderLine(o)}`)
+  }
+  ctx.out("")
+  ctx.out(d.readme)
 }
 
 const waiting: Command = {
