@@ -52,6 +52,7 @@ import {
   saveMeta,
   sendTipWith,
   setFieldValue,
+  sleepSync,
   sshArgs,
   storedLinks,
   str,
@@ -792,7 +793,12 @@ export async function verifyOnHostMany(
     return answers
   }
   const exec = realExec(ctx.root)
-  const sent = sendTipWith(ctx.root, host, tip, exec, undefined, verifyRef)
+  // A link that dropped is waited out, and the progress line says so: a stand-still is not shown as work going on.
+  const waiting = (ms: number) => {
+    progress.note(`waiting for ${host.name}: its link dropped, sending again in ${Math.round(ms / 1000)} s`)
+    sleepSync(ms)
+  }
+  const sent = sendTipWith(ctx.root, host, tip, exec, waiting, verifyRef)
   if (sent) {
     refuse(sent)
     return answers

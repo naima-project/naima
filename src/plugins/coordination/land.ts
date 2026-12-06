@@ -264,12 +264,36 @@ const orderedTrailer = (ctx: Context): string[] => {
 /** The ref a heavy check's commit is pushed to on the landing host, for the time of the check. */
 const landingRef = (run: string): string => `refs/naima/landing/${run}`
 
-/** How long a heavy landing check may run on the landing host, and how long it may stay silent. */
-const HEAVY_BUDGET = "1h"
+/** How long a heavy landing check may run on the landing host unless the project gives its own (`heavyBudgets`), and how long it may stay silent. */
+export const HEAVY_BUDGET = "1h"
 const HEAVY_STALE = "15m"
+
+/**
+ * How long the heavy landing check `name` may run: the coordination option `heavyBudgets` gives a check its own time (`<n>s|m|h|d`),
+ * the branch tip's naima.json first as for landingHost, else HEAVY_BUDGET. A value that is no duration is ignored.
+ */
+export function heavyBudget(ctx: Context, name: string, at?: Context): string {
+  const own = (v: unknown): string | undefined => {
+    const b = v && typeof v === "object" ? (v as Record<string, unknown>)[name] : undefined
+    return typeof b === "string" && /^[1-9]\d*[smhd]$/.test(b) ? b : undefined
+  }
+  if (at) {
+    try {
+      const tip = (JSON.parse(readFileSync(join(at.trackerRoot, DATA_FILE), "utf8")) as { plugins?: Record<string, { options?: Record<string, unknown> }> })
+        .plugins?.["coordination"]?.options?.["heavyBudgets"]
+      if (own(tip)) return own(tip)!
+    } catch {
+      // no readable naima.json at the tip: the configuration naima land runs with decides
+    }
+  }
+  return own((ctx.config.plugins["coordination"]?.options ?? {})["heavyBudgets"]) ?? HEAVY_BUDGET
+}
 
 /** The landingHost value that runs heavy landing checks on this machine, as an unset option does. */
 export const LANDING_HERE = "here"
+
+/** A budget `<n>s|m|h|d` in milliseconds. */
+const heavyBudgetMs = (budget: string): number => Number(budget.slice(0, -1)) * ({ s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[budget.slice(-1)] ?? 1000)
 
 /** The program that runs this Naima, as a command's words: what a heavy landing check run on this machine starts. */
 export function naimaHere(data?: string): string[] {
@@ -288,7 +312,8 @@ export function naimaHere(data?: string): string[] {
  * is the one the branch tip's files name (`at`), else the trunk's. With no long-work plugin, or a named host not
  * declared, it is not run, and it refuses the landing.
  */
-async function heavyCheck(ctx: Context, name: string, landing: Landing, at: Context = ctx): Promise<Found & { where: string }> {
+async function heavyCheck(ctx: Context, name: string, landing: Landing, at: Context = ctx): Promise<Found & { where: string; ended?: string }> {
+  const budget = heavyBudget(ctx, name, at)
   const refusal = (why: string): Found & { where: string } => ({ refused: [why], notCurrent: [], said: [], where: "" })
   const named = landingHost(ctx, at)
   const hostName = named === LANDING_HERE ? undefined : named
@@ -331,12 +356,13 @@ async function heavyCheck(ctx: Context, name: string, landing: Landing, at: Cont
     await clean()
     lines.length = 0
     const started = await run.run(
-      [runName, ...(host ? ["--host", host.name] : []), "--budget-time", HEAVY_BUDGET, "--stale", HEAVY_STALE, "--", ...command],
+      [runName, ...(host ? ["--host", host.name] : []), "--budget-time", budget, "--stale", HEAVY_STALE, "--", ...command],
       quiet,
     )
     if (started !== 0) return refusal(`could not start on ${place}: ${lines.filter(Boolean).pop() ?? `exit ${started}`}`)
     lines.length = 0
-    await wait.run([runName, "--timeout", HEAVY_BUDGET, "--tail", "200", "--json"], quiet)
+    // A little longer than the run's own budget, so that the wait ends on the run's end, which says why, and not just before it.
+    await wait.run([runName, "--timeout", `${Math.ceil(heavyBudgetMs(budget) / 60_000) + 2}m`, "--tail", "200", "--json"], quiet)
     let view: { state?: string; tail?: string[] } = {}
     try {
       view = JSON.parse(lines.join("\n")) as typeof view
@@ -344,6 +370,18 @@ async function heavyCheck(ctx: Context, name: string, landing: Landing, at: Cont
       return refusal(`ran on ${place}, and its run could not be read: ${lines.filter(Boolean).pop() ?? "no answer"}`)
     }
     const verdict = (view.tail ?? []).filter((l) => l.startsWith(LANDING_CHECK_LINE)).pop()
+    if (view.state === "killed") {
+      // It ran, and was ended by its time budget: said as that, not as a check that was not run.
+      return {
+        refused: [
+          `ran on ${place} and was ended by its time budget of ${budget} before it finished, so what it found is not known; the project can give it more (the coordination option heavyBudgets)`,
+        ],
+        notCurrent: [],
+        said: [],
+        where: "",
+        ended: place,
+      }
+    }
     if (view.state !== "succeeded") {
       return refusal(
         `ran on ${place}, and its run ${view.state ?? "could not be read"}: ${(view.tail ?? []).filter(Boolean).pop() ?? "nothing in its log"}`,
@@ -367,7 +405,8 @@ async function heavyCheck(ctx: Context, name: string, landing: Landing, at: Cont
 }
 
 /** The one line a landing check prints: where it ran and what it found, or that it did not run. */
-function checkedLine(name: string, where: string, f: Found): string {
+function checkedLine(name: string, where: string, f: Found & { ended?: string }): string {
+  if (f.ended) return `${name}: ran on ${f.ended} and was ended by its time budget, so the landing is refused`
   if (!where) return `${name}: not run, so the landing is refused`
   const counts = [
     ...(f.refused.length ? [`${f.refused.length} failing`] : []),

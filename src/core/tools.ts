@@ -64,19 +64,23 @@ export const installDirOf = (dir: string, tool: { name: string; version: string 
  * installed on this machine, or null when it is not installed here: no
  * receipt, or no such program. What a plugin uses before PATH.
  */
-export function installedProgram(tool: InstalledToolRef, program: string): string | null {
-  const dir = toolsDir()
+export function installedProgram(tool: InstalledToolRef, program: string, env: Record<string, string | undefined> = process.env): string | null {
   const source = tool.platforms[platformKey()]
-  if (!dir || !source || "unavailable" in source) return null
-  try {
-    const root = installDirOf(dir, tool)
-    if (!existsSync(join(root, RECEIPT))) return null
-    const path = join(root, source.bin ?? "", programFile(program))
-    return existsSync(path) ? path : null
-  } catch {
-    // A command the launcher did not let read the tools directory: nothing is installed, as far as it can see.
-    return null
+  if (!source || "unavailable" in source) return null
+  // NAIMA_TOOLS names a folder of its own, where a host's command may keep what it installs; a tool installed in the user's own
+  // folder (`naima tools install` run without it) is no less installed on this machine, so that folder is looked in after it.
+  const dirs = [toolsDir(env), toolsDir({ ...env, NAIMA_TOOLS: undefined })].filter((d, i, all): d is string => !!d && all.indexOf(d) === i)
+  for (const dir of dirs) {
+    try {
+      const root = installDirOf(dir, tool)
+      if (!existsSync(join(root, RECEIPT))) continue
+      const path = join(root, source.bin ?? "", programFile(program))
+      if (existsSync(path)) return path
+    } catch {
+      // A command the launcher did not let read the tools directory: nothing is installed there, as far as it can see.
+    }
   }
+  return null
 }
 
 /** Where naima-codegen comes from: Naima does not install it (`naima tools` has no package of it). */

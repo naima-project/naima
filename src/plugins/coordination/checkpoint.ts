@@ -28,6 +28,8 @@ import {
   verifyHost,
   writeCheckpoint,
 } from "../../core/api.ts"
+import { existsSync, readdirSync } from "node:fs"
+import { join } from "node:path"
 import { type LandingReport } from "./land.ts"
 import { EMPTY_TREE, landingChecks } from "./land.ts"
 import { fileBug, settle, startRuns, statusLines } from "./checkpoint-runs.ts"
@@ -109,6 +111,13 @@ function refuseOffLine(ctx: Context, gate: string): void {
     `${gate} has a line, ${line}, and a checkpoint checks the checkout it runs in, which is not on it: run naima checkpoint ${gate} in a checkout of the line ` +
       `(git worktree add <folder> ${line}), where its options and properties are`,
   )
+}
+
+/** Whether the project declares metrics and the data holds no record of the tip yet. */
+function metricsToRecord(ctx: Context, tip: string): boolean {
+  if (!ctx.registry.commands.get("metrics") || ctx.registry.contributions("metrics").length === 0) return false
+  const dir = join(ctx.trackerRoot, "metrics")
+  return !(existsSync(dir) && readdirSync(dir).some((f) => f.startsWith(`${tip}-`)))
 }
 
 export const checkpointCommand: Command = {
@@ -212,7 +221,14 @@ export const checkpointCommand: Command = {
       }),
     ]
     const failed = [...findings, ...reusedChecks.flatMap((n) => known.checks.get(n)!.passed ? [] : known.checks.get(n)!.why ?? [`${n}: failed`])]
-    const started = answer.when === "off" ? [] : await startRuns(ctx, tip, suites, verifyHost(ctx), undefined, { verify: !verifyKnown })
+    // The project's metrics are measured and recorded on the host, at the tip: they reach the trunk's data with the checkpoint's own record.
+    const metrics = answer.when !== "off" && metricsToRecord(ctx, tip)
+    if (metrics && !verifyHost(ctx)) {
+      ctx.out(
+        "metrics are not recorded at this checkpoint: it has no host to measure them on (the coordination option verifyHost), and they are never measured on the machine the checkpoint starts from",
+      )
+    }
+    const started = answer.when === "off" ? [] : await startRuns(ctx, tip, suites, verifyHost(ctx), undefined, { verify: !verifyKnown, metrics })
     const carried: CheckpointRun[] = [...reusedRuns, ...(verifyKnown && answer.when !== "off" ? [verifyKnown] : [])].map(({ record, ...r }) => ({
       ...r,
       reused: record,

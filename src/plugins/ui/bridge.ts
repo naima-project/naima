@@ -248,13 +248,13 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     }
   }
   /** A view's data, live, shared with the same read asked again; `from` is the live context, read again when absent. */
-  const live = (view: UiView, params: Record<string, string[]>, from?: Context): Promise<unknown> =>
+  const live = (view: UiView, params: Record<string, string[]>, from?: Context, background = false): Promise<unknown> =>
     kept(`view ${view.name} ${JSON.stringify(params)}`, async () => {
       const here = async () => json((await view.render(params, from ?? momentOf(null))).data)
       if (!opts.pool || (from !== undefined && from !== ctx)) return await here()
       // A worker's answer is plain JSON data already: it is not copied again here.
       try {
-        return await opts.pool.render(view.name, params)
+        return await opts.pool.render(view.name, params, { background })
       } catch (e) {
         if (e instanceof PoolDown) return await here()
         throw e
@@ -454,6 +454,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       const view = opts.views.find((v) => v.name === name)
       if (!view) throw new Error(`no view ${String(args["view"])}`)
       const at = await readAt(args)
+      const background = args["background"] === true
       const sha = at === null ? null : commitOf(ctx, at)
       const params: Record<string, string[]> = {}
       const q = args["query"]
@@ -467,7 +468,10 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       // at that line's tip, so that what a list names always opens; `line` says which line it was read on.
       if (sha === null) {
         try {
-          return (await live(view, params)) as Json
+          // A read the page asks for from its idle pre-read (`background`) waits behind every read a person looks at; the same read asked
+          // again for the screen shown goes ahead.
+          if (!background) opts.pool?.promote(view.name, params)
+          return (await live(view, params, undefined, background)) as Json
         } catch (e) {
           if (name !== "item" || !(e instanceof Error) || !e.message.includes("no item matches")) throw e
           const lines = await viaViews<{ lines?: { gate: string; tip: string }[] }>(ctx, ["line", "list"])
@@ -501,6 +505,8 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
         for (const [k, v] of Object.entries(q)) if (typeof v === "string") query[k] = [v]
       }
       const at = await readAt(args)
+      const background = args["background"] === true
+      if (at === null && !background) opts.pool?.promoteTab(tab.name, { sub, query })
       // Live, a tab is read as a view is: shared with the same read asked again, answered from the views' cache while the
       // project's stamp holds, and rendered off the serving thread, so that a slow tab (the summary takes seconds on a
       // large tracker) holds no other request and no file of the page.
@@ -510,7 +516,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
           : await kept(`tab ${tab.name} ${JSON.stringify({ sub, query })}`, async () => {
             if (opts.pool) {
               try {
-                return await opts.pool.renderTab(tab.name, { sub, query })
+                return await opts.pool.renderTab(tab.name, { sub, query }, { background })
               } catch (e) {
                 if (!(e instanceof PoolDown)) throw e
               }

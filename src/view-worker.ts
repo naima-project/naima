@@ -22,7 +22,7 @@ const project = (): Promise<
 
 askHostsInBackground()
 // The project is opened as the worker starts (the pool may start it before any view is asked), not on the first ask.
-void project().catch(() => {})
+void project().then(() => parentPort!.postMessage({ ready: true }), () => {})
 
 parentPort!.on("message", (ask: Ask) => {
   void (async () => {
