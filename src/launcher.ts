@@ -710,6 +710,18 @@ function existing(path: string): string {
 }
 
 /**
+ * The data beside the launcher as it was started, when that is not the data beside the program it resolves to: a
+ * program folder that is a link to another checkout's (a worktree's naima-tracker/naima linking to its own naima/)
+ * keeps its data in the tracker folder the launcher sits in, not beside the folder the link leads to. Undefined when
+ * both are the same folder, or the launcher's holds no data.
+ */
+export function dataBesideLauncher(own: string, started = resolve(dirname(dirname(fileURLToPath(import.meta.url))))): string | undefined {
+  const data = join(dirname(started), DATA_DIR)
+  if (real(data) === real(join(dirname(own), DATA_DIR)) || !existsSync(join(data, DATA_FILE))) return undefined
+  return data
+}
+
+/**
  * The data of the project `cwd` is in, when it is not the one this launcher's program belongs to and either has no
  * program of its own yet (a fresh clone) or its program is a link to this one; else undefined. A project with a program
  * of its own is served by its own launcher, so another project's launcher run by its path from inside it serves that
@@ -754,7 +766,7 @@ export async function launch(args: string[], cwd: string, resume?: Omit<UiSwitch
   // Run from inside another project that uses Naima and has no program yet — a fresh clone — the
   // launcher serves that project, as if named with --data: the data says where its program goes, and it is cloned.
   const given = parsed.data ?? Deno.env.get("NAIMA_DATA") ?? otherProject(cwd, own) ??
-    (parsed.rest[0] === "stance" && parsed.rest[1] === "adopt" ? worktreeData(cwd, own) : undefined)
+    (parsed.rest[0] === "stance" && parsed.rest[1] === "adopt" ? worktreeData(cwd, own) : undefined) ?? dataBesideLauncher(own)
   const data = findData(cwd, own, given)
   // Named, the data says where its program is; beside the program, the data is the program's own and the parent folder bounds the writes.
   const program = given && existsSync(join(data, DATA_FILE)) ? programOf(data) : own

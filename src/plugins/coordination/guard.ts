@@ -203,7 +203,16 @@ export function guardHook(
       ]
       : []),
     "unset GIT_INDEX_FILE",
-    `exec ${command} guard-check $side "$old" "$new"`,
+    // A program older than the hook does not know --line: the move is refused with that reason, not with a bare "Unknown option".
+    'if [ -n "$side" ]; then',
+    `  out=$(${command} guard-check $side "$old" "$new" 2>&1); rc=$?`,
+    `  case "$out" in`,
+    `    *"Unknown option '--line'"*) echo "naima: a development line cannot move: the program this project runs predates the line guard (guard-check has no --line); run naima update --main, then move the line again" >&2; exit 1 ;;`,
+    "  esac",
+    '  [ -z "$out" ] || printf \'%s\\n\' "$out" >&2',
+    "  exit $rc",
+    "fi",
+    `exec ${command} guard-check "$old" "$new"`,
     "",
   ].join("\n")
 }

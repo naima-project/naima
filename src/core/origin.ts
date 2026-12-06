@@ -118,12 +118,26 @@ export function startSession(root: string, now: Date, given?: string): string | 
   const dirs = gitDirs(root)
   if (!dir || !dirs) return null
   const id = given && SESSION.test(given) ? given : newSessionId(now)
+  // A session that gave the coordinator role up is not made the one this checkout is in: the next command of the session
+  // that holds it, which has no pinned session, would be taken for the retired one and refused as if it had handed over.
+  if (retiredCoordinator(dir, id)) return id
   try {
     writeFileAtomic(join(dir, `current-${keyOf(dirs.own)}.json`), JSON.stringify({ id, started: now.toISOString() }) + "\n")
   } catch {
     return null
   }
   return id
+}
+
+/** Whether the coordinator record the coordination plugin keeps beside the sessions lists `id` as a session that gave the role up. */
+function retiredCoordinator(sessions: string, id: string): boolean {
+  try {
+    const v: unknown = JSON.parse(readFileSync(join(dirname(sessions), "coordinator.json"), "utf8"))
+    const retired = isObject(v) && Array.isArray(v["retired"]) ? v["retired"] : []
+    return retired.some((r) => isObject(r) && r["session"] === id)
+  } catch {
+    return false
+  }
 }
 
 function readSession(path: string): string | undefined {

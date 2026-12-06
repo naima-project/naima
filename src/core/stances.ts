@@ -86,6 +86,117 @@ export function stanceHead(cwd: string, git: string): { commit: string } | { rea
   return { reason: r.ok ? `${git} has no HEAD` : `cannot reach ${git}: ${r.err.split("\n")[0] || "git ls-remote failed"}` }
 }
 
+/**
+ * What a stance's repository says of a pin along the line the pin follows: the branch recorded with it, else the default
+ * branch when that holds the pin, else the branch that does. A commit older than the pin, such as the default branch's
+ * when the pin follows a development line the default has not merged, is never a newer version.
+ */
+export type StanceLine =
+  | { kind: "same"; branch: string; viaDefault: boolean }
+  | { kind: "newer"; commit: string; branch: string; viaDefault: boolean }
+  | { kind: "unknown"; why: string }
+  | { kind: "unreached"; reason: string }
+
+const FULL_HASH = /^[0-9a-f]{40}$/
+
+/** A bare clone of `git` with every branch and no file contents, in a folder of its own under `work`, removed after `use` returns. */
+function withClone<T>(work: string, git: string, use: (dir: string) => T): T | null {
+  mkdirSync(work, { recursive: true })
+  const dir = mkdtempSync(join(work, "stance-line-"))
+  try {
+    if (!runGit(work, ["clone", "--quiet", "--bare", "--filter=blob:none", "--", git, dir]).ok) return null
+    return use(dir)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** Whether the clone holds the commit, fetching it by its hash when it does not (a commit of a branch since deleted). */
+function hasCommit(dir: string, commit: string): boolean {
+  if (runGit(dir, ["cat-file", "-e", `${commit}^{commit}`]).ok) return true
+  runGit(dir, ["fetch", "--quiet", "--filter=blob:none", "origin", commit])
+  return runGit(dir, ["cat-file", "-e", `${commit}^{commit}`]).ok
+}
+
+/** The heads of `git`, by branch name, and the commit its HEAD names; the reason it cannot be read otherwise. */
+function remoteHeads(cwd: string, git: string): { heads: Map<string, string>; head: string; defaultBranch: string | undefined } | { reason: string } {
+  const r = runGit(cwd, ["ls-remote", "--", git, "HEAD", "refs/heads/*"])
+  if (!r.ok) return { reason: `cannot reach ${git}: ${r.err.split("\n")[0] || "git ls-remote failed"}` }
+  const heads = new Map<string, string>()
+  let head = ""
+  for (const line of r.out.split("\n")) {
+    const [sha, ref] = line.split(/\s+/)
+    if (!sha || !FULL_HASH.test(sha)) continue
+    if (ref === "HEAD") head = sha
+    else if (ref?.startsWith("refs/heads/")) heads.set(ref.slice("refs/heads/".length), sha)
+  }
+  if (!head) return { reason: `${git} has no HEAD` }
+  const same = [...heads].filter(([, sha]) => sha === head).map(([name]) => name)
+  return { heads, head, defaultBranch: same.find((n) => n === "main" || n === "master") ?? same[0] }
+}
+
+/** The stance's commit `pin` against its repository along the line it follows (`followed` when recorded). `work` is a folder Naima may write. */
+export function stanceLine(cwd: string, git: string, pin: string, followed: string | undefined, work: string): StanceLine {
+  const r = remoteHeads(cwd, git)
+  if ("reason" in r) return { kind: "unreached", reason: r.reason }
+  const { heads, head, defaultBranch } = r
+  if (!followed && head === pin) return { kind: "same", branch: defaultBranch ?? "HEAD", viaDefault: true }
+  if (followed && !heads.has(followed)) return { kind: "unknown", why: `the branch ${followed}, which the pin follows, is not in ${git}` }
+  if (followed && heads.get(followed) === pin) return { kind: "same", branch: followed, viaDefault: followed === defaultBranch }
+  const found = withClone(work, git, (dir): StanceLine => {
+    if (!hasCommit(dir, pin)) return { kind: "unknown", why: `the pin ${pin.slice(0, 12)} is on no branch of ${git}: no newer version can be told` }
+    const on = runGit(dir, ["for-each-ref", "--contains", pin, "--format=%(refname:short)", "refs/heads"]).out.split("\n").filter(Boolean)
+    const branch = followed ?? (defaultBranch && on.includes(defaultBranch) ? defaultBranch : on[0])
+    if (!branch || !on.includes(branch)) {
+      return {
+        kind: "unknown",
+        why: `the pin ${pin.slice(0, 12)} is on ${followed ? `no part of ${followed}` : "no branch of " + git}: no newer version can be told`,
+      }
+    }
+    const tip = heads.get(branch)!
+    const viaDefault = branch === defaultBranch
+    return tip === pin ? { kind: "same", branch, viaDefault } : { kind: "newer", commit: tip, branch, viaDefault }
+  })
+  return found ?? { kind: "unreached", reason: `cannot reach ${git}: its history could not be cloned` }
+}
+
+/** How a commit stands to the pin: the same, a descendant, an ancestor (older), or neither. */
+export type Standing = "same" | "newer" | "older" | "diverged" | "unknown"
+
+/**
+ * Where `target` is, in the history of `git`, against `pin`; and the full hash `target` names (a hash, an abbreviated
+ * one, a branch or a tag) when it exists there, the reason it cannot be had otherwise.
+ */
+export function stanceStanding(
+  cwd: string,
+  git: string,
+  pin: string | undefined,
+  target: string,
+  work: string,
+): { commit: string; standing: Standing } | { reason: string } {
+  const heads = remoteHeads(cwd, git)
+  if ("reason" in heads) return { reason: heads.reason }
+  const named = heads.heads.get(target) ?? (FULL_HASH.test(target) ? target : undefined)
+  const found = withClone(work, git, (dir): { commit: string; standing: Standing } | { reason: string } => {
+    let commit = named ?? ""
+    if (!commit) {
+      const tag = runGit(dir, ["rev-parse", "--verify", "--quiet", `refs/tags/${target}^{commit}`])
+      const short = /^[0-9a-f]{7,39}$/.test(target) ? runGit(dir, ["rev-parse", "--verify", "--quiet", `${target}^{commit}`]) : null
+      commit = tag.ok ? tag.out.trim() : short?.ok ? short.out.trim() : ""
+    }
+    if (!FULL_HASH.test(commit) || !hasCommit(dir, commit)) {
+      return { reason: `${target} is no commit, branch or tag of ${git}: give a full commit hash, or a branch or tag name` }
+    }
+    if (!pin) return { commit, standing: "unknown" }
+    if (commit === pin) return { commit, standing: "same" }
+    if (!hasCommit(dir, pin)) return { commit, standing: "unknown" }
+    if (runGit(dir, ["merge-base", "--is-ancestor", pin, commit]).ok) return { commit, standing: "newer" }
+    if (runGit(dir, ["merge-base", "--is-ancestor", commit, pin]).ok) return { commit, standing: "older" }
+    return { commit, standing: "diverged" }
+  })
+  return found ?? { reason: `cannot reach ${git}: its history could not be cloned` }
+}
+
 /** A stance's release, as adopt pins it: the commit its verified archive was made from, its version and checksum. */
 export interface StanceRelease {
   commit: string

@@ -573,6 +573,9 @@ export function loosens(m: MetricConfig, to: number): boolean {
 
 export const DIR = "metrics"
 
+/** The line `metrics run --record --emit` ends with: this word, then the record it wrote as JSON. */
+export const RECORD_LINE = "NAIMA-METRICS-RECORD"
+
 /** One run of the gate set, as recorded. */
 export interface MetricRecord {
   /** The suites' runs its numbers come from, by suite: test-runs/<suite>/<file>, run then or reused. */
@@ -1617,12 +1620,17 @@ const metricsCommand: Command = {
       "run: the metrics taken of those asked, each a stage named by its metric; backfill: the commits measured of those to measure; a metric's own command reports nothing while it runs, so the count moves between metrics",
   },
   usage:
-    "metrics [list] | metrics run [name...] [--record] [--force <reason>] | metrics bound <name> <value> [--because <item>] | metrics trend <name> | metrics history [name...] [--json | --csv] [--last <n>] | metrics backfill [name...] [--since <ref>] [--last <n>] [--every <n>] [--again] | metrics plot [name...] [--out <file>] [--html] [--last <n>] [--title <t>] | metrics presets [--json]",
+    "metrics [list] | metrics run [name...] [--record] [--emit] [--force <reason>] | metrics bound <name> <value> [--because <item>] | metrics trend <name> | metrics history [name...] [--json | --csv] [--last <n>] | metrics backfill [name...] [--since <ref>] [--last <n>] [--every <n>] [--again] | metrics plot [name...] [--out <file>] [--html] [--last <n>] [--title <t>] | metrics presets [--json]",
   options: [
     {
       name: "--record",
       says:
         "run: write the numbers, with the commit they measure, to metrics/ in the data directory; each suite's run, per test, to test-runs/, its results handed to the test items that name them",
+    },
+    {
+      name: "--emit",
+      says:
+        "run, with --record: print the record as one last line, NAIMA-METRICS-RECORD followed by its JSON, and exit 0 although a number misses its bound (only a number that could not be taken fails): what a checkpoint reads back from the host that measured, where it writes no record the trunk could commit",
     },
     { name: "--force", says: "run: run the suites again although a recorded run has their inputs, for this reason, which the run records" },
     { name: "--because", says: "bound: the item that says why a bound is loosened — a budget raised, a floor lowered; refused without it" },
@@ -1653,6 +1661,7 @@ const metricsCommand: Command = {
   run(args, ctx) {
     const p = parse(args, {
       record: { type: "boolean" },
+      emit: { type: "boolean" },
       force: { type: "string" },
       because: { type: "string" },
       json: { type: "boolean" },
@@ -1720,6 +1729,7 @@ const metricsCommand: Command = {
         progress.end()
       }
       const { values, errors } = taken
+      let emitted = ""
       const suites = [...(site.suites?.values() ?? [])]
       for (const o of suites) for (const line of suiteLines(ctx, o)) ctx.out(line)
       let failed = 0
@@ -1751,14 +1761,16 @@ const metricsCommand: Command = {
           if (!o.reused) recordSuiteRun(ctx, o, head, dirty, date)
           runs[o.run.suite] = (o.reused ?? o.recorded) as string
         }
-        const file = writeRecord(ctx, {
+        const made: MetricRecord = {
           commit: head,
           dirty,
           at: ctx.now().toISOString(),
           ...(date ? { date } : {}),
           ...(suites.length ? { runs } : {}),
           values,
-        })
+        }
+        const file = writeRecord(ctx, made)
+        emitted = JSON.stringify(made)
         const fresh = suites.filter((o) => o.recorded).map((o) => `${ctx.trackerDir}/${o.recorded}`)
         ctx.out(
           `wrote ${ctx.trackerDir}/${DIR}/${file}${
@@ -1767,6 +1779,10 @@ const metricsCommand: Command = {
         )
         ctx.reload()
         for (const line of attachToItems(ctx, suites)) ctx.out(line)
+      }
+      if (bool(p, "emit") && emitted) {
+        ctx.out(`${RECORD_LINE} ${emitted}`)
+        return Object.values(values).some((v) => v.value === null) ? 1 : 0
       }
       return failed ? 1 : 0
     }

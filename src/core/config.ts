@@ -226,7 +226,8 @@ const COMMIT_HASH = /^[0-9a-f]{40}$/
 /**
  * Why `v` is not where a plugin's code is, or null: a path inside the
  * program; `{ "path", "sha256" }`, a file of the project pinned by its hash;
- * or `{ "git", "commit", "path" }`, a module of a repository pinned by commit.
+ * or `{ "git", "commit", "path" }`, a module of a repository pinned by commit, with the `branch` the pin follows when
+ * that is not the repository's default.
  */
 function sourceShape(v: unknown): string | null {
   const shapes = 'is a path inside the program, { "path", "sha256" } — a file of the project and its hash — or { "git", "commit", "path" }'
@@ -237,7 +238,10 @@ function sourceShape(v: unknown): string | null {
     if (typeof v["path"] !== "string" || !v["path"].trim()) return "path must name a file of the project"
     return typeof v["sha256"] === "string" && SHA256.test(v["sha256"]) ? null : "sha256 must be the file's sha256, 64 hex digits"
   }
-  if (keys === "commit,git,path") {
+  if (keys === "commit,git,path" || keys === "branch,commit,git,path") {
+    if (keys.startsWith("branch") && (typeof v["branch"] !== "string" || !v["branch"].trim())) {
+      return "branch must name the branch of the repository the pin follows"
+    }
     if (typeof v["git"] !== "string" || !v["git"].trim()) return "git must be the URL, or absolute path, of the plugin's repository"
     const refusal = sourceRefusal(v["git"])
     if (refusal) return `git ${refusal}`

@@ -575,7 +575,7 @@ export type Severity = "off" | "note" | "problem"
  * it); a file of the project, pinned by its sha256; or a module of a git
  * repository, pinned by commit and fetched into the tracker folder.
  */
-export type PluginSource = string | { path: string; sha256: string } | { git: string; commit: string; path: string }
+export type PluginSource = string | { path: string; sha256: string } | { git: string; commit: string; path: string; branch?: string }
 
 /** One entry of naima.json's `plugins` table: how the project configures the plugin of that name. */
 export interface PluginConfig {
