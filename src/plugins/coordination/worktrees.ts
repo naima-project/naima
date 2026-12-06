@@ -4,7 +4,7 @@
 // write claims are in ./index.ts.
 
 import { existsSync, realpathSync } from "node:fs"
-import { basename, dirname, resolve, win32 } from "node:path"
+import { basename, dirname, join, resolve, win32 } from "node:path"
 import { type CheckOptions, type Finding, gitOrNull, gitReason, isGitRepo, mustGit, runGit, trunk, type Worktree, worktrees } from "../../core/api.ts"
 
 /** The plugin's options that shape the scheme. */
@@ -310,7 +310,12 @@ export function policyFindings(
       }
       out.push({ level: "problem", message: `worktree ${w.path} is outside ${dir}: a worktree is ${dir}/<what>, on <who>/<what> (naima open)` })
     } else if (basename(w.path) !== last) {
-      out.push({ level: "problem", message: `worktree ${w.path} is on ${w.branch}: its folder must be named ${last}, the branch's last segment` })
+      out.push({
+        level: "problem",
+        message: `worktree ${w.path} is on ${w.branch}: its folder must be named ${last}, the branch's last segment: git worktree move ${w.path} ${
+          join(dir, last)
+        } renames it, or git -C ${w.path} switch --detach leaves the folder for what it was made for and naima open --name ${last} gives the branch its own`,
+      })
     }
     if (held) continue
     const level = w.self || options.allWorktrees ? (n ? "problem" : "note") : "note"

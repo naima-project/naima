@@ -1,0 +1,5 @@
+<<<<<<<< HEAD:ui/dist/assets/preview-XFOnPLQJ.js
+import{q as e}from"./runtime-Bi5JbOE1.js";import{C as t,Kr as n,a as r,c as i,di as a,i as o}from"./core-DJmwjvPc.js";var s=fetch(new URL(new URL(`fixture-Dl9Tx5Yo.json`,import.meta.url).href,``+import.meta.url)).then(e=>e.json()),{handlers:c}=r({views:()=>s,metro:async()=>await(await fetch(new URL(new URL(`metro-fixture-Dh3jsh-x.json`,import.meta.url).href,``+import.meta.url))).json()});e(i,{target:document.getElementById(`app`),context:a(t(n(c,o)))});
+========
+import{q as e}from"./runtime-Bi5JbOE1.js";import{C as t,Kr as n,a as r,c as i,fi as a,i as o}from"./core-B-fuJjS0.js";var s=fetch(new URL(new URL(`fixture-Dl9Tx5Yo.json`,import.meta.url).href,``+import.meta.url)).then(e=>e.json()),{handlers:c}=r({views:()=>s,metro:async()=>await(await fetch(new URL(new URL(`metro-fixture-Dh3jsh-x.json`,import.meta.url).href,``+import.meta.url))).json()});e(i,{target:document.getElementById(`app`),context:a(t(n(c,o)))});
+>>>>>>>> origin/main:ui/dist/assets/preview-DxQR730b.js

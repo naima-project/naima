@@ -191,12 +191,14 @@ import {
   STANCE_MODULE,
   STANCE_NAME,
   stanceHead,
+  stanceLine,
   stanceOptions,
   stancePlugin,
   type StanceRegistry,
   stanceRegistry,
   type StanceRelease,
   stanceRelease,
+  stanceStanding,
 } from "./stances.ts"
 
 export interface CliOptions extends OpenOptions {
@@ -1505,7 +1507,9 @@ function updateCheck(opts: CliOptions, place: Place, lock: Lock, raw: Record<str
     }),
     async run(signal) {
       const outcome = await sourceCheck(signal)
-      return outcome.ok ? { ...outcome, notices: [...(outcome.notices ?? []), ...stanceNews(place.root, raw).notices] } : outcome
+      return outcome.ok
+        ? { ...outcome, notices: [...(outcome.notices ?? []), ...stanceNews(place.root, raw, join(trackerOf(place.data), STANCES_WORK)).notices] }
+        : outcome
     },
   }
   async function sourceCheck(signal: AbortSignal): Promise<JobOutcome> {
@@ -1523,19 +1527,23 @@ function updateCheck(opts: CliOptions, place: Place, lock: Lock, raw: Record<str
   }
 }
 
-/** What the adopted stances' sources say against their pins: one line each for a newer version, one for those not reached, and the owner's messages, one per stance and version. */
-function stanceNews(root: string, raw: Record<string, unknown>): { lines: string[]; notices: Notice[]; newer: number } {
+/**
+ * What the adopted stances' sources say against their pins, along the line each pin follows: one line each for a newer
+ * version, one for those not reached, and the owner's messages, one per stance and version. A commit older than the
+ * pin is never offered as newer.
+ */
+function stanceNews(root: string, raw: Record<string, unknown>, work: string): { lines: string[]; notices: Notice[]; newer: number } {
   const lines: string[] = []
   const notices: Notice[] = []
   const unreached: string[] = []
   for (const s of adoptedStances(raw)) {
-    const head = stanceHead(root, s.git)
-    if ("reason" in head) unreached.push(s.name)
-    else if (head.commit !== s.commit) {
-      const text = `The stance ${s.name} has a newer version: ${short(s.commit)} → ${short(head.commit)}. ` +
+    const line = stanceLine(root, s.git, s.commit, s.branch, work)
+    if (line.kind === "unreached") unreached.push(s.name)
+    else if (line.kind === "newer") {
+      const text = `The stance ${s.name} has a newer version: ${short(s.commit)} → ${short(line.commit)}${line.viaDefault ? "" : `, on ${line.branch}`}. ` +
         `Read what changed, then naima stance adopt ${s.name} moves the pin to it; nothing moves without the owner's yes.`
       lines.push(text)
-      notices.push({ id: messageId("stance-update", `${s.name}-${short(head.commit)}`), level: "info", text })
+      notices.push({ id: messageId("stance-update", `${s.name}-${short(line.commit)}`), level: "info", text })
     }
   }
   if (unreached.length) {
@@ -1732,7 +1740,9 @@ async function hello(args: string[], opts: CliOptions, place: Located, io: IO): 
   const now = opts.tick?.clock ?? (() => new Date())
   // The session it starts: given, else the tool's own from its hook's input, read only when launched as a hook.
   const hookInput = tool?.sessionOf ? (opts.hookInput ?? (opts.launched ? readHookInput : () => ""))() : ""
-  const session = startSession(place.root, now(), given ?? (hookInput ? tool?.sessionOf?.(hookInput) : undefined))
+  // Failing both, the session this command already runs under (NAIMA_SESSION, which a hook pinned): hello says what the session is, not a new one.
+  const pinned = process.env["NAIMA_SESSION"]
+  const session = startSession(place.root, now(), given ?? (hookInput ? tool?.sessionOf?.(hookInput) : undefined) ?? pinned)
   // Every later command of this session runs under it where the tool lets a hook say so: a successor's hello in the same checkout then cannot be taken for this session.
   if (session && tool?.pinSession && opts.launched) tool.pinSession(process.env, session)
   // The project, and what waits on the owner, read while the update check runs: a section that runs git, such as the
@@ -1790,7 +1800,7 @@ async function hello(args: string[], opts: CliOptions, place: Located, io: IO): 
     }
   }
   if (policy !== "off") {
-    const stances = stanceNews(place.root, raw)
+    const stances = stanceNews(place.root, raw, join(trackerOf(place.data), STANCES_WORK))
     lines.push(...stances.lines)
     if (stances.newer) waits = true
   }
@@ -2240,12 +2250,18 @@ function commandHelp(cmd: Omit<Command, "run">, io: IO): number {
 }
 
 /** The stances naima.json's plugins table has adopted: each entry named stance-<name> pinned from git. */
-function adoptedStances(raw: Record<string, unknown>): { name: string; plugin: string; git: string; commit: string }[] {
+function adoptedStances(raw: Record<string, unknown>): { name: string; plugin: string; git: string; commit: string; branch?: string }[] {
   const table = (raw["plugins"] as PluginTable | undefined) ?? {}
   return Object.entries(table).flatMap(([plugin, entry]) => {
-    const source = entry?.["source"] as { git?: unknown; commit?: unknown } | undefined
+    const source = entry?.["source"] as { git?: unknown; commit?: unknown; branch?: unknown } | undefined
     if (!plugin.startsWith("stance-") || typeof source?.git !== "string" || typeof source.commit !== "string") return []
-    return [{ name: plugin.slice("stance-".length), plugin, git: source.git, commit: source.commit }]
+    return [{
+      name: plugin.slice("stance-".length),
+      plugin,
+      git: source.git,
+      commit: source.commit,
+      ...(typeof source.branch === "string" ? { branch: source.branch } : {}),
+    }]
   })
 }
 
@@ -2285,12 +2301,14 @@ async function stanceCommand(args: string[], opts: CliOptions, place: Place, io:
     const adopted = adoptedStances(readRaw(place.data))
     if (!adopted.length) io.out("no stance adopted — naima stances lists those available")
     for (const s of adopted) {
-      const head = stanceHead(place.root, s.git)
-      const said = "reason" in head
-        ? head.reason
-        : head.commit === s.commit
-        ? "up to date"
-        : `a newer commit ${short(head.commit)} — naima stance adopt ${s.name} moves the pin to it`
+      const line = stanceLine(place.root, s.git, s.commit, s.branch, join(trackerOf(place.data), STANCES_WORK))
+      const said = line.kind === "unreached"
+        ? line.reason
+        : line.kind === "unknown"
+        ? line.why
+        : line.kind === "same"
+        ? line.viaDefault ? "up to date" : `up to date on ${line.branch}`
+        : `a newer commit ${short(line.commit)}${line.viaDefault ? "" : ` on ${line.branch}`} — naima stance adopt ${s.name} moves the pin to it`
       io.out(`${s.name.padEnd(16)} ${short(s.commit)}  ${said}`)
     }
     return 0
@@ -2323,18 +2341,67 @@ async function stanceCommand(args: string[], opts: CliOptions, place: Place, io:
   }
   const registry = opts.stances ?? stanceRegistry()
   const git = registry.url(name)
-  // Its newest release when it publishes releases, the archive downloaded and verified; else its head commit.
-  let released: StanceRelease | null = null
-  try {
-    released = await stanceRelease(place.root, git, releaseDir(trackerOf(place.data)))
-  } catch (e) {
-    if (!(e instanceof NaimaError && e.code === RELEASES_UNREACHABLE)) throw new Error(`stance ${name}: ${message(e)}`)
-    io.err(`naima: ${message(e)} — pinning the head commit of ${git} instead`)
-  }
-  const head = released ? { commit: released.commit } : stanceHead(place.root, git)
-  if ("reason" in head) throw new Error(`stance ${name}: ${head.reason}`)
+  const work = join(trackerOf(place.data), STANCES_WORK)
   const raw = readRaw(place.data)
-  let entry: Record<string, unknown> = { ...pluginEntry(raw, plugin), source: { git, commit: head.commit, path: STANCE_MODULE } }
+  const was = adoptedStances(raw).find((s) => s.name === name)
+  // Where it is pinned is chosen before anything is written: --commit a commit of its repository (a branch or a tag name
+  // too), --branch the line to follow; else the newest release, or the head of the line the pin follows.
+  const chosen = takeTarget(rest)
+  rest.length = 0
+  rest.push(...chosen.rest)
+  let target: string | undefined
+  let follow: string | undefined = chosen.branch ?? (chosen.commit ? undefined : was?.branch)
+  let released: StanceRelease | null = null
+  if (chosen.commit) {
+    const at = stanceStanding(place.root, git, was?.commit, chosen.commit, work)
+    if ("reason" in at) throw new Error(`stance ${name} not adopted, ${DATA_FILE} untouched: ${at.reason}`)
+    target = at.commit
+  } else if (follow) {
+    const at = stanceStanding(place.root, git, was?.commit, follow, work)
+    if ("reason" in at) throw new Error(`stance ${name} not adopted, ${DATA_FILE} untouched: ${at.reason}`)
+    target = at.commit
+  } else {
+    // Its newest release when it publishes releases, the archive downloaded and verified.
+    try {
+      released = await stanceRelease(place.root, git, releaseDir(trackerOf(place.data)))
+    } catch (e) {
+      if (!(e instanceof NaimaError && e.code === RELEASES_UNREACHABLE)) throw new Error(`stance ${name}: ${message(e)}`)
+      io.err(`naima: ${message(e)} — pinning the head of ${git} instead`)
+    }
+    if (released) target = released.commit
+    else if (was) {
+      // Along the line the pin follows, not the default branch's head, which a development line may have left behind.
+      const line = stanceLine(place.root, git, was.commit, undefined, work)
+      if (line.kind === "unreached") throw new Error(`stance ${name}: ${line.reason}`)
+      if (line.kind === "unknown") throw new Error(`stance ${name} not adopted, ${DATA_FILE} untouched: ${line.why} — give --commit <hash> or --branch <name>`)
+      target = line.kind === "newer" ? line.commit : was.commit
+      if (!line.viaDefault) follow = line.branch
+    } else {
+      const head = stanceHead(place.root, git)
+      if ("reason" in head) throw new Error(`stance ${name}: ${head.reason}`)
+      target = head.commit
+    }
+  }
+  if (was && target !== was.commit) {
+    const at = stanceStanding(place.root, git, was.commit, target, work)
+    if (!("reason" in at) && (at.standing === "older" || at.standing === "diverged") && !chosen.commit) {
+      throw new Error(
+        `stance ${name} not adopted, ${DATA_FILE} untouched: ${short(target)} is ${
+          at.standing === "older" ? "older than the pin" : "not a descendant of the pin"
+        } ${
+          short(was.commit)
+        }, and the pin is not moved backwards by itself — --branch <name> follows a line the pin is on, --commit <hash> moves it there on purpose`,
+      )
+    }
+    if (!("reason" in at) && at.standing === "older") {
+      io.err(`naima: moving the pin of ${name} back, from ${short(was.commit)} to ${short(target)}, as --commit says`)
+    }
+  }
+  const head = { commit: target }
+  let entry: Record<string, unknown> = {
+    ...pluginEntry(raw, plugin),
+    source: { git, commit: head.commit, path: STANCE_MODULE, ...(follow ? { branch: follow } : {}) },
+  }
   writeValidatedRaw(place.data, withPluginEntry(raw, plugin, entry, false))
   let ctx: Context
   let passed: string[] = rest
@@ -2388,7 +2455,29 @@ async function stanceCommand(args: string[], opts: CliOptions, place: Place, io:
   }
   const folder = resolve(place.root, where) === resolve(place.root) ? "the project's root" : `${posixRelative(place.root, resolve(place.root, where))}/`
   io.out(`running its adoption, which writes in ${folder} (${place.root}): naima ${plugin} ${STANCE_ADOPT}${passed.length ? ` ${passed.join(" ")}` : ""}`)
-  return await hook.run([STANCE_ADOPT, ...passed], ctx)
+  const code = await hook.run([STANCE_ADOPT, ...passed], ctx)
+  // The pin moves only once the copy has succeeded: an adoption that stops, on a conflict or an error, leaves it where it was.
+  if (code !== 0) {
+    writeRaw(place.data, raw)
+    io.err(`naima: stance ${name}'s adoption stopped (exit ${code}): the pin in ${DATA_FILE} is put back as it was${was ? `, at ${short(was.commit)}` : ""}`)
+  }
+  return code
+}
+
+/** `--commit <hash>` and `--branch <name>` (or with =) taken out of the arguments of stance adopt; the others, in order, with them. */
+function takeTarget(args: readonly string[]): { commit?: string; branch?: string; rest: string[] } {
+  const out: { commit?: string; branch?: string; rest: string[] } = { rest: [] }
+  for (let i = 0; i < args.length; i++) {
+    const m = /^--(commit|branch)(?:=(.*))?$/.exec(args[i]!)
+    if (!m) {
+      out.rest.push(args[i]!)
+      continue
+    }
+    const value = m[2] ?? args[++i]
+    if (!value || value.startsWith("--")) throw new Error(`--${m[1]} needs a value`)
+    out[m[1] as "commit" | "branch"] = value
+  }
+  return out
 }
 
 /**
