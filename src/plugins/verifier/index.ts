@@ -52,6 +52,7 @@ import {
   saveMeta,
   sendTipWith,
   setFieldValue,
+  sleepSync,
   sshArgs,
   storedLinks,
   str,
@@ -759,7 +760,12 @@ export async function verifyOnHost(ctx: Context, host: Host, item: Item, progres
   const tip = gitOrNull(ctx.root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
   if (!tip) throw new Error(`${label(item)}: this checkout has no commit to send to ${host.name}; nothing was written`)
   const exec = realExec(ctx.root)
-  const sent = sendTipWith(ctx.root, host, tip, exec, undefined, verifyRef)
+  // A link that dropped is waited out, and the progress line says so: a stand-still is not shown as work going on.
+  const waiting = (ms: number) => {
+    progress.note(`waiting for ${host.name}: its link dropped, sending again in ${Math.round(ms / 1000)} s`)
+    sleepSync(ms)
+  }
+  const sent = sendTipWith(ctx.root, host, tip, exec, waiting, verifyRef)
   if (sent) throw new Error(`${label(item)}: ${sent}; nothing was written`)
   try {
     return await verifyThere(ctx, host, item, progress, opts, verifyRef(tip))
