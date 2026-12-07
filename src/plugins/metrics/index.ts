@@ -94,6 +94,7 @@ import {
   STATISTICS,
   workingTreeSource,
 } from "./code.ts"
+import { checkpointRunsDir, siblingRuns, siblingTrees } from "../../core/checkpoint-trees.ts"
 import { builtinFormats, type TestFormat } from "./formats.ts"
 import { htmlReport, plotSvg, REPORT_CSS, selectionPage, type Series } from "./plot.ts"
 import { PRESETS, type Reference, SUITE_PRESETS } from "./presets.ts"
@@ -803,31 +804,42 @@ function commitIn(path: string): string | undefined {
  */
 export function fileSites(root: string, file: string): string[] {
   const own = resolve(root, file)
-  const m = /^(.+-checkpoint)(?:-[^\\/]+)?$/.exec(basename(root))
-  if (!m || file.startsWith("..")) return [own]
-  const parent = dirname(root)
-  let names: string[] = []
-  try {
-    names = readdirSync(parent).filter((n) => n === m[1] || n.startsWith(`${m[1]}-`))
-  } catch {
-    // the folder beside is unreadable: only the tree's own
-  }
-  return [own, ...names.map((n) => join(parent, n, file)).filter((p) => p !== own)]
+  if (file.startsWith("..")) return [own]
+  return [own, ...siblingTrees(root).map((t) => join(t, file)).filter((p) => p !== own)]
+}
+
+/**
+ * Why a file that is not there yet will never be, or none while a run of the checkpoint that may still write it is running: the
+ * other runs of the checkpoint at `root`, as the records in `runs` say. There is none when no other run exists, and every one has
+ * ended when none of them wrote it; the failed ones are named.
+ */
+export function wontBeWritten(root: string, runs: string, file: string): string | undefined {
+  const others = siblingRuns(root, runs)
+  if (others.some((r) => r.state === "running")) return undefined
+  if (!others.length) return `no other run of this checkpoint exists to write ${file}`
+  const failed = others.filter((r) => r.state === "failed")
+  return failed.length
+    ? `${failed.map((r) => `${r.run} failed (${r.why})`).join(", ")} and no run of this checkpoint is left to write ${file}`
+    : `every other run of this checkpoint has ended and none wrote ${file} of this commit`
 }
 
 /**
  * Wait up to `ms` for a file of `sites` to exist and, when it names a commit, to be that of the tree at `root`: a file the suite of the
- * same checkpoint writes is read after that suite, never from the run of an earlier commit. The path of the file that is ready, or none
- * when the time ran out. Says on standard error every 30 s that it waits, so the guard that ends a silent command does not end the metrics run.
+ * same checkpoint writes is read after that suite, never from the run of an earlier commit. The path of the file that is ready, or why
+ * not: the time ran out, or (with `runs`, the records of the checkpoint's runs) no run is left that could write it, which ends the wait
+ * at once. Says on standard error every 30 s that it waits, so the guard that ends a silent command does not end the metrics run.
  */
-function awaitFile(sites: string[], name: string, root: string, ms: number): string | undefined {
+function awaitFile(sites: string[], name: string, root: string, ms: number, runs?: string | null): { path?: string; why?: string } {
   const tip = headCommit(root)
   const ready = (): string | undefined => sites.find((p) => existsSync(p) && (ms === 0 || commitIn(p) === undefined || !tip || commitIn(p) === tip))
   for (const end = Date.now() + ms; !ready() && Date.now() < end;) {
+    const why = runs ? wontBeWritten(root, runs, name) : undefined
+    if (why && !ready()) return { why }
     console.error(`metrics: waiting for ${name}, which the suite writes when it ends`)
-    sleepSync(Math.min(30_000, Math.max(1, end - Date.now())))
+    sleepSync(Math.min(runs ? 5_000 : 30_000, Math.max(1, end - Date.now())))
   }
-  return ready()
+  const path = ready()
+  return path ? { path } : {}
 }
 
 /** A metric's `prepare` and `run`, made once per site: `{tmp}` is a fresh temporary path, the same for both. */
@@ -859,10 +871,12 @@ function runOf(ctx: Context, m: MetricConfig, site: Site): RunOutput & { error?:
     }
     if (m.file !== undefined) {
       const rel = relative(site.root, resolve(site.root, m.file))
-      const path = awaitFile(fileSites(site.root, m.file), m.file, site.root, parseSilence(m.awaits) ?? 0)
+      const folder = basename(ctx.trackerRoot) === "naima-data" ? dirname(ctx.trackerRoot) : ctx.trackerRoot
+      const runs = m.awaits ? checkpointRunsDir(site.root, folder) : null
+      const { path, why } = awaitFile(fileSites(site.root, m.file), m.file, site.root, parseSilence(m.awaits) ?? 0, runs)
       out = path && rel && !rel.startsWith("..")
         ? { exit: 0, stdout: readFileSync(path, "utf8"), stderr: "", seconds: 0 }
-        : { exit: -1, stdout: "", stderr: "", seconds: 0, failed: `no file ${m.file}${m.awaits ? " of this commit" : ""}` }
+        : { exit: -1, stdout: "", stderr: "", seconds: 0, failed: `no file ${m.file}${m.awaits ? " of this commit" : ""}${why ? `: ${why}` : ""}` }
     } else {
       const [program, ...args] = fill(m.run ?? [])
       out = runCommand(program as string, args, site.root, { silenceMs, scratch })

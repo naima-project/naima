@@ -4688,7 +4688,7 @@ Copies the UI stance into the project, says what the project customized and whet
 **Enforces**: Nothing: it copies the stance and reports; the checks hold the rules.
 
 ```sh
-naima naima stance-ui adopt [--mood <name>] [--to <dir>] [--tauri] [--server] [--mcp | --no-mcp] [--force] [--no-scaffold] [--no-install]
+naima naima stance-ui adopt [--mood <name>] [--to <dir>] [--tauri] [--server] [--mcp | --no-mcp] [--own <paths>] [--disown <paths>] [--force] [--scaffold | --no-scaffold] [--no-install]
 naima status
 naima check
 naima hook
@@ -4704,7 +4704,10 @@ naima toolchain [--check]
 | `--server` |  | also copy the Deno bridge server to server/bridge-server.ts |
 | `--mcp` |  | the project's answer to the design-time question whether agents read and act on the app as an MCP server (agent parity): copy the MCP server, the agent endpoint and the generator of the registry of transitions, scaffold the three tools store, transitions and transition, and record the answer |
 | `--no-mcp` |  | record the answer no to that question: none of it is set up |
+| `--own` |  | paths (comma-separated) the project owns on purpose, its desktop shell under its own name, the mood board it chose: updates leave them alone |
+| `--disown` |  | paths (comma-separated) the project takes back from its own: updates copy them again |
 | `--force` |  | overwrite files the project changed since they were copied |
+| `--scaffold` |  | on an update, lay down the files a new project needs (an update never does by itself) |
 | `--no-scaffold` |  | copy the stance only, without the files a new project needs to build, test and run |
 | `--no-install` |  | do not install the project's npm packages (deno install) after the copy |
 | `--platforms` | `every one` | with platforms: the platforms to try |
@@ -4749,6 +4752,10 @@ naima stance-ui toolchain
 | `ui-nav` | every destination of the top bar is shown on a wide window, none is behind a catch-all, and a narrow bar stays usable |
 | `ui-media` | images and frames keep their box and fit their size, long lists skip off-screen work, and the layout shift is under 0.1 |
 | `ui-budget` | on a mid-range phone's profile each screen paints within 2.5 s, blocks under 300 ms and stays within its bytes |
+| `ui-context-menu` | a contextmenu event on every kind of element is prevented: the web view's own menu never opens |
+| `ui-selection` | interface text (labels, buttons, headings, rows) is not selectable outside the places people copy |
+| `ui-native-menu` | the desktop shell sets a designed menu bar of its own, never the framework's default |
+| `ui-app-icon` | one designed icon source, every platform's icon present and made from it, none the placeholder's |
 | `ui-preferences` | forced colours keep an edge on controls, more contrast reaches 7:1, and translucent surfaces have a reduced-transparency answer |
 
 **Agent hooks**, installed in the agent tool's settings by `naima init`, `naima update` and `naima stance adopt`
@@ -4798,8 +4805,12 @@ naima stance-ui toolchain
 | `ui-machines-composed-and-modelled-first` | Machines are composed of simpler ones, and modelled first | everyone | should |  | `agent` |  |
 | `ui-media-and-performance` | Media is responsive and keeps its box, long lists skip off-screen work, and each screen keeps a budget on a mid-range phone | everyone | must | `ui-media` | `ui-media` |  |
 | `ui-mood-board-chosen-at-design-time` | The mood board is chosen at design time | everyone | must | `ui-tokens` | `ui-tokens` |  |
+| `ui-native-app-menu` | A desktop app ships a designed native menu bar, never the framework's default | everyone | must | `ui-native-menu` | `ui-native-menu` |  |
 | `ui-navigation-adapts` | The top bar shows every destination on a wide window and stays usable on a phone, with no hidden catch-all | everyone | must | `ui-nav` | `ui-nav` |  |
+| `ui-no-chrome-selection` | Interface text is not selectable; people select only where they copy | everyone | must | `ui-selection` | `ui-selection` |  |
+| `ui-no-default-context-menu` | The web view's own context menu never opens: right click and long press open only the app's own designed menus | everyone | must | `ui-context-menu` | `ui-context-menu` |  |
 | `ui-no-redundant-entry` | Nothing entered is asked for again in the same process | agents | must |  | `agent` |  |
+| `ui-one-app-icon` | One designed icon source makes the icon of every platform | everyone | must | `ui-app-icon` | `ui-app-icon` |  |
 | `ui-one-code-base-six-platforms` | The app runs on six platforms from one code base, and only the platform bridge differs | everyone | must |  | `agent` |  |
 | `ui-one-store-written-by-transitions` | One central store holds every state machine and is written only through their transitions | everyone | must | `ui-svelte-check` | `ui-svelte-check` |  |
 | `ui-overlay-scrollbars` | Scrollbars show only while scrolling: thin overlay scrollbars that fade | everyone | must |  | `agent` |  |

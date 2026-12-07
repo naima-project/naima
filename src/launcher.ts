@@ -52,6 +52,7 @@ import { PROJECTS_ENV, rememberProject, switchTarget, UI_SWITCH, UI_SWITCH_ENV, 
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs"
 import { buildDir, desktopAppDirs, installedApp } from "./plugins/ui/desktop.ts"
 import { commandDir } from "./core/command.ts"
+import { checkpointReads } from "./core/checkpoint-trees.ts"
 import { isProgramName } from "./core/program-name.ts"
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -481,6 +482,8 @@ export function permissions(
     uiFiles?: string[]
     /** The folders outside the project the command may read besides: the agent transcripts naima recover, naima check and naima handover read. */
     hostReads?: string[]
+    /** The other checkouts of a checkpoint and its runs' records, which the metrics run in one of them reads, as the results of the runs it waits for are there. */
+    siblings?: string[]
     /** The temporary folders the command may read besides, each as given and as resolved: describe's, note's, attach's and pass's input files. */
     tempReads?: string[]
     worktrees?: string[]
@@ -534,6 +537,7 @@ export function permissions(
         ...tools,
         ...tick,
         ...hostReads,
+        ...(p.siblings ?? []).filter((x) => !real(x).includes(",")),
       ])
     }${[...temps, ...folder].map((t) => `,${t}`).join("")}`,
     `--allow-write=${
@@ -849,6 +853,7 @@ export async function launch(args: string[], cwd: string, resume?: Omit<UiSwitch
         hostFiles: hostFiles(parsed.rest, root, data),
         uiFiles: switchFile && !switchFile.includes(",") ? [switchFile] : [],
         hostReads: ["recover", "check", "handover"].includes(parsed.rest[0] ?? "") ? transcriptRoots(Deno.env.toObject()) : [],
+        siblings: parsed.rest[0] === "metrics" ? checkpointReads(root, tracker) : [],
         tempReads: TEMP_READERS.includes(parsed.rest[0] ?? "") ? tempRoots() : [],
         worktrees: others,
         worktreesFolder: configuredWorktrees(root, data),
