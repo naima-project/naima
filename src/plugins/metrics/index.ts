@@ -47,7 +47,7 @@ import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, isAbsolute, join, relative, resolve } from "node:path"
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path"
 import {
   bool,
   type Check,
@@ -796,17 +796,37 @@ function commitIn(path: string): string | undefined {
 }
 
 /**
- * Wait up to `ms` for `path` to exist and, when it names a commit, to be that of the tree at `root`: a file the suite of the same
- * checkpoint writes is read after that suite, never from the run of an earlier commit. Says on standard error every 30 s that it waits,
- * so the guard that ends a silent command does not end the metrics run.
+ * The places a file a checkpoint's suite writes may be: the file in the tree at `root`, and the same file in the other checkouts
+ * of that checkpoint beside it (`<base>-checkpoint`, `<base>-checkpoint-<run>`), since each run of a checkpoint on a host works
+ * in a folder of its own and the suite that writes the file is not the run that reads it. A root that is not one of them has its own.
  */
-function awaitFile(path: string, name: string, root: string, ms: number): void {
+export function fileSites(root: string, file: string): string[] {
+  const own = resolve(root, file)
+  const m = /^(.+-checkpoint)(?:-[^\\/]+)?$/.exec(basename(root))
+  if (!m || file.startsWith("..")) return [own]
+  const parent = dirname(root)
+  let names: string[] = []
+  try {
+    names = readdirSync(parent).filter((n) => n === m[1] || n.startsWith(`${m[1]}-`))
+  } catch {
+    // the folder beside is unreadable: only the tree's own
+  }
+  return [own, ...names.map((n) => join(parent, n, file)).filter((p) => p !== own)]
+}
+
+/**
+ * Wait up to `ms` for a file of `sites` to exist and, when it names a commit, to be that of the tree at `root`: a file the suite of the
+ * same checkpoint writes is read after that suite, never from the run of an earlier commit. The path of the file that is ready, or none
+ * when the time ran out. Says on standard error every 30 s that it waits, so the guard that ends a silent command does not end the metrics run.
+ */
+function awaitFile(sites: string[], name: string, root: string, ms: number): string | undefined {
   const tip = headCommit(root)
-  const ready = (): boolean => existsSync(path) && (commitIn(path) === undefined || !tip || commitIn(path) === tip)
+  const ready = (): string | undefined => sites.find((p) => existsSync(p) && (ms === 0 || commitIn(p) === undefined || !tip || commitIn(p) === tip))
   for (const end = Date.now() + ms; !ready() && Date.now() < end;) {
     console.error(`metrics: waiting for ${name}, which the suite writes when it ends`)
     sleepSync(Math.min(30_000, Math.max(1, end - Date.now())))
   }
+  return ready()
 }
 
 /** A metric's `prepare` and `run`, made once per site: `{tmp}` is a fresh temporary path, the same for both. */
@@ -835,12 +855,11 @@ function runOf(m: MetricConfig, site: Site): RunOutput & { error?: Error; failed
       }
     }
     if (m.file !== undefined) {
-      const path = resolve(site.root, m.file)
-      const rel = relative(site.root, path)
-      awaitFile(path, m.file, site.root, parseSilence(m.awaits) ?? 0)
-      out = existsSync(path) && rel && !rel.startsWith("..")
+      const rel = relative(site.root, resolve(site.root, m.file))
+      const path = awaitFile(fileSites(site.root, m.file), m.file, site.root, parseSilence(m.awaits) ?? 0)
+      out = path && rel && !rel.startsWith("..")
         ? { exit: 0, stdout: readFileSync(path, "utf8"), stderr: "", seconds: 0 }
-        : { exit: -1, stdout: "", stderr: "", seconds: 0, failed: `no file ${m.file}` }
+        : { exit: -1, stdout: "", stderr: "", seconds: 0, failed: `no file ${m.file}${m.awaits ? " of this commit" : ""}` }
     } else {
       const [program, ...args] = fill(m.run ?? [])
       out = runCommand(program as string, args, site.root, { silenceMs })

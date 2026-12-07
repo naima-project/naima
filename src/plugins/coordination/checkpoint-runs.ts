@@ -99,7 +99,11 @@ export async function startRuns(
   opts: { verify?: boolean; metrics?: boolean } = {},
 ): Promise<CheckpointRun[]> {
   const runs: CheckpointRun[] = []
+  // Two suites on one host never work in one folder: the first has the checkpoint's own checkout there, each later one a checkout named after it.
+  const hostsUsed = new Set<string>()
   for (const s of suites) {
+    const shared = s.host !== undefined && hostsUsed.has(s.host)
+    if (s.host) hostsUsed.add(s.host)
     if (s.host) {
       const sent = send(ctx, s.host, tip)
       if (sent) {
@@ -116,7 +120,9 @@ export async function startRuns(
       }
     }
     runs.push(
-      await start(ctx, tip, s.name, "suite", s.command, s.host, [s.host ? hostLine(ctx, s.host, tip, s.command) : lowPriority(s.command)], {
+      await start(ctx, tip, s.name, "suite", s.command, s.host, [
+        s.host ? hostLine(ctx, s.host, tip, s.command, shared ? { name: s.name } : {}) : lowPriority(s.command),
+      ], {
         budget: s.budget ?? SUITE.budget,
         stale: SUITE.stale,
       }),
