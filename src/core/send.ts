@@ -55,12 +55,31 @@ const STALLED = /transfer timed out after/i
 /** Wait `ms`, blocking: the pause between two tries. */
 export const sleepSync = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
+/**
+ * Wake a host whose link slept: a TCP half-open on its ssh port (hosts that sleep wake on the first connection attempt, and
+ * answer the next ones; ping does not wake them). Done before every transfer and every new try of one. Never fails: what it
+ * cannot do, the transfer reports.
+ */
+export function wakeHost(h: Host): void {
+  try {
+    const g = spawnSync("ssh", ["-G", h.ssh], { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] })
+    const field = (k: string): string | undefined => String(g.stdout ?? "").match(new RegExp(`^${k} (\\S+)$`, "m"))?.[1]
+    const host = field("hostname")
+    if (!host) return
+    spawnSync("nc", ["-z", process.platform === "darwin" ? "-G" : "-w", "5", host, field("port") ?? "22"], { timeout: 15_000, stdio: "ignore" })
+  } catch {
+    // nothing to wake with: the transfer's own retries go on
+  }
+}
+
 /** Run `cmd` until it succeeds, or fails for a reason that is not a dropped link, or the tries are used; its last result. */
-function persist(exec: Exec, pause: (ms: number) => void, cmd: string, args: string[]): { ok: boolean; err: string } {
+function persist(exec: Exec, pause: (ms: number) => void, cmd: string, args: string[], wake: () => void): { ok: boolean; err: string } {
+  wake()
   let r = exec(cmd, args)
   let stalls = STALLED.test(r.err) ? 1 : 0
   for (let n = 0; !r.ok && n < PAUSES_MS.length && DROPPED.test(r.err) && stalls < STALL_TRIES; n++) {
     pause(PAUSES_MS[n]!)
+    wake()
     r = exec(cmd, args)
     if (STALLED.test(r.err)) stalls++
   }
@@ -81,8 +100,9 @@ export function sendTipWith(
   exec: Exec,
   pause: (ms: number) => void = sleepSync,
   refOf: (tip: string) => string = checkpointRef,
+  wake: (h: Host) => void = wakeHost,
 ): string | undefined {
-  const sent = sendCommit(root, h, tip, exec, pause, refOf)
+  const sent = sendCommit(root, h, tip, exec, pause, refOf, [], wake)
   if (sent) return sent
   // The product the tip's submodule pointer names may be on no remote yet (a development line's, before it lands): it goes
   // to the product's own checkout on the host, so that the host's `git submodule update` finds it there.
@@ -92,55 +112,39 @@ export function sendTipWith(
   if (!exec("git", ["-C", repo, "cat-file", "-e", `${sub}^{commit}`]).ok) return undefined
   const there = h.shell === "cmd" ? `${h.dir.replace(/[\\/]+$/, "")}\\naima` : `${h.dir.replace(/\/+$/, "")}/naima`
   const where = { ...h, dir: there }
-  return sendCommit(repo, where, sub, exec, pause, refOf) ?? sendVersionTags(repo, where, exec, pause)
+  // The version tags travel in the same transfer as the commit: one connection, one wake, one run of retries.
+  const tags = (gitOrNull(repo, "tag", "-l", "v*") ?? "").split("\n").filter(Boolean)
+  return sendCommit(repo, where, sub, exec, pause, refOf, tags, wake)
 }
 
 /**
- * The product's version tags (`v*`), put in the product's checkout on the host: a checkpoint's checkout takes its copy of the
- * product from there, and what reads the newest release tag (the site's version badge) must see the tags the product has, not
- * those a past clone of the host left. Nothing is sent when the product has none. The reason it could not be sent, or none.
+ * Put one commit of the repository at `root` in the checkout at `h.dir` on the host, under the checkpoint's ref, with the repository's
+ * version tags (`tags`, the names of its `v*` tags) in the same transfer: the product's checkout on the host serves a checkpoint's
+ * checkout, and what reads the newest release tag (the site's version badge) must see the tags the product has. A host that sleeps
+ * is woken before the transfer and before each new try.
  */
-function sendVersionTags(repo: string, h: Host, exec: Exec, pause: (ms: number) => void): string | undefined {
-  const names = (gitOrNull(repo, "tag", "-l", "v*") ?? "").split("\n").filter(Boolean)
-  if (!names.length) return undefined
-  const fail = (err: string): string => `could not send the version tags to ${h.name}: ${err}`
-  if (h.shell !== "cmd") {
-    const pushed = persist(exec, pause, "git", ["-C", repo, "push", "--no-verify", "--quiet", "--force", `${h.ssh}:${h.dir}`, "+refs/tags/v*:refs/tags/v*"])
-    return pushed.ok ? undefined : fail(pushed.err)
-  }
-  const file = "naima-checkpoint-tags.bundle"
-  const state = tickDir(repo)
-  const folder = state ? dirname(state) : tmpdir()
-  const local = join(folder, file)
-  const fwd = h.dir.replace(/\\/g, "/").replace(/\/+$/, "")
-  const winDir = h.dir.replace(/\//g, "\\").replace(/\\+$/, "")
-  try {
-    mkdirSync(folder, { recursive: true })
-    const bundled = exec("git", ["-C", repo, "bundle", "create", "--quiet", local, ...names.map((n) => `refs/tags/${n}`)])
-    if (!bundled.ok) return fail(bundled.err)
-    const link = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3"]
-    const copied = persist(exec, pause, "scp", ["-q", ...link, local, `${h.ssh}:${fwd}/${file}`])
-    if (!copied.ok) return fail(copied.err)
-    const there = cmdQuote(`${winDir}\\${file}`)
-    const fetched = persist(exec, pause, "ssh", [
-      ...link,
-      h.ssh,
-      `cd /d ${
-        cmdEscape(/[\s%]/.test(winDir) ? `"${winDir}"` : winDir)
-      } && git fetch -q --no-recurse-submodules ${there} +refs/tags/v*:refs/tags/v* && del /q ${there}`,
-    ])
-    return fetched.ok ? undefined : fail(fetched.err)
-  } finally {
-    rmSync(local, { force: true })
-  }
-}
-
-/** Put one commit of the repository at `root` in the checkout at `h.dir` on the host, under the checkpoint's ref. */
-function sendCommit(root: string, h: Host, tip: string, exec: Exec, pause: (ms: number) => void, refOf: (tip: string) => string): string | undefined {
+function sendCommit(
+  root: string,
+  h: Host,
+  tip: string,
+  exec: Exec,
+  pause: (ms: number) => void,
+  refOf: (tip: string) => string,
+  tags: string[],
+  wake: (h: Host) => void,
+): string | undefined {
   const ref = refOf(tip)
   const fail = (err: string): string => `could not send ${tip.slice(0, 12)} to ${h.name}: ${err}`
+  const wakeUp = () => wake(h)
+  const tagSpec = "+refs/tags/v*:refs/tags/v*"
   if (h.shell !== "cmd") {
-    const pushed = persist(exec, pause, "git", ["-C", root, "push", "--no-verify", "--quiet", "--force", `${h.ssh}:${h.dir}`, `${tip}:${ref}`])
+    const pushed = persist(
+      exec,
+      pause,
+      "git",
+      ["-C", root, "push", "--no-verify", "--quiet", "--force", `${h.ssh}:${h.dir}`, `${tip}:${ref}`, ...(tags.length ? [tagSpec] : [])],
+      wakeUp,
+    )
     return pushed.ok ? undefined : fail(pushed.err)
   }
   const file = `naima-checkpoint-${tip.slice(0, 12)}.bundle`
@@ -151,39 +155,23 @@ function sendCommit(root: string, h: Host, tip: string, exec: Exec, pause: (ms: 
   const local = join(folder, file)
   const fwd = h.dir.replace(/\\/g, "/").replace(/\/+$/, "")
   const winDir = h.dir.replace(/\//g, "\\").replace(/\\+$/, "")
+  const link = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3"]
   try {
     mkdirSync(folder, { recursive: true })
     const made = exec("git", ["-C", root, "update-ref", ref, tip])
     if (!made.ok) return fail(made.err)
-    const bundled = exec("git", ["-C", root, "bundle", "create", "--quiet", local, ref])
+    const bundled = exec("git", ["-C", root, "bundle", "create", "--quiet", local, ref, ...tags.map((n) => `refs/tags/${n}`)])
     if (!bundled.ok) return fail(bundled.err)
-    const copied = persist(exec, pause, "scp", [
-      "-q",
-      "-o",
-      "BatchMode=yes",
-      "-o",
-      "ConnectTimeout=8",
-      "-o",
-      "ServerAliveInterval=10",
-      "-o",
-      "ServerAliveCountMax=3",
-      local,
-      `${h.ssh}:${fwd}/${file}`,
-    ])
+    const copied = persist(exec, pause, "scp", ["-q", ...link, local, `${h.ssh}:${fwd}/${file}`], wakeUp)
     if (!copied.ok) return fail(copied.err)
     const there = cmdQuote(`${winDir}\\${file}`)
     const fetched = persist(exec, pause, "ssh", [
-      "-o",
-      "BatchMode=yes",
-      "-o",
-      "ConnectTimeout=8",
-      "-o",
-      "ServerAliveInterval=10",
-      "-o",
-      "ServerAliveCountMax=3",
+      ...link,
       h.ssh,
-      `cd /d ${cmdEscape(/[\s%]/.test(winDir) ? `"${winDir}"` : winDir)} && git fetch -q --no-recurse-submodules ${there} +${ref}:${ref} && del /q ${there}`,
-    ])
+      `cd /d ${cmdEscape(/[\s%]/.test(winDir) ? `"${winDir}"` : winDir)} && git fetch -q --no-recurse-submodules ${there} +${ref}:${ref}${
+        tags.length ? ` ${tagSpec}` : ""
+      } && del /q ${there}`,
+    ], wakeUp)
     return fetched.ok ? undefined : fail(fetched.err)
   } finally {
     exec("git", ["-C", root, "update-ref", "-d", ref])
