@@ -74,6 +74,7 @@ import {
   progressFor,
   readScope,
   rendered,
+  sleepSync,
   str,
   type SummarySection,
   table,
@@ -157,6 +158,8 @@ export interface MetricConfig {
   run?: string[]
   /** How long `run` and `prepare` may print nothing before they are ended: `<n>s`, `<n>m` or `<n>h`; default 20 minutes. */
   silence?: string
+  /** With `file`: how long to wait for the file, and for it to be of the tip's commit when it names one: the suite that writes it may still be running. `<n>s`, `<n>m` or `<n>h`. */
+  awaits?: string
   /** A command run first, whose exit must be 0: the test run a coverage report reads. */
   prepare?: string[]
   /** Instead of run: a code measure, taken in process. */
@@ -422,6 +425,9 @@ export function readMetrics(options: Record<string, unknown>): Record<string, Me
       throw new Error(`${at}: satisfies is a list of the requirements it measures: ["startup-time"]`)
     }
     if (raw["prepare"] !== undefined) checkCommand(at, "prepare", raw["prepare"])
+    if (raw["awaits"] !== undefined && (raw["file"] === undefined || parseSilence(raw["awaits"]) === null)) {
+      throw new Error(`${at}: awaits is how long a file may be waited for, "10m", and only a file has one`)
+    }
     if (raw["silence"] !== undefined && parseSilence(raw["silence"]) === null) {
       throw new Error(`${at}: silence is how long the command may print nothing: "30m", "2h"`)
     }
@@ -779,6 +785,30 @@ export function suiteAt(ctx: Context, name: string, site: Site): SuiteOutcome {
   return out
 }
 
+/** The commit a JSON file names in its `commit`, or none. */
+function commitIn(path: string): string | undefined {
+  try {
+    const v: unknown = JSON.parse(readFileSync(path, "utf8"))
+    return isObject(v) && typeof v["commit"] === "string" ? v["commit"] : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Wait up to `ms` for `path` to exist and, when it names a commit, to be that of the tree at `root`: a file the suite of the same
+ * checkpoint writes is read after that suite, never from the run of an earlier commit. Says on standard error every 30 s that it waits,
+ * so the guard that ends a silent command does not end the metrics run.
+ */
+function awaitFile(path: string, name: string, root: string, ms: number): void {
+  const tip = headCommit(root)
+  const ready = (): boolean => existsSync(path) && (commitIn(path) === undefined || !tip || commitIn(path) === tip)
+  for (const end = Date.now() + ms; !ready() && Date.now() < end;) {
+    console.error(`metrics: waiting for ${name}, which the suite writes when it ends`)
+    sleepSync(Math.min(30_000, Math.max(1, end - Date.now())))
+  }
+}
+
 /** A metric's `prepare` and `run`, made once per site: `{tmp}` is a fresh temporary path, the same for both. */
 function runOf(m: MetricConfig, site: Site): RunOutput & { error?: Error; failed?: string } {
   const key = JSON.stringify([m.prepare ?? null, m.run ?? null, m.file ?? null])
@@ -807,6 +837,7 @@ function runOf(m: MetricConfig, site: Site): RunOutput & { error?: Error; failed
     if (m.file !== undefined) {
       const path = resolve(site.root, m.file)
       const rel = relative(site.root, path)
+      awaitFile(path, m.file, site.root, parseSilence(m.awaits) ?? 0)
       out = existsSync(path) && rel && !rel.startsWith("..")
         ? { exit: 0, stdout: readFileSync(path, "utf8"), stderr: "", seconds: 0 }
         : { exit: -1, stdout: "", stderr: "", seconds: 0, failed: `no file ${m.file}` }

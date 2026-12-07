@@ -69,7 +69,7 @@ export function parseSilence(raw: unknown): number | null {
   return m && Number(m[1]) > 0 ? Number(m[1]) * { s: 1000, m: 60_000, h: 3_600_000 }[m[2] as "s" | "m" | "h"] : null
 }
 
-const GUARD = fileURLToPath(new URL("./guard.ts", import.meta.url))
+const GUARD = fileURLToPath(new URL("../long-work/guard.ts", import.meta.url))
 
 // deno-lint-ignore no-control-regex
 const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]/g

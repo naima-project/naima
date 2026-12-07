@@ -12,8 +12,8 @@ import { spawn, spawnSync } from "node:child_process"
 import { createWriteStream, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { type Job, startJob } from "../long-work/job.ts"
-import { Descendants, endTree, platformOf } from "../long-work/supervisor.ts"
+import { type Job, startJob } from "./job.ts"
+import { Descendants, endTree, platformOf } from "./supervisor.ts"
 
 /** The processes below `root`, one `pid name` per line: what a command that stands still was waiting for. */
 export function processesBelow(root: number): string[] {

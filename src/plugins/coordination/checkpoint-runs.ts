@@ -150,8 +150,11 @@ export async function startRuns(
   return runs
 }
 
-/** How long the metrics may run and stay silent: they are the whole of a project's measures. */
-const METRICS = { budget: "4h", stale: "1h" }
+/**
+ * How long the metrics may run, and stay silent. The test figures are read from what the suite of the same checkpoint wrote
+ * (a metric's `awaits`), and the rest are quick: the whole run is within the 10 minutes of any run of a checkpoint.
+ */
+const METRICS = { budget: "10m", stale: "5m" }
 
 /** The command the host runs in its checkout of the tip: the tip's own launcher, measuring and recording, ending with the record as one line. */
 function metricsCommand(ctx: Context, host: string): string {
