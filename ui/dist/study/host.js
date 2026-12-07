@@ -9,6 +9,12 @@
 //
 // The tab's messages carry { naima: "study", t, ... }; this host answers in the same shape.
 
+import { overlayScrollbars } from "./scrollbars.js";
+
+// A frame is a document of its own, which no style of the tab reaches: its scrollbars show only while its boxes scroll,
+// as the UI stance's rule asks (scrollbars.js is the stance's src/lib/ui/scrollbars.ts, bundled by deno task ui build).
+overlayScrollbars(document);
+
 const params = new URLSearchParams(location.hash.slice(1));
 const role = params.get("role");
 const src = params.get("src");
