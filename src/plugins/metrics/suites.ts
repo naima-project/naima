@@ -79,7 +79,7 @@ const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]/g
  * Where a suite's `{tmp}` goes: `.tmp/` in the tracker folder, which git ignores. Not the system's temporary
  * folder, which the launcher does not let the program write: the program may write only its tracker folder.
  */
-function scratchDir(ctx: Context): string {
+export function scratchDir(ctx: Context): string {
   // The tracker folder: the data's parent when it is the usual naima-tracker/, else the data folder itself.
   const tracker = basename(dirname(ctx.trackerRoot)) === TRACKER_DIR ? dirname(ctx.trackerRoot) : ctx.trackerRoot
   const dir = join(tracker, ".tmp")

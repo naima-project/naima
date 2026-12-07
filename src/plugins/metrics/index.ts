@@ -116,6 +116,7 @@ import {
   type RunOutput,
   RUNS_DIR,
   runSuite,
+  scratchDir,
   SUITE_FIELDS,
   suiteCommand,
   type SuiteDef,
@@ -830,18 +831,20 @@ function awaitFile(sites: string[], name: string, root: string, ms: number): str
 }
 
 /** A metric's `prepare` and `run`, made once per site: `{tmp}` is a fresh temporary path, the same for both. */
-function runOf(m: MetricConfig, site: Site): RunOutput & { error?: Error; failed?: string } {
+function runOf(ctx: Context, m: MetricConfig, site: Site): RunOutput & { error?: Error; failed?: string } {
   const key = JSON.stringify([m.prepare ?? null, m.run ?? null, m.file ?? null])
   const cached = site.runs.get(key)
   if (cached) return cached
   const silenceMs = parseSilence(m.silence) ?? DEFAULT_SILENCE_MS
+  // The guard writes its files in the tracker folder: the launcher lets the program write nowhere else.
+  const scratch = scratchDir(ctx)
   const tmp = join(tmpdir(), `naima-metric-${randomUUID().slice(0, 8)}`)
   const fill = (args: string[]) => args.map((a) => a.replaceAll("{tmp}", tmp))
   let out: RunOutput & { error?: Error; failed?: string }
   try {
     if (m.prepare) {
       const [p, ...a] = fill(m.prepare)
-      const r = runCommand(p as string, a, site.root, { silenceMs })
+      const r = runCommand(p as string, a, site.root, { silenceMs, scratch })
       if (r.ended) {
         out = { ...r, failed: `prepare: ${r.ended}` }
         site.runs.set(key, out)
@@ -862,7 +865,7 @@ function runOf(m: MetricConfig, site: Site): RunOutput & { error?: Error; failed
         : { exit: -1, stdout: "", stderr: "", seconds: 0, failed: `no file ${m.file}${m.awaits ? " of this commit" : ""}` }
     } else {
       const [program, ...args] = fill(m.run ?? [])
-      out = runCommand(program as string, args, site.root, { silenceMs })
+      out = runCommand(program as string, args, site.root, { silenceMs, scratch })
       if (out.ended) out = { ...out, failed: out.ended }
     }
   } finally {
@@ -902,7 +905,7 @@ export function measure(ctx: Context, m: MetricDef, site: Site = workingSite(ctx
   }
   const kind = kindOf(ctx, kindName(m))
   if (!kind) return { value: null, exit: -1, error: `no metric kind "${m.kind}"` }
-  const run = runOf(m, site)
+  const run = runOf(ctx, m, site)
   if (run.failed) return { value: null, exit: run.exit, error: run.failed }
   if (run.exit !== 0 && !kind.readsExit) {
     const tail = `${run.stderr}${run.stdout}`.trim().split("\n").slice(-3).join(" | ")
