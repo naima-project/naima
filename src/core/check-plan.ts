@@ -9,6 +9,7 @@
 import { cpus, loadavg } from "node:os"
 import { checkMode, type CheckpointRecord, checkpointRuns, type CheckpointRunSpec, option, readCheckpoints } from "./checkpoints.ts"
 import { heavyAnswer } from "./heavy.ts"
+import { shellQuote } from "./hosts.ts"
 import type { Context } from "./types.ts"
 
 /** The planned points of a milestone: about half its items closed, all closed, and the release. */
@@ -301,7 +302,9 @@ export function placesOf(ctx: Context): string[] {
 
 /** A command at low priority where the shell has nice (not on Windows): the same words on this machine and on a host. */
 export function lowPriority(command: string, windows = process.platform === "win32"): string {
-  return windows || /^\s*nice\b/.test(command) ? command : `nice -n 10 ${command}`
+  if (windows || /^\s*nice\b/.test(command)) return command
+  // `nice` runs one program: a command that is a shell's own (`cd`) or a chain of several goes through a shell, which is niced whole.
+  return /&&|\|\||[;|]|^\s*(cd|export|set|unset)\b/.test(command) ? `nice -n 10 sh -c ${shellQuote(command)}` : `nice -n 10 ${command}`
 }
 
 // ---- Background runs between milestones.

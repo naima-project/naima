@@ -91,7 +91,48 @@ export function sendTipWith(
   const repo = join(root, "naima")
   if (!exec("git", ["-C", repo, "cat-file", "-e", `${sub}^{commit}`]).ok) return undefined
   const there = h.shell === "cmd" ? `${h.dir.replace(/[\\/]+$/, "")}\\naima` : `${h.dir.replace(/\/+$/, "")}/naima`
-  return sendCommit(repo, { ...h, dir: there }, sub, exec, pause, refOf)
+  const where = { ...h, dir: there }
+  return sendCommit(repo, where, sub, exec, pause, refOf) ?? sendVersionTags(repo, where, exec, pause)
+}
+
+/**
+ * The product's version tags (`v*`), put in the product's checkout on the host: a checkpoint's checkout takes its copy of the
+ * product from there, and what reads the newest release tag (the site's version badge) must see the tags the product has, not
+ * those a past clone of the host left. Nothing is sent when the product has none. The reason it could not be sent, or none.
+ */
+function sendVersionTags(repo: string, h: Host, exec: Exec, pause: (ms: number) => void): string | undefined {
+  const names = (gitOrNull(repo, "tag", "-l", "v*") ?? "").split("\n").filter(Boolean)
+  if (!names.length) return undefined
+  const fail = (err: string): string => `could not send the version tags to ${h.name}: ${err}`
+  if (h.shell !== "cmd") {
+    const pushed = persist(exec, pause, "git", ["-C", repo, "push", "--no-verify", "--quiet", "--force", `${h.ssh}:${h.dir}`, "+refs/tags/v*:refs/tags/v*"])
+    return pushed.ok ? undefined : fail(pushed.err)
+  }
+  const file = "naima-checkpoint-tags.bundle"
+  const state = tickDir(repo)
+  const folder = state ? dirname(state) : tmpdir()
+  const local = join(folder, file)
+  const fwd = h.dir.replace(/\\/g, "/").replace(/\/+$/, "")
+  const winDir = h.dir.replace(/\//g, "\\").replace(/\\+$/, "")
+  try {
+    mkdirSync(folder, { recursive: true })
+    const bundled = exec("git", ["-C", repo, "bundle", "create", "--quiet", local, ...names.map((n) => `refs/tags/${n}`)])
+    if (!bundled.ok) return fail(bundled.err)
+    const link = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3"]
+    const copied = persist(exec, pause, "scp", ["-q", ...link, local, `${h.ssh}:${fwd}/${file}`])
+    if (!copied.ok) return fail(copied.err)
+    const there = cmdQuote(`${winDir}\\${file}`)
+    const fetched = persist(exec, pause, "ssh", [
+      ...link,
+      h.ssh,
+      `cd /d ${
+        cmdEscape(/[\s%]/.test(winDir) ? `"${winDir}"` : winDir)
+      } && git fetch -q --no-recurse-submodules ${there} +refs/tags/v*:refs/tags/v* && del /q ${there}`,
+    ])
+    return fetched.ok ? undefined : fail(fetched.err)
+  } finally {
+    rmSync(local, { force: true })
+  }
 }
 
 /** Put one commit of the repository at `root` in the checkout at `h.dir` on the host, under the checkpoint's ref. */
@@ -287,6 +328,8 @@ export function hostTreeLine(
     `(git -C ${q(`${there}/naima`)} config uploadpack.allowAnySHA1InWant true || git version)`,
     `git -C ${q(tree)} config submodule.naima.url ${q(`${there}/naima`)}`,
     `git -C ${q(tree)} -c protocol.file.allow=always submodule update --init -q`,
+    // The product's version tags, which a checkout made before they were sent lacks (the site's badge names the newest one).
+    `(git -C ${q(`${tree}/naima`)} fetch -q --force ${q(`../../${base}/naima`)} ${q("+refs/tags/*:refs/tags/*")} || git version)`,
     // The program clone is at the commit the lock names, taken from the product's checkout the tip just made (which holds it
     // whenever the tip's pointer descends from it) or else from the host's program clone; the host's own program, at whatever
     // commit it is, only when neither has it, and the run says which it took. A project with no tracker program there has nothing to take.
