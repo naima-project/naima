@@ -802,10 +802,11 @@ function commitIn(path: string): string | undefined {
  * of that checkpoint beside it (`<base>-checkpoint`, `<base>-checkpoint-<run>`), since each run of a checkpoint on a host works
  * in a folder of its own and the suite that writes the file is not the run that reads it. A root that is not one of them has its own.
  */
-export function fileSites(root: string, file: string): string[] {
+export function fileSites(root: string, file: string, named: string[] = []): string[] {
   const own = resolve(root, file)
   if (file.startsWith("..")) return [own]
-  return [own, ...siblingTrees(root).map((t) => join(t, file)).filter((p) => p !== own)]
+  // The folder beside may not be listed by a fenced program: the checkouts the runs' records name are the others.
+  return [own, ...[...new Set([...siblingTrees(root), ...named])].map((t) => join(t, file)).filter((p) => p !== own)]
 }
 
 /**
@@ -873,7 +874,13 @@ function runOf(ctx: Context, m: MetricConfig, site: Site): RunOutput & { error?:
       const rel = relative(site.root, resolve(site.root, m.file))
       const folder = basename(ctx.trackerRoot) === "naima-data" ? dirname(ctx.trackerRoot) : ctx.trackerRoot
       const runs = m.awaits ? checkpointRunsDir(site.root, folder) : null
-      const { path, why } = awaitFile(fileSites(site.root, m.file), m.file, site.root, parseSilence(m.awaits) ?? 0, runs)
+      const { path, why } = awaitFile(
+        fileSites(site.root, m.file, runs ? siblingRuns(site.root, runs).flatMap((r) => r.trees) : []),
+        m.file,
+        site.root,
+        parseSilence(m.awaits) ?? 0,
+        runs,
+      )
       out = path && rel && !rel.startsWith("..")
         ? { exit: 0, stdout: readFileSync(path, "utf8"), stderr: "", seconds: 0 }
         : { exit: -1, stdout: "", stderr: "", seconds: 0, failed: `no file ${m.file}${m.awaits ? " of this commit" : ""}${why ? `: ${why}` : ""}` }
