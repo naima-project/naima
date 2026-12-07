@@ -183,9 +183,18 @@ export function runGit(cwd: string, args: string[], opts: GitOptions = {}): GitR
   if (kept) return kept
   const asked = () => retryingNetwork(args, () => runGitNow(cwd, args, opts), NETWORK_RETRY_PAUSES_MS, sleepSync)
   // What only reads git's own files is answered from them, without a process (core/git-fast.ts).
-  const run = (opts.input === undefined && opts.env === undefined && opts.timeoutMs === undefined ? fastGit(cwd, args, gitDirsOf(cwd), asked) : null) ?? asked()
+  const run = (opts.input === undefined && opts.env === undefined && opts.timeoutMs === undefined ? fastRun(cwd, args, asked) : null) ?? asked()
   memo?.set(key, run)
   return run
+}
+
+/** What git-fast answers, or null: a read the program's own fence refuses (a worktree outside the project) is git's to make. */
+function fastRun(cwd: string, args: string[], asked: () => GitRun): GitRun | null {
+  try {
+    return fastGit(cwd, args, gitDirsOf(cwd), asked)
+  } catch {
+    return null
+  }
 }
 
 function runGitNow(cwd: string, args: string[], opts: GitOptions): GitRun {
