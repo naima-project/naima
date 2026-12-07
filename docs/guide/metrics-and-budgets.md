@@ -35,6 +35,7 @@ Metrics are declared in `naima-tracker/naima-data/naima.json`, under the `metric
 | `preset`                         | a ready metric to start from (see [built in](#code-quality-metrics-built-in)). Any other key overrides the preset's.                                                                                       |
 | `run`                            | the command, as a list: the program first, then its arguments. No shell. `{tmp}` in an argument is a fresh temporary path.                                                                                  |
 | `prepare`                        | a command run first, which must succeed, such as the test run a coverage report reads.                                                                                                                      |
+| `silence`                        | how long `run` and `prepare` may print nothing before they are ended, with every process they started: `"30m"`, `"2h"`. Default `20m`.                                                              |
 | `measure`                        | instead of `run`: a code measure Naima takes itself from the files.                                                                                                                                         |
 | `suite`, `field`                 | instead of `run`: a number from a [test suite](#record-the-test-suites-test-by-test)'s run, where `field` is `passed`, `failed`, `skipped`, `total` or `seconds`.                                           |
 | `file`                           | instead of `run`: a file, from the project root, that the number is read from as if a command had printed it. See [benchmarks](#benchmarks-and-profiles-that-write-files).                                   |
@@ -127,6 +128,7 @@ under `suites`, next to the metrics.
 | `format`  | how the report is read: `junit`, `tap` or `libtest-json`.                                                                                                                           |
 | `report`  | the file the runner writes its report to, from the project root or under `{tmp}`. Without it, Naima reads the command's output.                                                     |
 | `inputs`  | the paths or patterns of the files the tests read, such as `"src"` or `"**/*.py"`. Without it, every file of the working tree outside the tracker counts.                           |
+| `silence` | how long the command may print nothing before it is ended, with every process it started, and the run fails saying so: `"30m"`, `"2h"`. Default `20m`. |
 | `says`    | what the suite covers.                                                                                                                                                              |
 
 | Format         | Written by                                                                                                                                  |

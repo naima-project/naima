@@ -20,7 +20,9 @@
 // whose inputs are those of a recorded run is not run again: that run is reused, and named.
 
 import { createHash, randomUUID } from "node:crypto"
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { fileURLToPath } from "node:url"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { spawnSync } from "node:child_process"
 import {
@@ -54,7 +56,20 @@ export interface RunOutput {
   stderr: string
   /** Wall-clock seconds the command took. */
   seconds: number
+  /** Why the guard ended the command: it printed nothing for its silence limit. */
+  ended?: string
 }
+
+/** How long a command may print nothing before it is ended, as verify's stages are: 20 minutes. */
+export const DEFAULT_SILENCE_MS = 20 * 60_000
+
+/** A silence limit as a configuration gives it: `<n>s`, `<n>m` or `<n>h`; null when it is not one. */
+export function parseSilence(raw: unknown): number | null {
+  const m = typeof raw === "string" ? /^(\d+)(s|m|h)$/.exec(raw) : null
+  return m && Number(m[1]) > 0 ? Number(m[1]) * { s: 1000, m: 60_000, h: 3_600_000 }[m[2] as "s" | "m" | "h"] : null
+}
+
+const GUARD = fileURLToPath(new URL("./guard.ts", import.meta.url))
 
 // deno-lint-ignore no-control-regex
 const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]/g
@@ -74,15 +89,55 @@ function scratchDir(ctx: Context): string {
   return dir
 }
 
-export function runCommand(program: string, args: string[], cwd: string): RunOutput & { error?: Error } {
+export function runCommand(
+  program: string,
+  args: string[],
+  cwd: string,
+  opts: { silenceMs?: number; scratch?: string } = {},
+): RunOutput & { error?: Error } {
   const start = performance.now()
-  const r = spawnSync(program, args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1" } })
-  return {
-    exit: r.error ? -1 : r.status ?? -1,
-    stdout: (r.stdout ?? "").replace(ANSI, ""),
-    stderr: (r.stderr ?? "").replace(ANSI, ""),
-    seconds: (performance.now() - start) / 1000,
-    ...(r.error ? { error: r.error } : {}),
+  const seconds = () => (performance.now() - start) / 1000
+  const dir = mkdtempSync(join(opts.scratch ?? tmpdir(), "naima-guard-"))
+  try {
+    // The command runs under the guard (guard.ts): it ends a command that prints nothing for the silence limit, with every
+    // process below it, and leaves no process of the command running when it ends.
+    const runtime = "Deno" in globalThis ? ["run", "-A"] : []
+    const g = spawnSync(process.execPath, [...runtime, GUARD, String(opts.silenceMs ?? DEFAULT_SILENCE_MS), dir, "--", program, ...args], {
+      cwd,
+      encoding: "utf8",
+      windowsHide: true,
+      env: { ...process.env, NO_COLOR: "1" },
+    })
+    const read = (f: string): string => {
+      try {
+        return readFileSync(join(dir, f), "utf8").replace(ANSI, "")
+      } catch {
+        return ""
+      }
+    }
+    let result: { exit: number; ended?: string; startError?: string } | null = null
+    try {
+      result = JSON.parse(readFileSync(join(dir, "result.json"), "utf8"))
+    } catch { /* the guard itself failed */ }
+    if (!result) {
+      return {
+        exit: -1,
+        stdout: read("out"),
+        stderr: read("err"),
+        seconds: seconds(),
+        error: new Error(`the guard failed: ${(g.stderr || g.error?.message || "").trim()}`),
+      }
+    }
+    return {
+      exit: result.startError ? -1 : result.exit,
+      stdout: read("out"),
+      stderr: read("err"),
+      seconds: seconds(),
+      ...(result.startError ? { error: new Error(result.startError) } : {}),
+      ...(result.ended ? { ended: result.ended } : {}),
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 }
 
@@ -102,6 +157,8 @@ export interface SuiteConfig {
   format: string
   report?: string
   inputs?: string[]
+  /** How long the command may print nothing before it is ended: `<n>s`, `<n>m` or `<n>h`; default 20 minutes. */
+  silence?: string
 }
 
 /** A suite as the `test-suites` point holds it: its name, its configuration, and the programs it starts. */
@@ -141,6 +198,9 @@ export function readSuites(options: Record<string, unknown>): Record<string, Sui
     checkCommand(at, "run", raw["run"])
     if (raw["prepare"] !== undefined) checkCommand(at, "prepare", raw["prepare"])
     if (typeof raw["format"] !== "string" || !raw["format"]) throw new Error(`${at}: format names how its output is read: junit, tap or libtest-json`)
+    if (raw["silence"] !== undefined && parseSilence(raw["silence"]) === null) {
+      throw new Error(`${at}: silence is how long the command may print nothing: "30m", "2h"`)
+    }
     for (const key of ["says", "report"]) if (raw[key] !== undefined && typeof raw[key] !== "string") throw new Error(`${at}: ${key} is a string`)
     if (typeof raw["report"] === "string" && (isAbsolute(raw["report"]) || raw["report"].split(/[\\/]/).includes(".."))) {
       throw new Error(`${at}: report is a path from the project root, or under {tmp}`)
@@ -353,15 +413,19 @@ export function runSuite(
   if (!format) return failedRun(`no test format "${s.format}"`)
   const tmp = join(scratchDir(ctx), `naima-suite-${randomUUID().slice(0, 8)}`)
   const fill = (args: string[]) => args.map((a) => a.replaceAll("{tmp}", tmp))
+  const scratch = scratchDir(ctx)
+  const silenceMs = parseSilence(s.silence) ?? DEFAULT_SILENCE_MS
   try {
     mkdirSync(tmp, { recursive: true })
     if (s.prepare) {
       const [p, ...a] = fill(s.prepare)
-      const r = runCommand(p as string, a, root)
+      const r = runCommand(p as string, a, root, { silenceMs, scratch })
+      if (r.ended) return failedRun(`prepare: ${r.ended}`, r)
       if (r.exit !== 0) return failedRun(r.error ? `${p} could not be started: ${r.error.message}` : `prepare exited ${r.exit}`, r)
     }
     const [program, ...args] = fill(s.run)
-    const out = runCommand(program as string, args, root)
+    const out = runCommand(program as string, args, root, { silenceMs, scratch })
+    if (out.ended) return failedRun(out.ended, out)
     if (out.error) return failedRun(`${program} could not be started: ${out.error.message}`, out)
     let report = out.stdout
     if (s.report) {

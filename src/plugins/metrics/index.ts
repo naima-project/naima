@@ -103,8 +103,10 @@ import {
   attachToItems,
   checkCommand,
   coveringItems,
+  DEFAULT_SILENCE_MS,
   inputFiles,
   LAST_TEST_RUN,
+  parseSilence,
   readSuiteRun,
   readSuites,
   recordedRuns,
@@ -153,6 +155,8 @@ export interface MetricConfig {
   references?: Reference[]
   /** The command: a program and its arguments. `{tmp}` in an argument is a fresh temporary path, the same for `prepare`. */
   run?: string[]
+  /** How long `run` and `prepare` may print nothing before they are ended: `<n>s`, `<n>m` or `<n>h`; default 20 minutes. */
+  silence?: string
   /** A command run first, whose exit must be 0: the test run a coverage report reads. */
   prepare?: string[]
   /** Instead of run: a code measure, taken in process. */
@@ -418,6 +422,9 @@ export function readMetrics(options: Record<string, unknown>): Record<string, Me
       throw new Error(`${at}: satisfies is a list of the requirements it measures: ["startup-time"]`)
     }
     if (raw["prepare"] !== undefined) checkCommand(at, "prepare", raw["prepare"])
+    if (raw["silence"] !== undefined && parseSilence(raw["silence"]) === null) {
+      throw new Error(`${at}: silence is how long the command may print nothing: "30m", "2h"`)
+    }
     if (raw["card"] !== undefined && typeof raw["card"] !== "boolean" && !(Number.isInteger(raw["card"]) && (raw["card"] as number) >= 1)) {
       throw new Error(`${at}: card is true, false, or its place among the cards, a whole number from 1`)
     }
@@ -777,13 +784,19 @@ function runOf(m: MetricConfig, site: Site): RunOutput & { error?: Error; failed
   const key = JSON.stringify([m.prepare ?? null, m.run ?? null, m.file ?? null])
   const cached = site.runs.get(key)
   if (cached) return cached
+  const silenceMs = parseSilence(m.silence) ?? DEFAULT_SILENCE_MS
   const tmp = join(tmpdir(), `naima-metric-${randomUUID().slice(0, 8)}`)
   const fill = (args: string[]) => args.map((a) => a.replaceAll("{tmp}", tmp))
   let out: RunOutput & { error?: Error; failed?: string }
   try {
     if (m.prepare) {
       const [p, ...a] = fill(m.prepare)
-      const r = runCommand(p as string, a, site.root)
+      const r = runCommand(p as string, a, site.root, { silenceMs })
+      if (r.ended) {
+        out = { ...r, failed: `prepare: ${r.ended}` }
+        site.runs.set(key, out)
+        return out
+      }
       if (r.exit !== 0) {
         const tail = `${r.stderr}${r.stdout}`.trim().split("\n").slice(-3).join(" | ")
         out = { ...r, failed: r.error ? `${p} could not be started: ${r.error.message}` : `prepare exited ${r.exit}${tail ? `: ${tail}` : ""}` }
@@ -799,7 +812,8 @@ function runOf(m: MetricConfig, site: Site): RunOutput & { error?: Error; failed
         : { exit: -1, stdout: "", stderr: "", seconds: 0, failed: `no file ${m.file}` }
     } else {
       const [program, ...args] = fill(m.run ?? [])
-      out = runCommand(program as string, args, site.root)
+      out = runCommand(program as string, args, site.root, { silenceMs })
+      if (out.ended) out = { ...out, failed: out.ended }
     }
   } finally {
     try {
