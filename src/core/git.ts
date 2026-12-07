@@ -12,6 +12,7 @@ import { dirname, join, relative, resolve, sep } from "node:path"
 import { isRegularFile, walkFiles } from "./files.ts"
 import { sleepSync, transientText } from "./net.ts"
 import { spawnSyncFed } from "./spawn-fed.ts"
+import { fastGit } from "./git-fast.ts"
 
 let calls = 0
 /** How many git processes this module has started: what the cost of a cross-branch read is measured in. */
@@ -180,7 +181,9 @@ export function runGit(cwd: string, args: string[], opts: GitOptions = {}): GitR
   const key = memo ? `${cwd}\0${args.join("\0")}` : ""
   const kept = memo?.get(key)
   if (kept) return kept
-  const run = retryingNetwork(args, () => runGitNow(cwd, args, opts), NETWORK_RETRY_PAUSES_MS, sleepSync)
+  const asked = () => retryingNetwork(args, () => runGitNow(cwd, args, opts), NETWORK_RETRY_PAUSES_MS, sleepSync)
+  // What only reads git's own files is answered from them, without a process (core/git-fast.ts).
+  const run = (opts.input === undefined && opts.env === undefined && opts.timeoutMs === undefined ? fastGit(cwd, args, gitDirsOf(cwd), asked) : null) ?? asked()
   memo?.set(key, run)
   return run
 }
