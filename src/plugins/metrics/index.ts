@@ -51,6 +51,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import {
   bool,
   type Check,
+  checkpointRunsDir,
   code,
   type Command,
   type Context,
@@ -74,6 +75,8 @@ import {
   progressFor,
   readScope,
   rendered,
+  siblingRuns,
+  siblingTrees,
   sleepSync,
   str,
   type SummarySection,
@@ -94,7 +97,6 @@ import {
   STATISTICS,
   workingTreeSource,
 } from "./code.ts"
-import { checkpointRunsDir, siblingRuns, siblingTrees } from "../../core/checkpoint-trees.ts"
 import { builtinFormats, type TestFormat } from "./formats.ts"
 import { htmlReport, plotSvg, REPORT_CSS, selectionPage, type Series } from "./plot.ts"
 import { PRESETS, type Reference, SUITE_PRESETS } from "./presets.ts"
