@@ -1531,16 +1531,19 @@ async function closeLanded(ctx: Context, ids: readonly string[], changed: readon
   if (!ready.length) return
   const data = ctx.trackerPrefix ? `${ctx.trackerPrefix}/` : ""
   const before = trackerChanges(ctx.trackerGit)
+  // All in one close, which reads the checks once; what it refuses it says, and the landing stands.
+  let why = ""
+  try {
+    ctx.reload()
+    await close.run(ready.map((i) => i.meta.id), ctx)
+  } catch (e) {
+    why = ` (${message(e)})`
+  }
+  ctx.reload()
   const closed: string[] = []
   for (const i of ready) {
-    try {
-      ctx.reload()
-      const code = await close.run([i.meta.id], ctx)
-      if (code === 0) closed.push(label(i))
-      else ctx.err(`${label(i)} is fixed and proven, and naima close ended with exit code ${code}: naima close ${label(i)}`)
-    } catch (e) {
-      ctx.err(`${label(i)} is fixed and proven, and was not closed (${message(e)}): naima close ${label(i)}`)
-    }
+    if (ctx.repo.byId.get(i.meta.id)?.type === "closed") closed.push(label(i))
+    else ctx.err(`${label(i)} is fixed and proven, and was not closed${why}: naima close ${label(i)}`)
   }
   ctx.reload()
   const after = trackerChanges(ctx.trackerGit)

@@ -31,6 +31,7 @@ import {
   type Item,
   label,
   linked,
+  message,
   moveItem,
   parse,
   type Plugin,
@@ -170,11 +171,30 @@ function trunkRef(ctx: Context): string | null {
   return null
 }
 
+/** The trunk's ref and every commit it reaches, read in one git call for as long as the items read stay the same. */
+const trunkCommits = new WeakMap<object, { ref: string | null; all: Set<string> }>()
+
+function trunkOf(ctx: Context): { ref: string | null; all: Set<string> } {
+  const repo = ctx.repo
+  let t = trunkCommits.get(repo)
+  if (!t) {
+    const ref = trunkRef(ctx)
+    t = { ref, all: new Set(ref ? (gitOrNull(ctx.root, "rev-list", ref) ?? "").split("\n").filter(Boolean) : []) }
+    trunkCommits.set(repo, t)
+  }
+  return t
+}
+
+const FULL_HASH = /^([0-9a-f]{40}|[0-9a-f]{64})$/
+
 /** Whether one of `item`'s `commits` is a real commit of the project, reachable from the trunk: read locally, never the network. */
 function hasCommitFromTrunk(ctx: Context, item: Item): boolean {
-  const t = trunkRef(ctx)
-  if (!t) return false
-  return (fieldValue(item, COMMITS) ?? []).some((h) => !parseForeign(h) && commitExists(ctx.root, h) && isAncestor(ctx.root, h, t))
+  const listed = (fieldValue(item, COMMITS) ?? []).filter((h) => h !== LEGACY_COMMIT && !parseForeign(h))
+  if (!listed.length) return false
+  const { ref, all } = trunkOf(ctx)
+  if (!ref) return false
+  // Git resolves anything but a whole hash: an abbreviated one can be ambiguous.
+  return listed.some((h) => all.has(h) || (!FULL_HASH.test(h) && commitExists(ctx.root, h) && isAncestor(ctx.root, h, ref)))
 }
 
 /**
@@ -223,14 +243,19 @@ export function lifecycle(ctx: Context, item: Item): Lifecycle {
  * Why the proof of `item` does not stand now, or null: an item verifying it
  * refutes it, or `naima check` finds a problem on an item verifying it — a
  * property that holds on a model changed since its run, say. `close` refuses
- * on either: a proof that was once good is not a proof.
+ * on either: a proof that was once good is not a proof. `checked` gives the
+ * problems `naima check` finds, which several closes in one command share.
  */
-export async function proofProblem(ctx: Context, item: Item): Promise<string | null> {
+export async function proofProblem(
+  ctx: Context,
+  item: Item,
+  checked: () => Promise<readonly Finding[]> = async () => (await runChecks(ctx)).problems,
+): Promise<string | null> {
   const proofs = linked(ctx, item, "verified-by")
   const refuting = proofs.filter((p) => refutes(ctx, p))
   if (refuting.length) return `it is refuted by ${refuting.map((p) => `${label(p)} [${p.meta.status}]`).join(", ")}`
   const ids = new Set(proofs.map((p) => p.meta.id))
-  const stale = (await runChecks(ctx)).problems.filter((f) => f.item && ids.has(f.item.meta.id))
+  const stale = (await checked()).filter((f) => f.item && ids.has(f.item.meta.id))
   if (stale.length) return `its proof does not hold now: ${stale.map((f) => f.message).join("; ")}`
   return null
 }
@@ -485,8 +510,8 @@ const closeCommand = (repositories: readonly string[]): Command => ({
   name: "close",
   says: "archive a resolved item: fixed, and proven by an item that has passed; or a finished review or decision, with the reason",
   enforces:
-    "an item is archived only when fixed and proven: fixedOn set and a verified-by item that has passed, with every write hook agreeing; --force takes a hook's refusal on, for the one who owns the evidence. --reason closes, without fixedOn, proof or commit, only a todo whose kind is review or decision and whose status is done or dropped; the reason is kept in closedBecause and naima check lists it",
-  usage: 'close <item> [--force] [--reason "<why>"] | close <item> --wont-fix --reason "<why>"',
+    "an item is archived only when fixed and proven: fixedOn set and a verified-by item that has passed, with every write hook agreeing; several items named together share one reading of the checks, and one refused leaves the others to close; --force takes a hook's refusal on, for the one who owns the evidence. --reason closes, without fixedOn, proof or commit, only a todo whose kind is review or decision and whose status is done or dropped; the reason is kept in closedBecause and naima check lists it",
+  usage: 'close <item>... [--force] | close <item> --reason "<why>" [--force] | close <item> --wont-fix --reason "<why>"',
   options: [
     {
       name: "--wont-fix",
@@ -505,47 +530,79 @@ const closeCommand = (repositories: readonly string[]): Command => ({
   ],
   examples: [
     "close export-drops",
+    "close export-drops import-twice",
     "close export-drops --force",
     'close review-last-two-days --reason "each change reviewed with the owner; the decisions are in the item\'s notes"',
     'close export-drops --wont-fix --reason "the old exporter is going away in 2.0"',
   ],
   async run(args, ctx) {
     const p = parse(args, { force: { type: "boolean" }, reason: { type: "string" }, "wont-fix": { type: "boolean" } })
-    const ref = p.positionals[0]
-    if (!ref?.trim() || p.positionals.length > 1) throw usageError(this)
-    const item = ctx.repo.resolve(ref)
-    const state = lifecycle(ctx, item)
-    if (state === "closed") throw new Error(`${label(item)} is already closed`)
+    const refs = p.positionals
+    const force = bool(p, "force")
     const reason = str(p, "reason")?.trim()
-    if (bool(p, "wont-fix")) return closeWontFix(ctx, item, reason ?? "")
-    if (reason !== undefined) return closeWithReason(ctx, item, reason, bool(p, "force"))
-    const problem = await proofProblem(ctx, item)
-    if (problem) throw new Error(`${label(item)} cannot be closed: ${problem}`)
-    if (state !== "resolved") {
-      throw new Error(`${label(item)} is ${state}: closing takes fixedOn and a verified-by item that has passed`)
+    const alone = bool(p, "wont-fix") || reason !== undefined
+    if (!refs.length || refs.some((r) => !r.trim()) || (alone && refs.length > 1)) throw usageError(this)
+    if (alone) {
+      const item = ctx.repo.resolve(refs[0]!)
+      if (lifecycle(ctx, item) === "closed") throw new Error(`${label(item)} is already closed`)
+      return bool(p, "wont-fix") ? await closeWontFix(ctx, item, reason ?? "") : closeWithReason(ctx, item, reason!, force)
     }
-    const found = bool(p, "force") ? { ok: true, why: [] } : commitFromTrunk(ctx, item, repositories)
-    if (!found.ok) {
-      throw new Error(
-        `${label(item)} cannot be closed: none of its commits is a real commit reachable from the trunk, or one of a declared repository on its default branch${
-          found.why.length ? ` (${found.why.join("; ")})` : ""
-        } — set commits, or close --force`,
-      )
+    // The checks read the whole tracker and take most of a close: several items share one reading, made before the first.
+    let problems: readonly Finding[] | undefined
+    const checked = async () => problems ??= (await runChecks(ctx)).problems
+    if (refs.length === 1) {
+      await closeProven(ctx, refs[0]!, force, repositories, checked)
+      return 0
     }
-    // One write: the move carries the new fields, so a refusal leaves the item as it was, where it was.
-    const archived: Item = { ...item, meta: { ...item.meta, status: "closed" } }
-    setFieldValue(archived, CLOSED_FROM, item.type)
-    setFieldValue(archived, CLOSED_ON, today(ctx))
-    const moved = moveItem(ctx, archived, typeOrThrow(ctx, "closed"), { force: bool(p, "force") })
-    ctx.out(`closed → ${label(moved)}`)
-    // A closed item can't be changed: a feature closed without saying whom it is for is never announced.
-    const facing = ctx.registry.fields.get("facing")
-    if (facing && appliesTo(facing, item.type) && item.meta["facing"] === undefined) {
-      ctx.out(`  it was closed without facing, so naima announce does not list it until you set it: naima set ${label(moved)} facing=user`)
+    let refused = 0
+    for (const ref of refs) {
+      try {
+        await closeProven(ctx, ref, force, repositories, checked)
+      } catch (e) {
+        refused++
+        ctx.err(message(e))
+      }
     }
-    return 0
+    return refused ? 1 : 0
   },
 })
+
+/** Close one fixed and proven item, or throw why it cannot be closed, leaving it as it was. */
+async function closeProven(
+  ctx: Context,
+  ref: string,
+  force: boolean,
+  repositories: readonly string[],
+  checked: () => Promise<readonly Finding[]>,
+): Promise<void> {
+  const item = ctx.repo.resolve(ref)
+  const state = lifecycle(ctx, item)
+  if (state === "closed") throw new Error(`${label(item)} is already closed`)
+  const problem = await proofProblem(ctx, item, checked)
+  if (problem) throw new Error(`${label(item)} cannot be closed: ${problem}`)
+  if (state !== "resolved") {
+    throw new Error(`${label(item)} is ${state}: closing takes fixedOn and a verified-by item that has passed`)
+  }
+  const found = force ? { ok: true, why: [] } : commitFromTrunk(ctx, item, repositories)
+  if (!found.ok) {
+    throw new Error(
+      `${label(item)} cannot be closed: none of its commits is a real commit reachable from the trunk, or one of a declared repository on its default branch${
+        found.why.length ? ` (${found.why.join("; ")})` : ""
+      } — set commits, or close --force`,
+    )
+  }
+  // One write: the move carries the new fields, so a refusal leaves the item as it was, where it was.
+  const archived: Item = { ...item, meta: { ...item.meta, status: "closed" } }
+  setFieldValue(archived, CLOSED_FROM, item.type)
+  setFieldValue(archived, CLOSED_ON, today(ctx))
+  const moved = moveItem(ctx, archived, typeOrThrow(ctx, "closed"), { force })
+  ctx.out(`closed → ${label(moved)}`)
+  // A closed item can't be changed: a feature closed without saying whom it is for is never announced.
+  const facing = ctx.registry.fields.get("facing")
+  if (facing && appliesTo(facing, item.type) && item.meta["facing"] === undefined) {
+    ctx.out(`  it was closed without facing, so naima announce does not list it until you set it: naima set ${label(moved)} facing=user`)
+  }
+}
 
 const retire: Command = {
   name: "retire",

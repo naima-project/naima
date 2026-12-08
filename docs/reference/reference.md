@@ -81,7 +81,7 @@ Every command: what it does, and the policy or invariant it enforces — or noth
 | [`runs`](#naima-runs) | core | list the external programs the loaded contributions declare they start (a model checker, say), which the launcher allows besides git | nothing: it lists the programs the launcher allows besides git; the launcher refuses any other |
 | [`messages`](#naima-messages) | core | list what Naima has to tell the owner: the urgent messages not yet acknowledged, which the tick shows at most once an hour, then what it said once, such as a newer Naima; with ack, the owner acknowledges a message, which stops it being shown, in every worktree and, once the tracker is committed, on every machine | a message is acknowledged only by the owner's command, never on their behalf; an acknowledgement is never undone |
 | [`origin`](#naima-origin) | core | say the session this worktree is in; with a session id, list what that session filed (each with who asked) and every other item it changed, to review a session that drifted and undo it item by item; with --backfill, give every item with no origin one inferred from git; with --set, settle who asked for an item, such as one the backfill left unknown | an origin is never changed but for who asked, and only through --set, which keeps the rest as it was and records each correction in the origin: what it was, who set it, when; the backfill writes only to items with none, marks each inferred: true with askedBy unknown, for the owner to settle in a review; the session's log is read from outside the repository and never committed |
-| [`close`](#naima-close) | trackers | archive a resolved item: fixed, and proven by an item that has passed; or a finished review or decision, with the reason | an item is archived only when fixed and proven: fixedOn set and a verified-by item that has passed, with every write hook agreeing; --force takes a hook's refusal on, for the one who owns the evidence. --reason closes, without fixedOn, proof or commit, only a todo whose kind is review or decision and whose status is done or dropped; the reason is kept in closedBecause and naima check lists it |
+| [`close`](#naima-close) | trackers | archive a resolved item: fixed, and proven by an item that has passed; or a finished review or decision, with the reason | an item is archived only when fixed and proven: fixedOn set and a verified-by item that has passed, with every write hook agreeing; several items named together share one reading of the checks, and one refused leaves the others to close; --force takes a hook's refusal on, for the one who owns the evidence. --reason closes, without fixedOn, proof or commit, only a todo whose kind is review or decision and whose status is done or dropped; the reason is kept in closedBecause and naima check lists it |
 | [`retire`](#naima-retire) | trackers | end an item of any type that no longer applies, on the owner's word: archived with the reason, the consent and what replaced it | an item is retired only with a reason and the owner's consent, each on one line, and with every write hook agreeing; it moves to the archive with status retired, the reason in retiredBecause, the consent in retiredConsent, the type it came from in closedFrom and the day in closedOn; --replaced-by links it to an item that exists and is not itself; an item already in the archive is refused; nothing is deleted |
 | [`bugs`](#naima-bugs) | trackers | how many bugs have no code written, and how many are fixed but unproven | nothing: it only counts |
 | [`open`](#naima-open) | coordination | start a piece of work: a worktree <worktrees>/<what> on a new branch <who>/<what> from the trunk, and its claim on the items, in one step | work happens on its own branch and worktree from the trunk, and its claim on the items is recorded in the same step; a branch that already exists is never reused, and the refusal says whether it is merged into the trunk; no worker worktree is opened beyond the option maxWorkers, and the refusal names the open ones and how to raise the bound |
@@ -1047,10 +1047,11 @@ Options, each with the default it takes when nothing sets it:
 
 Archive a resolved item: fixed, and proven by an item that has passed; or a finished review or decision, with the reason.
 
-**Enforces**: An item is archived only when fixed and proven: fixedOn set and a verified-by item that has passed, with every write hook agreeing; --force takes a hook's refusal on, for the one who owns the evidence. --reason closes, without fixedOn, proof or commit, only a todo whose kind is review or decision and whose status is done or dropped; the reason is kept in closedBecause and naima check lists it.
+**Enforces**: An item is archived only when fixed and proven: fixedOn set and a verified-by item that has passed, with every write hook agreeing; several items named together share one reading of the checks, and one refused leaves the others to close; --force takes a hook's refusal on, for the one who owns the evidence. --reason closes, without fixedOn, proof or commit, only a todo whose kind is review or decision and whose status is done or dropped; the reason is kept in closedBecause and naima check lists it.
 
 ```sh
-naima close <item> [--force] [--reason "<why>"]
+naima close <item>... [--force]
+naima close <item> --reason "<why>" [--force]
 naima close <item> --wont-fix --reason "<why>"
 ```
 
@@ -1064,6 +1065,7 @@ Examples:
 
 ```sh
 naima close export-drops
+naima close export-drops import-twice
 naima close export-drops --force
 naima close review-last-two-days --reason "each change reviewed with the owner; the decisions are in the item's notes"
 naima close export-drops --wont-fix --reason "the old exporter is going away in 2.0"
@@ -4753,6 +4755,7 @@ naima stance-ui toolchain
 | `ui-media` | images and frames keep their box and fit their size, long lists skip off-screen work, and the layout shift is under 0.1 |
 | `ui-budget` | on a mid-range phone's profile each screen paints within 2.5 s, blocks under 300 ms and stays within its bytes |
 | `ui-context-menu` | a contextmenu event on every kind of element is prevented: the web view's own menu never opens |
+| `ui-scrollbars` | in the page and in every frame it holds, each scrolling box's scrollbar is thin, hidden at rest and shown while it scrolls |
 | `ui-selection` | interface text (labels, buttons, headings, rows) is not selectable outside the places people copy |
 | `ui-native-menu` | the desktop shell sets a designed menu bar of its own, never the framework's default |
 | `ui-app-icon` | one designed icon source, every platform's icon present and made from it, none the placeholder's |
@@ -4813,7 +4816,7 @@ naima stance-ui toolchain
 | `ui-one-app-icon` | One designed icon source makes the icon of every platform | everyone | must | `ui-app-icon` | `ui-app-icon` |  |
 | `ui-one-code-base-six-platforms` | The app runs on six platforms from one code base, and only the platform bridge differs | everyone | must |  | `agent` |  |
 | `ui-one-store-written-by-transitions` | One central store holds every state machine and is written only through their transitions | everyone | must | `ui-svelte-check` | `ui-svelte-check` |  |
-| `ui-overlay-scrollbars` | Scrollbars show only while scrolling: thin overlay scrollbars that fade | everyone | must |  | `agent` |  |
+| `ui-overlay-scrollbars` | Scrollbars show only while scrolling: thin overlay scrollbars that fade, in every document the app draws | everyone | must | `ui-scrollbars` | `ui-scrollbars` |  |
 | `ui-progressive-layout` | One layout adapts from a phone to a wide window, in a centred column of a readable width | everyone | must | `ui-column` | `ui-column` |  |
 | `ui-reflow-without-loss` | A page reflows at 320 CSS px and at 400% zoom, and loses nothing at 200% text or with a reader's text spacing | everyone | must | `ui-reflow` | `ui-reflow` |  |
 | `ui-sign-in-only-through-auth` | A password or a one-time code is asked for only by the Auth widget | everyone | must | `ui-auth-only` | `ui-auth-only` |  |
