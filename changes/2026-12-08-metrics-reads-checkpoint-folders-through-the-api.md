@@ -2,7 +2,7 @@
 title: The metrics plugin reads the checkpoint folders through the core's public API
 kind: fix
 affects:
-  - metrics
+  - api
 ---
 
 The metrics plugin imported the core's checkpoint-trees file directly, which the architecture test refuses: a plugin may import only the core's public API. The
