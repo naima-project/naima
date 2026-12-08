@@ -170,6 +170,11 @@ what the branch changed there. Then it moves the trunk, only if the trunk hasn't
   `--meets <requirement>`, and the marker names it in a `Meets:` trailer; it is refused unless a test that verifies the requirement passed on the branch, and
   not already on the trunk;
 - an item it closes is open and not fixed, meaning its status isn't done and `fixedOn` isn't set;
+- it marks an item fixed, or closes one that is fixed, and nothing is linked that verifies it, in a project whose items can be verified. The refusal names the
+  item and the command that links the test (`naima link <test> verifies <item>`, on the branch). Write the test with the fix. When no test can show the fix, land
+  with `--no-proof "<reason>"`, and the marker keeps the reason in a `No-proof:` trailer. Only the items the landing names or sets fixed are asked, so a branch
+  that merely touches an older fixed item is not refused; a development line's landing on the trunk asks it of every item fixed on the line. `naima fix` takes
+  the same `--no-proof` and passes it on;
 - the branch changes a path that a `changes/config.json` lists, in the project or in a submodule, and adds no change note there. If nothing anyone can see
   changes, land it with `--no-change-note "<reason>"`, and the marker keeps the reason in a `No-change-note:` trailer;
 - a proof of what the branch changed isn't current: a property verified on a file it changed that doesn't hold on a current run, or a test suite that reads such
@@ -181,7 +186,14 @@ what the branch changed there. Then it moves the trunk, only if the trunk hasn't
   `naima run`, in a checkout of the tip, and `naima land` waits on it: on the host the coordination option `landingHost` names, through `naima run --host`, or
   on this machine when no host is named or `landingHost` is `here`. The host is read from the branch's own configuration first, then from the trunk's, so the
   branch that sets `landingHost` lands by it. A heavy check that says which files it covers is not needed on a landing that changes none of them, and then needs
-  no host. Each check prints one line, where it ran and what it found, or that it was not needed. The same checks run before a landing on a development line;
+  no host. Each check prints one line, where it ran and what it found, or that it was not needed. The same checks run before a landing on a development line.
+  Two such checks guard the checkpoint and the generated reference. `checkpoint-code` runs when the landing changes a file behind the checkpoint's runs, the
+  files the coordination option `checkpointCode` lists (a change to a submodule's pointer counts the files it changes there), and runs the command that option
+  names, the tests of those files, with the time `heavyBudgets` gives it. `reference-current` runs when the landing changes code or configuration, with the
+  commit's own program, and compares the reference page the docs option `landingReference` names with what that program generates. Name them in `fastChecks` to
+  have them on every landing; `naima check` says a name in `fastChecks` that no loaded plugin contributes;
+- once landed, the marker is added to the `commits` of every item the landing fixed, however it was named: `--closes`, a claim of the branch, a `Fixes:` or
+  `Closes:` trailer of the commits it brought, or a `fixedOn` it set, so that `naima close` finds the commit later;
 - an untracked file in the main checkout would be overwritten, in which case nothing moves.
 
 After the landing, `naima land` prints what each landing report says. Among them are the reviews recorded with `naima reviewed` that the branch carries, and a

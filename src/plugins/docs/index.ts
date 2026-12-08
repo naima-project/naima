@@ -31,6 +31,7 @@ import {
   type ExtensionPoint,
   fieldValue,
   type Finding,
+  gitOrNull,
   label,
   optionsTable,
   parse,
@@ -47,6 +48,8 @@ import { parseMarkdown } from "./commonmark.ts"
 export interface DocsOptions {
   /** The reference file `naima check` holds current; unset, none. */
   reference?: string
+  /** The reference file a landing is checked against, when the project holds it to the landed commit's manifests but not `naima check` to the running program's; unset, `reference`. */
+  landingReference?: string
   featureTypes: string[]
   documentedStatuses: string[]
   /** Markdown files or directories; unset, every markdown file of the project. */
@@ -65,8 +68,10 @@ function readOptions(o: Record<string, unknown>): DocsOptions {
     return v
   }
   if (o["reference"] !== undefined && typeof o["reference"] !== "string") throw new Error("docs: options.reference must be a path")
+  if (o["landingReference"] !== undefined && typeof o["landingReference"] !== "string") throw new Error("docs: options.landingReference must be a path")
   return {
     ...(typeof o["reference"] === "string" ? { reference: o["reference"] } : {}),
+    ...(typeof o["landingReference"] === "string" ? { landingReference: o["landingReference"] } : {}),
     featureTypes: list(o["featureTypes"], "featureTypes", ["features"]),
     documentedStatuses: list(o["documentedStatuses"], "documentedStatuses", ["shipped"]),
     ...(o["links"] !== undefined ? { links: list(o["links"], "links", []) } : {}),
@@ -302,6 +307,37 @@ export default function docs(options: Record<string, unknown> = {}): Plugin {
     },
   }
 
+  /**
+   * The landing check of the same name: the page is compared with what the manifests of the landed commit generate, so
+   * a landing that changes them without regenerating the page is refused, not found by the next checkpoint. It is
+   * heavy, which runs it through `naima landing-check` with the commit's own program: this process's manifests are the
+   * trunk's, and a branch that changes a command and regenerates the page would be refused against them. It is needed
+   * only when the landing changes a file the manifests come from: code and configuration, not tests or items.
+   */
+  const referenceLanding = {
+    name: "reference-current",
+    says:
+      "refuses a landing whose generated reference page (the docs option reference) is not what the landed commit's manifests generate: naima docs --write regenerates it",
+    heavy: true,
+    covers(ctx: Context, landing: { to: string; changed: string[] }): string[] {
+      const pages = referencesOf(opts.landingReference ?? opts.reference)
+      const isSubmodule = (f: string): boolean => (gitOrNull(ctx.root, "ls-tree", landing.to, "--", f) ?? "").startsWith("160000 ")
+      return landing.changed.filter((f) =>
+        pages.includes(f) ||
+        (!f.startsWith(`${ctx.trackerDir}/`) || f === `${ctx.trackerDir}/naima.json`) && !/(^|\/)tests?\//.test(f) &&
+          (/\.(ts|mjs|js|json)$/.test(f) || isSubmodule(f))
+      )
+    },
+    refuses(ctx: Context): string[] {
+      const text = renderReference(ctx)
+      return referencesOf(opts.landingReference ?? opts.reference).flatMap((ref) => {
+        const path = join(ctx.root, ref)
+        if (!existsSync(path)) return [`${ref} does not exist — naima docs --write ${ref}`]
+        return readFileSync(path, "utf8") === text ? [] : [`${ref} is out of date with the manifests — naima docs --write ${ref}`]
+      })
+    },
+  }
+
   const featuresDocumented: Check = {
     name: "features-documented",
     says:
@@ -378,6 +414,12 @@ export default function docs(options: Record<string, unknown> = {}): Plugin {
         says: "the reference file `naima check` holds current with the manifests; `naima docs --check <path>` holds any file without it",
         default: "none",
       },
+      {
+        name: "landingReference",
+        says:
+          "the reference file naima land holds current with the manifests of the landed commit, as the landing check reference-current, in place of reference when a project holds the file to a landing and not to naima check",
+        default: "the option reference",
+      },
       { name: "featureTypes", says: "item types whose items are features", default: '["features"]' },
       { name: "documentedStatuses", says: "statuses in which a feature must name its documentation", default: '["shipped"]' },
       {
@@ -396,6 +438,8 @@ export default function docs(options: Record<string, unknown> = {}): Plugin {
       },
     ],
     checks: [documented, referenceCurrent, featuresDocumented, linksResolve],
+    contributes: { "landing-reports": opts.landingReference ?? opts.reference ? [referenceLanding] : [] },
+    optional: ["landing-reports"],
     uses: { types: opts.featureTypes },
     commands: [command],
   }

@@ -95,6 +95,7 @@ import { changeNotesCheck, changesCommand } from "./changes.ts"
 import { checkpointCommand } from "./checkpoint.ts"
 import { heavyChecksCommand, heavyChecksSection } from "./heavy-checks.ts"
 import { checkPlanCommand, checkPlanJob, checkPlanSection } from "./check-plan.ts"
+import { checkpointCodeLanding, landingChecksExist, readCheckpointCode } from "./checkpoint-code.ts"
 import { formattedLanding, readFormatCheck } from "./formatted.ts"
 import { idOf, land, landingCheckCommand, landingReportsPoint, landingsAreMarkers, landingsPaired } from "./land.ts"
 import { claimsReports, claimsReportsPoint } from "./claims-reports.ts"
@@ -1467,6 +1468,7 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
   const diaryPerDay = readDiaryPerDay(options)
   const silentAfter = readSilentAfter(options)
   const formatCheck = readFormatCheck(options)
+  const checkpointCode = readCheckpointCode(options)
   const handover = readHandoverOptions(options)
   const staleAfter = readStaleAfter(options)
   const guarded = readTrunkGuard(options)
@@ -1667,6 +1669,12 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
         default: "none",
       },
       {
+        name: "checkpointCode",
+        says:
+          'the files behind the checkpoint\'s runs and the command that tests them: { "files": ["src/plugins/coordination/checkpoint*.ts", ...], "command": "deno test -A test/plugins/coordination/checkpoint-runs.test.ts ..." } — a path prefix or a pattern with * and **, from the project root or from the root of a submodule (a moved submodule pointer counts the files it changes); naima land runs the command, as the heavy landing check checkpoint-code, when a landing changes one of those files, and refuses the branch when it fails; the check runs on every landing when it is in fastChecks, and its time is the heavyBudgets entry of checkpoint-code, such as "3m"',
+        default: "none",
+      },
+      {
         name: "fastChecks",
         says: "in checkpoint mode, the landing checks (by name, as naima docs lists them) that still run on every landing: a list of names",
         default: "[]",
@@ -1744,6 +1752,7 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
       branchesPaired,
       diaryCheck(readPasses, diaryPerDay),
       changeNotesCheck,
+      landingChecksExist,
       readyWorkWaiting(policy),
     ],
     commands: [
@@ -1808,7 +1817,7 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
         readyUiView(policy),
         workerDiffUiView,
       ],
-      "landing-reports": formatCheck.length ? [formattedLanding(formatCheck)] : [],
+      "landing-reports": [...(formatCheck.length ? [formattedLanding(formatCheck)] : []), ...(checkpointCode ? [checkpointCodeLanding(checkpointCode)] : [])],
       rules: { folder: "rules/", settings: { trunkGuard: String(guarded) } },
     },
     // The claims are a panel of naima ui, the timeline and the session notes tabs, when the ui plugin is loaded; without it, still commands and a view.

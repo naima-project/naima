@@ -892,6 +892,96 @@ function landedItems(
   return items
 }
 
+/** The trailer a marker carries when it landed an item fixed with nothing that verifies it, and why. */
+export const NO_PROOF = "No-proof"
+
+/** The trailers of the commits a landing brings that name an item it fixes: `Fixes:` (a development line's markers) and `Closes:`. */
+function trailerIds(ctx: Context, from: string, to: string): string[] {
+  const format = `--format=%(trailers:key=${FIXES},key=${CLOSES},valueonly,separator=%x1d)%x1e`
+  const out = gitOrNull(ctx.root, "log", format, `${from}..${to}`) ?? ""
+  return out.replaceAll("\x1e", "\n").replaceAll("\x1d", "\n").split("\n").map((v) => v.trim()).filter(Boolean)
+}
+
+/** The items whose fixedOn a landing sets: fixed at `tip` in the tracker, not at `old`. */
+function newlyFixed(ctx: Context, old: string, tip: string): string[] {
+  const data = ctx.trackerPrefix ? `${ctx.trackerPrefix}/` : ""
+  const paths = changedFiles(ctx.trackerGit, old, tip).filter((f) => f.startsWith(data) && f.endsWith(`/${META}`))
+  if (!paths.length) return []
+  const before = textsAt(ctx.trackerGit, paths.map((p) => `${old}:${p}`))
+  const after = textsAt(ctx.trackerGit, paths.map((p) => `${tip}:${p}`))
+  const meta = (text: string | null): Record<string, unknown> => {
+    try {
+      return text ? (JSON.parse(text) as Record<string, unknown>) : {}
+    } catch {
+      return {}
+    }
+  }
+  return after.flatMap((text, i) => {
+    const now = meta(text)
+    return typeof now["id"] === "string" && now["fixedOn"] && !meta(before[i] ?? null)["fixedOn"] ? [now["id"]] : []
+  })
+}
+
+/**
+ * The items a landing fixes besides those it names (--closes, or the claims of the branch, or the items fixed on a
+ * line): the claims the branch made in its commits, the `Fixes:` and `Closes:` trailers of the commits it lands, and
+ * every item whose fixedOn it sets. Read before the trunk moves; which of them are fixed is asked once it has.
+ */
+function alsoFixed(
+  ctx: Context,
+  branch: string,
+  named: readonly string[],
+  claims: string,
+  code: { old: string; tip: string },
+  trk: { old: string; tip: string },
+): string[] {
+  const found = [...claimedInHistory(ctx, claims, branch).map((e) => e.id), ...trailerIds(ctx, code.old, code.tip), ...newlyFixed(ctx, trk.old, trk.tip)]
+  return [...new Set(found)].filter((id) => !named.includes(id))
+}
+
+/** The ids of the items that verify item `id` as `rev` has them: the link stored on either side, whatever the verifier's status. */
+function verifiersAt(ctx: Context, rev: string, id: string): Set<string> {
+  const req = metaAt(ctx, rev, id)
+  const ids = new Set(linksOf(req?.meta ?? {}).filter((l) => l.rel === "verified-by").map((l) => l.id))
+  for (const path of metaPathsWith(ctx, rev, id)) {
+    const text = textsAt(ctx.trackerGit, [`${rev}:${path}`])[0]
+    try {
+      const meta = text ? (JSON.parse(text) as Record<string, unknown>) : {}
+      if (typeof meta["id"] === "string" && linksOf(meta).some((l) => l.rel === "verifies" && l.id === id)) ids.add(meta["id"])
+    } catch {
+      // not an item
+    }
+  }
+  return ids
+}
+
+/**
+ * The refusal of a landing that marks an item fixed, or closes one that is fixed, while nothing is linked that verifies
+ * it, as `tip` has the items: the proof is written with the fix, not owed for later. Only the items the landing names or
+ * sets fixed are asked; a branch that merely touches an older fixed item is not. `reason` (--no-proof) lets it through,
+ * and is returned for the marker's trailer.
+ */
+function requireProofs(ctx: Context, branch: string, named: readonly string[], extra: readonly string[], tip: string, reason: string | undefined): string[] {
+  const fixable = ctx.registry.fields.get("fixedOn")
+  // A project with no tests to link (no relation verifies, or no tests type) has nothing to ask for.
+  if (!fixable || !ctx.registry.relations.has("verifies") || !ctx.registry.types.has("tests")) return []
+  const bare = [...new Set([...named, ...extra])].flatMap((id) => {
+    const it = metaAt(ctx, tip, id)
+    if (!it || it.type === "closed" || !appliesTo(fixable, it.type) || !it.meta["fixedOn"]) return []
+    return verifiersAt(ctx, tip, id).size ? [] : [`${it.type}/${it.slug}`]
+  })
+  if (!bare.length) return []
+  if (reason === undefined) {
+    throw new Error(
+      `${branch} marks ${bare.join(", ")} fixed with nothing that verifies ${bare.length > 1 ? "them" : "it"}: write the test with the fix and link it ` +
+        `(naima new tests "<title>", then naima link <test> verifies ${
+          bare[0]
+        }, on the branch), or land with --no-proof "<reason>" when no test can show it: nothing landed`,
+    )
+  }
+  return bare
+}
+
 /** An item's meta.json as `rev` has it, found by its id, with the type its folder names; null when there is none. */
 function metaAt(ctx: Context, rev: string, id: string): { type: string; slug: string; meta: Record<string, unknown> } | null {
   const paths = metaPathsWith(ctx, rev, id)
@@ -988,16 +1078,18 @@ const recordSubject = (marker: string): string => `Record ${marker.slice(0, 12)}
  * after the marker: the marker cannot name itself, and close asks for a commit reachable from the trunk. A failure
  * leaves the landing standing and says the hand step.
  */
-function recordMarker(ctx: Context, marker: string, ids: string[]): void {
+function recordMarker(ctx: Context, marker: string, ids: string[], alsoFixed: readonly string[] = []): void {
   const def = ctx.registry.fields.get(COMMITS)
   if (!def || def.kind !== "strings") return
   ctx.reload()
   const files: string[] = []
   const refs: string[] = []
   try {
-    for (const id of ids) {
+    for (const id of [...ids, ...alsoFixed.filter((id) => !ids.includes(id))]) {
       const item = ctx.repo.byId.get(id)
       if (!item || !appliesTo(def, item.type)) continue
+      // An item the landing does not name is recorded only when it is fixed: the marker is what fixed it.
+      if (!ids.includes(id) && (!item.meta["fixedOn"] || item.type === "closed")) continue
       const had = Array.isArray(item.meta[COMMITS]) ? (item.meta[COMMITS] as unknown[]).filter((h): h is string => typeof h === "string") : []
       if (had.includes(marker)) continue
       saveMeta(ctx, { ...item, meta: { ...item.meta, [COMMITS]: [...had, marker] } })
@@ -1092,6 +1184,7 @@ async function landBoth(
   stale: string | undefined,
   trackerOnly: string | undefined,
   meets: readonly string[] = [],
+  noProof?: string,
 ): Promise<number> {
   const code = sideOf(ctx.root, branch, "", false)
   const trk = sideOf(ctx.trackerGit, branch, " in the tracker", true)
@@ -1104,6 +1197,8 @@ async function landBoth(
   const met = metRequirements(ctx, branch, meets, trk.old, trk.tip)
   const items = landedItems(ctx, branch, closes, trk.old, trk.tip, trackerOnly !== undefined, met.map((m) => m.id))
   const ids = items.map((i) => i.id)
+  const extra = alsoFixed(ctx, branch, ids, trk.old, code, trk)
+  const unproven = requireProofs(ctx, branch, ids, extra, trk.tip, noProof)
   const codeMoves = code.old !== code.tip
   if (codeMoves) guardLandingMessages(ctx, branch, code.old, code.tip)
   const trailers = codeMoves ? changeNoteTrailers(ctx, branch, code.old, code.tip, noChangeNote) : []
@@ -1147,6 +1242,7 @@ async function landBoth(
     }
     if (trackerOnly !== undefined) own.push(`${TRACKER_ONLY}: ${trackerOnly}`)
     own.push(...meetsTrailers(met), ...orderedTrailer(ctx))
+    if (unproven.length && noProof !== undefined) own.push(`${NO_PROOF}: ${noProof.trim()}`)
     const parents = trk.tip === trk.old ? ["-p", trk.old] : ["-p", trk.old, "-p", trk.tip]
     const made = runGit(ctx.trackerGit, [...ownIdentity(ctx.trackerGit), "commit-tree", trkTree, ...parents, "-F", "-"], {
       input: markerMessage(branch, ids, [`${CODE_TRAILER}: ${code.tip}`, ...own, `${CLI_TRAILER}: land`]),
@@ -1180,7 +1276,8 @@ async function landBoth(
   } else {
     ctx.out(`${branch} changes no code: ${code.main} stays at ${code.old.slice(0, 12)}, which the tracker's marker names`)
   }
-  recordMarker(ctx, cm ?? code.tip, ids)
+  if (unproven.length) ctx.out(`${unproven.join(", ")} landed with nothing that verifies ${unproven.length > 1 ? "them" : "it"}: ${noProof!.trim()}`)
+  recordMarker(ctx, cm ?? code.tip, ids, extra)
   await closeLanded(ctx, ids, changedFiles(ctx.trackerGit, trk.old, trk.tip))
   await reportLanding(ctx, { branch, from: code.old, to: cm ?? code.old, changed })
   const subs = cm ? (gitOrNull(ctx.root, "diff-tree", "-r", "--no-commit-id", code.old, cm) ?? "").split("\n").filter((l) => /^:\d+ 160000 /.test(l)) : []
@@ -1698,9 +1795,9 @@ export const land: Command = {
   says:
     "land a branch on the trunk as one marker commit: a merge whose tree is the branch tip's and whose message names the items it closes (Closes: trailers); the shortcut for git merge --no-ff once the trunk is the branch's ancestor",
   enforces:
-    "runs from the main checkout on the trunk, clean in tracked files; first releases the branch's own claim, by one commit on the branch (in its worktree when one stands on it), when every item it names is fixed or done there; refuses a branch the trunk is not an ancestor of, one still holding a claim, one whose commits carry private infrastructure in their messages — a home-directory path, a machine or user name — in the project or in a submodule whose pointer it moves (commits no remote-tracking branch holds), unless --allow-private gives the reason; one that names no item (unless --tracker-only gives the reason and the branch changes only tracker data, or --meets names a requirement it meets) or an item open and not fixed (under --tracker-only, an item the branch claimed and did not fix stays open instead); refuses --meets for an item that is not a requirement, one with no item that verifies it and passed on the branch tip, one whose proofs all passed on the trunk already, and one an item refutes, and one that changes a behaviour path of a repository with changes/config.json (the project, or a submodule) with no change note added, unless --no-change-note gives the reason; refuses, touching nothing, a branch a landing check finds failing, whatever flag is given, and one that changes what has proofs not current — a property or a test suite reading a file it changed, outside models in development — as the landing checks find them on the branch tip's files, unless --stale-proofs gives the reason; moves the trunk only from the commit it read (compare-and-swap); once landed, adds the marker to the commits of each item it closes whose type has that field, in one commit on the trunk right after the marker, so that naima close finds a commit reachable from the trunk; then closes, through naima close and every check it makes, each item it names, or whose proof it changed, that is fixed and whose proof has passed, in one commit on the trunk that only closes items, and says each item it names that is fixed and still waits for its proof, which the landing of that proof closes; then prints what every landing report says of the files the landing changed, never undoing it",
+    "runs from the main checkout on the trunk, clean in tracked files; first releases the branch's own claim, by one commit on the branch (in its worktree when one stands on it), when every item it names is fixed or done there; refuses a branch the trunk is not an ancestor of, one still holding a claim, one whose commits carry private infrastructure in their messages — a home-directory path, a machine or user name — in the project or in a submodule whose pointer it moves (commits no remote-tracking branch holds), unless --allow-private gives the reason; one that names no item (unless --tracker-only gives the reason and the branch changes only tracker data, or --meets names a requirement it meets) or an item open and not fixed (under --tracker-only, an item the branch claimed and did not fix stays open instead); refuses --meets for an item that is not a requirement, one with no item that verifies it and passed on the branch tip, one whose proofs all passed on the trunk already, and one an item refutes, and one that changes a behaviour path of a repository with changes/config.json (the project, or a submodule) with no change note added, unless --no-change-note gives the reason; refuses, touching nothing, a branch a landing check finds failing, whatever flag is given, and one that changes what has proofs not current — a property or a test suite reading a file it changed, outside models in development — as the landing checks find them on the branch tip's files, unless --stale-proofs gives the reason; refuses, in a project whose items can be verified, one that marks an item fixed, or closes one that is fixed, with no item linked that verifies it, naming the item and the command that links a test, unless --no-proof gives the reason, which the marker records as a No-proof: trailer; moves the trunk only from the commit it read (compare-and-swap); once landed, adds the marker to the commits of each item it fixes, however named (--closes, a claim, a Fixes: or Closes: trailer of the commits it lands, a fixedOn it sets) whose type has that field, in one commit on the trunk right after the marker, so that naima close finds a commit reachable from the trunk; then closes, through naima close and every check it makes, each item it names, or whose proof it changed, that is fixed and whose proof has passed, in one commit on the trunk that only closes items, and says each item it names that is fixed and still waits for its proof, which the landing of that proof closes; then prints what every landing report says of the files the landing changed, never undoing it",
   usage:
-    'land <branch> [--closes <item>]... [--no-change-note "<reason>"] [--stale-proofs "<reason>"] [--tracker-only "<reason>"] [--meets <requirement>]... | land <branch> --repair',
+    'land <branch> [--closes <item>]... [--no-change-note "<reason>"] [--stale-proofs "<reason>"] [--no-proof "<reason>"] [--tracker-only "<reason>"] [--meets <requirement>]... | land <branch> --repair',
   options: [
     {
       name: "--repair",
@@ -1719,6 +1816,11 @@ export const land: Command = {
         "why the branch lands although proofs of what it changed are not current — a suite that runs for days, due as a long run the owner starts; recorded in the marker as a Stale-proofs: trailer",
     },
     {
+      name: "--no-proof",
+      says:
+        "why the branch marks an item fixed with no test linked that verifies it — a defect no test can show; without it a landing that sets an item's fixedOn, or closes an item that is fixed, is refused until naima link <test> verifies <item> is on the branch; recorded in the marker as a No-proof: trailer. Asked only of the items the landing names or sets fixed, and on the landing on the trunk (a development line's landing on the trunk asks it of every item fixed on the line)",
+    },
+    {
       name: "--tracker-only",
       says:
         "why a branch that changes only tracker data lands — notes and decisions of a review, items filed or revised, the description of an item that must stay open; it may close no item, leaves open an item the branch claimed and did not fix (an item named with --closes must still be closable), and is refused when it changes any file outside the tracker data; recorded in the marker as a Tracker-only: trailer",
@@ -1734,6 +1836,7 @@ export const land: Command = {
     "land agent/export-alpha --closes export-drops",
     'land agent/tidy-loader --no-change-note "a refactor of the loader: nothing a person or an agent sees changes"',
     'land agent/scheduler --stale-proofs "the liveness property runs for two days: it is due as a long run, and the owner will start it"',
+    'land agent/tidy-notes --no-proof "a typo in a help line: no test can show it"',
     'land agent/review-notes --tracker-only "the notes and decisions of the review of the last two days"',
     "land agent/export-speed --meets export-under-a-second",
   ],
@@ -1742,6 +1845,7 @@ export const land: Command = {
       closes: { type: "string", multiple: true },
       "no-change-note": { type: "string" },
       "stale-proofs": { type: "string" },
+      "no-proof": { type: "string" },
       "tracker-only": { type: "string" },
       meets: { type: "string", multiple: true },
       repair: { type: "boolean" },
@@ -1751,6 +1855,8 @@ export const land: Command = {
     requireWriter(ctx, `land ${branch}`)
     const stale = str(p, "stale-proofs")
     if (stale !== undefined && (!stale.trim() || stale.includes("\n"))) throw new Error("--stale-proofs takes the reason, on one line")
+    const noProof = str(p, "no-proof")
+    if (noProof !== undefined && (!noProof.trim() || noProof.includes("\n"))) throw new Error("--no-proof takes the reason, on one line")
     const trackerOnly = str(p, "tracker-only")?.trim()
     if (trackerOnly !== undefined && (!trackerOnly || trackerOnly.includes("\n"))) throw new Error("--tracker-only takes the reason, on one line")
     if (bool(p, "repair")) {
@@ -1771,11 +1877,11 @@ export const land: Command = {
       if (!(own && lines.some((l) => l.gate === own))) {
         const gate = lineOf(ctx.root, branch, lines)
         if (gate) {
-          if (trackerOnly !== undefined || meets.length || stale !== undefined) {
+          if (trackerOnly !== undefined || meets.length || stale !== undefined || noProof !== undefined) {
             throw new Error(
               `${branch} lands on ${
                 lineBranch(gate)
-              }, which closes nothing: --tracker-only, --meets and --stale-proofs belong to the landing of the line on the trunk`,
+              }, which closes nothing: --tracker-only, --meets, --stale-proofs and --no-proof belong to the landing of the line on the trunk`,
             )
           }
           ctx.out(`on line ${lineBranch(gate)}`)
@@ -1791,12 +1897,18 @@ export const land: Command = {
         }
       } else ctx.out(`landing the line ${branch} on the trunk`)
     }
-    if (ctx.sibling) return await landBoth(ctx, branch, strs(p, "closes"), str(p, "no-change-note"), stale, trackerOnly, meets)
+    if (ctx.sibling) return await landBoth(ctx, branch, strs(p, "closes"), str(p, "no-change-note"), stale, trackerOnly, meets, noProof)
     const { main, old, tip, items, met } = preconditions(ctx, branch, strs(p, "closes"), trackerOnly !== undefined, meets)
     guardLandingMessages(ctx, branch, old, tip)
+    const extra = alsoFixed(ctx, branch, items.map((i) => i.id), old, { old, tip }, { old, tip })
+    const unproven = requireProofs(ctx, branch, items.map((i) => i.id), extra, tip, noProof)
+    if (unproven.length && noProof !== undefined) {
+      ctx.out(`${unproven.join(", ")} landed with nothing that verifies ${unproven.length > 1 ? "them" : "it"}: ${noProof.trim()}`)
+    }
     // Tracker data holds no behaviour path: a tracker-only landing asks for no change note, and its reason is its trailer.
     const trailers = trackerOnly !== undefined ? [`${TRACKER_ONLY}: ${trackerOnly}`] : changeNoteTrailers(ctx, branch, old, tip, str(p, "no-change-note"))
     trailers.push(...meetsTrailers(met), ...orderedTrailer(ctx))
+    if (unproven.length && noProof !== undefined) trailers.push(`${NO_PROOF}: ${noProof.trim()}`)
     const tree = mustGit(ctx.root, "rev-parse", `${tip}^{tree}`)
     const changed = changedFiles(ctx.root, old, tip)
     // The checkout takes the branch tip's files first, the trunk still where it was, refusing to overwrite an untracked
@@ -1834,7 +1946,7 @@ export const land: Command = {
       throw e
     }
     ctx.out(`landed ${branch} on ${main}: ${marker.slice(0, 12)}, ${closingLine(items, trackerOnly, met)}`)
-    recordMarker(ctx, marker, items.map((i) => i.id))
+    recordMarker(ctx, marker, items.map((i) => i.id), extra)
     await closeLanded(ctx, items.map((i) => i.id), changed)
     await reportLanding(ctx, { branch, from: old, to: marker, changed })
     const subs = (gitOrNull(ctx.root, "diff-tree", "-r", "--no-commit-id", old, marker) ?? "").split("\n").filter((l) => /^:\d+ 160000 /.test(l))

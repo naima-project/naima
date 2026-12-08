@@ -180,6 +180,10 @@ By default every landing runs every landing check (the coordination option `chec
 `checkpoint`. `naima land` then runs only the checks named by the option `fastChecks` and records the others in the landing marker as owed, in a `Checks-owed:`
 trailer. Workers run a build and their own new test, nothing wider. `naima gates` lists what is owed since the last checkpoint.
 
+A branch that changes what the checkpoint itself runs must not wait for the next checkpoint to find it failing. The option `checkpointCode` lists the files behind
+the checkpoint's runs and the command that tests them; the landing check `checkpoint-code`, named in `fastChecks` and given a short time in `heavyBudgets`, runs
+that command when a landing changes one of those files, and refuses the branch when it fails. `reference-current` does the same for the generated reference page.
+
 ### The check plan of a milestone
 
 When heavy checks run at checkpoints, each milestone has a plan for them. Fast checks run at every landing. The heavy ones (the full suites, the model checks,
@@ -230,8 +234,9 @@ over, `naima checkpoint --status` writes the record it printed in the data direc
 misses its bound does not fail the run; a number that could not be taken does.
 
 `naima checkpoint` returns once the runs have started. `naima checkpoint --status` reads each of them and, when all are over, settles the record as a pass or a
-failure, and `naima checkpoint --wait` waits for them. A run that fails fails the checkpoint, blocks the gate, and files a bug titled "Checkpoint run <name>
-fails" (or adds a note to the one already open). While the runs go, the gate is blocked as running. `naima gates` shows the last checkpoint's result, each
+failure, and `naima checkpoint --wait` waits for them, reading them again every minute. A run that fails fails the checkpoint, blocks the gate, and files a bug titled "Checkpoint run <name>
+fails" (or adds a note to the one already open). So does a run that stays silent past its `--stale` window: it fails at once, and its record names the run, how long
+it has been silent and the last thing it said it was waiting for, instead of the checkpoint waiting out the run's whole time budget; `naima run stop <run>` ends it. While the runs go, the gate is blocked as running. `naima gates` shows the last checkpoint's result, each
 run's, and what is still owed. A record copies a run's failure text with host names, home paths and user names replaced by `<host>`, `<path>` and `<user>`. In a
 checkout of a development line, the options that say where and when heavy checks run (`heavyChecks`, `checks`, `landingHost`, `verifyHost`) take the trunk's
 recorded values, since the line's copy of `naima.json` may predate the owner's choice. The line's own value is used only when the trunk records none.

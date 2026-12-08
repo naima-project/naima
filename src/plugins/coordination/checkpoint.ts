@@ -84,17 +84,30 @@ export function checkpointNames(ctx: Context): string[] {
   return all.map((c) => c.name).filter((n, i, l) => names.includes(n) && l.indexOf(n) === i)
 }
 
-/** Wait for every run of the record that is still going, then settle it. */
+/** How long one wait on a run lasts before every run is read again: a run that turns stuck is seen within this. */
+const WAIT_SLICE = "1m"
+/** How long a checkpoint waits for its runs in all. */
+const WAIT_ALL_MS = 6 * 3_600_000
+
+/**
+ * Wait for every run of the record that is still going, then settle it. The runs are read again every slice, so that a
+ * run silent past its window (settle fails it) ends the checkpoint's wait for it at once, and not after the runs
+ * waited on before it.
+ */
 async function waitFor(ctx: Context, id: string): Promise<CheckpointRecord> {
   const wait = ctx.registry.commands.get("wait")
   let record = readCheckpoints(ctx).find((r) => r.id === id)!
-  for (const r of record.runs ?? []) {
-    if (r.state === "running" && wait) {
-      await wait.run([r.run, "--timeout", "6h", "--tail", "1"], contextIn(ctx, ctx.root, { out: () => {}, err: () => {}, now: ctx.now }))
+  const until = Date.now() + WAIT_ALL_MS
+  while (record.pending && wait && Date.now() < until) {
+    const began = Date.now()
+    for (const r of (record.runs ?? []).filter((r) => r.state === "running")) {
+      await wait.run([r.run, "--timeout", WAIT_SLICE, "--tail", "1"], contextIn(ctx, ctx.root, { out: () => {}, err: () => {}, now: ctx.now }))
     }
+    record = await settle(ctx, record)
+    // A wait that returned at once with the runs still going cannot wait for them: leave the record as it stands.
+    if (record.pending && Date.now() - began < 1000) break
   }
-  record = await settle(ctx, record)
-  return record
+  return record.pending ? await settle(ctx, record) : record
 }
 
 /**

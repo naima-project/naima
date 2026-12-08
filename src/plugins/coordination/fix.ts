@@ -98,7 +98,8 @@ export function fixCommand(policy: Policy, openWork: OpenWork): Command {
       "take a small fix from filing to landing in one step, as the normal steps would: on the main checkout, on the trunk, file the item, open its worktree, move the change there, commit it and land it; on a worker's branch, file the item, commit the change on the branch and hand it over to the coordinator",
     enforces:
       "the change is what the checkout holds uncommitted outside the tracker data, and there must be one unless an earlier run left the item's branch; the item's type has fixedOn, which is set on the branch; the command releases its own claim before a landing and before a run ends done; a worker's run never touches the trunk; the coordinator's commits on the trunk are the new item (tracker data only) and the landing marker; who works is --as, the coordination plugin's who option, or coordinator when an agent runs it on the trunk, and otherwise it refuses before writing anything; a coordinator's run stops where the normal path stops: a landing refused because the trunk moved merges the trunk into the branch and is tried once more, and any other refusal once the worktree is open leaves the branch, the worktree, what was committed and the claim in place, records the reason of a refused landing on the item, committed on the branch, and says what to do next; a later run for the same title takes up that branch and worktree instead of opening new ones",
-    usage: 'fix "<title>" [--type <type>] [--message "<commit message>"] [--as <who>] [--asked-by <role>] [--no-change-note "<reason>"]',
+    usage:
+      'fix "<title>" [--type <type>] [--message "<commit message>"] [--as <who>] [--asked-by <role>] [--no-change-note "<reason>"] [--no-proof "<reason>"]',
     options: [
       { name: "--type", says: "the item's type: one with fixedOn", default: "bugs" },
       { name: "--message", says: "the commit message of the change", default: "the item's title" },
@@ -109,6 +110,10 @@ export function fixCommand(policy: Policy, openWork: OpenWork): Command {
       },
       { name: "--asked-by", says: "who asked for it, recorded in the item's origin, as naima new takes it", default: "agent" },
       { name: "--no-change-note", says: "why the fix changes behaviour paths with no change note, passed to naima land" },
+      {
+        name: "--no-proof",
+        says: "why the fix has no test that verifies it, passed to naima land; without it the landing is refused, as a fix is filed with no test linked",
+      },
     ],
     examples: [
       'fix "The board drops the last column" --asked-by owner',
@@ -121,6 +126,7 @@ export function fixCommand(policy: Policy, openWork: OpenWork): Command {
         as: { type: "string" },
         "asked-by": { type: "string" },
         "no-change-note": { type: "string" },
+        "no-proof": { type: "string" },
       })
       const title = p.positionals[0]?.trim()
       if (!title || p.positionals.length > 1) throw usageError(this)
@@ -156,7 +162,7 @@ export function fixCommand(policy: Policy, openWork: OpenWork): Command {
       if (!changed && !(earlier && leftover(ctx, `${who}/${earlier.slug}`))) throw new Error(nothing)
       const dirty = gitOrNull(ctx.root, "status", "--porcelain", "--untracked-files=no", "--", ctx.trackerDir) ?? ""
       if (dirty.trim()) throw new Error(`the tracker data has changes not committed, which a landing refuses: commit them first, then run naima fix`)
-      return await asCoordinator(ctx, branch, who, type, title, commitMessage, asked, str(p, "no-change-note"))
+      return await asCoordinator(ctx, branch, who, type, title, commitMessage, asked, str(p, "no-change-note"), str(p, "no-proof"))
     },
   }
 
@@ -185,6 +191,7 @@ export function fixCommand(policy: Policy, openWork: OpenWork): Command {
     commitMessage: string,
     asked: string | undefined,
     noChangeNote: string | undefined,
+    noProof?: string,
   ): Promise<number> {
     const item = await file(ctx, type, title, asked)
     const ref = label(item)
@@ -232,7 +239,15 @@ export function fixCommand(policy: Policy, openWork: OpenWork): Command {
     }
     const land = async (): Promise<unknown> => {
       try {
-        await run(ctx, "land", branch, "--closes", item.meta.id, ...(noChangeNote ? ["--no-change-note", noChangeNote] : []))
+        await run(
+          ctx,
+          "land",
+          branch,
+          "--closes",
+          item.meta.id,
+          ...(noChangeNote ? ["--no-change-note", noChangeNote] : []),
+          ...(noProof ? ["--no-proof", noProof] : []),
+        )
         return undefined
       } catch (e) {
         return e

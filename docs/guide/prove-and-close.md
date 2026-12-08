@@ -12,7 +12,8 @@ Once the change has been made, mark the item fixed.
 naima set export-drops fixedOn=2026-10-01
 ```
 
-The item is now [fixed](glossary.md#fixed). `naima check` notes that nothing verifies it yet.
+The item is now [fixed](glossary.md#fixed). `naima check` notes that nothing verifies it yet, and `naima land` refuses the branch that marks it fixed until the
+test of the next step is linked, or `--no-proof "<reason>"` says why no test can show it. The marker keeps the reason in a `No-proof:` trailer.
 
 ## 2. Write the gesture as a test item
 

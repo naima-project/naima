@@ -226,13 +226,23 @@ export function sendTip(ctx: Context, host: string, tip: string): string | undef
 /** What `naima run status` says of a run, read once. */
 async function state(ctx: Context, run: string): Promise<{ state: CheckpointRun["state"]; why?: string; tail?: string[] }> {
   const r = await ask(ctx, "run", ["status", run, "--json", "--tail", "60"])
-  let v: { state?: string; over?: boolean; error?: string; tail?: string[] }
+  let v: { state?: string; over?: boolean; error?: string; tail?: string[]; silentMs?: number; staleMs?: number }
   try {
     v = JSON.parse(r.lines.join("\n")) as typeof v
   } catch {
     return { state: "failed", why: `its run could not be read: ${lastLine(r.lines)}` }
   }
   const last = (v.tail ?? []).filter(Boolean).pop()
+  // A run silent past its --stale window is dead for the checkpoint: it fails at once, and says what it was last doing,
+  // instead of the checkpoint waiting out the run's whole time budget. The run itself is left for naima run stop.
+  if (!v.over && v.state === "stuck") {
+    const minutes = (ms: number): string => `${Math.round(ms / 60_000)} min`
+    const silence = v.silentMs !== undefined && v.staleMs !== undefined ? `${minutes(v.silentMs)}, past its ${minutes(v.staleMs)} window` : "past its window"
+    return {
+      state: "failed",
+      why: `${run} is stuck: no output for ${silence}${last ? `; it was last waiting for: ${last}` : ""} — naima run status ${run}, then naima run stop ${run}`,
+    }
+  }
   if (!v.over) return { state: "running", ...(last ? { why: last } : {}) }
   if (v.state === "succeeded") return { state: "passed", tail: v.tail ?? [] }
   return { state: "failed", why: `${v.state ?? "ended"}${v.error ? `: ${v.error}` : last ? `: ${last}` : ""}` }

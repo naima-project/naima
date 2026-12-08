@@ -150,6 +150,8 @@ export function contextAt(ctx: Context, ref: string): { ctx: Context; dispose():
     ctx.registry,
     { out: ctx.out, err: ctx.err, now: ctx.now },
     preread,
+    ctx.programRegistry,
+    ctx.optInPlugins,
   )
   return { ctx: at, dispose }
 }
@@ -202,7 +204,7 @@ export function checkoutAt(ctx: Context, rev: string, io: IO = { out: ctx.out, e
  */
 export function contextIn(ctx: Context, root: string, io: IO = { out: ctx.out, err: ctx.err, now: ctx.now }): Context {
   const data = ctx.sibling || root === ctx.root ? ctx.trackerRoot : join(root, ctx.trackerDir)
-  return createContext({ root, data, program: ctx.program }, ctx.config as Config, ctx.registry, io)
+  return createContext({ root, data, program: ctx.program }, ctx.config as Config, ctx.registry, io, undefined, ctx.programRegistry, ctx.optInPlugins)
 }
 
 /**
