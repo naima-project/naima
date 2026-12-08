@@ -363,8 +363,9 @@ export function uiGrant(
     const inside = named !== undefined && named !== "" && !isAbsolute(named) && !named.split(/[\\/]/).includes("..")
     return { net: [], read: [], runs: [], ...(inside ? { writeDirs: [resolve(named)] } : {}) }
   }
-  // ssh for naima land: a heavy landing check runs on the landing host, started and waited on through naima run --host in process.
-  if (command === "land") return { net: [], read: [deno], runs: [deno, "ssh", ...(os === "windows" ? ["powershell.exe"] : [])] }
+  // ssh and scp for naima land: a heavy landing check runs on the landing host, started and waited on through naima run --host in
+  // process; the commit goes there by git push over ssh, or, towards a cmd host, as a bundle copied with scp, as a checkpoint's does.
+  if (command === "land") return { net: [], read: [deno], runs: [deno, "ssh", "scp", ...(os === "windows" ? ["powershell.exe"] : [])] }
   if (command === "tools") return { net: [], read: [], runs: [], write: tools ? [tools] : [], netAll: true, runAll: true }
   // naima backup create installs gh through the tools plugin, as naima tools install does, then runs it: the same grant.
   // It reads the folder of PATH that holds gh, to find the program it runs: only that folder, and only when gh is in it.
