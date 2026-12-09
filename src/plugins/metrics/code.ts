@@ -1202,45 +1202,47 @@ export function duplication(files: { stripped: string }[], window = 6): { duplic
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
-const keys = (v: unknown): number => (isObj(v) ? Object.keys(v).length : 0)
 
 /** How many dependencies a manifest declares: package.json, deno.json(c), requirements.txt, go.mod, Cargo.toml. */
 export function dependenciesIn(name: string, text: string): number {
+  return dependencyNamesIn(name, text).length
+}
+
+/** The names of the dependencies a manifest declares, each once. */
+export function dependencyNamesIn(name: string, text: string): string[] {
+  const names = (v: unknown): string[] => (isObj(v) ? Object.keys(v) : [])
   try {
     if (name === "package.json") {
       const j = JSON.parse(text) as Record<string, unknown>
-      return ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"].reduce((n, k) => n + keys(j[k]), 0)
+      return [...new Set(["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"].flatMap((k) => names(j[k])))]
     }
     if (name === "deno.json" || name === "deno.jsonc") {
       const j = JSON.parse(stripComments(text, { comments: C_LIKE, quotes: ['"'] })) as Record<string, unknown>
-      return keys(j["imports"])
+      return names(j["imports"])
     }
   } catch {
-    return 0
+    return []
   }
   const lines = text.split("\n").map((l) => l.trim())
-  if (name === "requirements.txt") return lines.filter((l) => l && !l.startsWith("#") && !l.startsWith("-")).length
-  if (name === "go.mod") {
+  const found: string[] = []
+  if (name === "requirements.txt") {
+    for (const l of lines) if (l && !l.startsWith("#") && !l.startsWith("-")) found.push((l.split(/[\s=<>!~;[]/)[0] ?? l).toLowerCase())
+  } else if (name === "go.mod") {
     let inBlock = false
-    let n = 0
     for (const l of lines) {
       if (/^require\s*\(/.test(l)) inBlock = true
       else if (inBlock && l === ")") inBlock = false
-      else if (inBlock && l && !l.startsWith("//")) n++
-      else if (/^require\s+\S+\s+\S+/.test(l)) n++
+      else if (inBlock && l && !l.startsWith("//")) found.push(l.split(/\s+/)[0] ?? l)
+      else if (/^require\s+\S+\s+\S+/.test(l)) found.push(l.split(/\s+/)[1] ?? l)
     }
-    return n
-  }
-  if (name === "Cargo.toml") {
+  } else if (name === "Cargo.toml") {
     let inDeps = false
-    let n = 0
     for (const l of lines) {
       if (l.startsWith("[")) inDeps = /^\[(.+\.)?(dev-|build-)?dependencies\]$/.test(l)
-      else if (inDeps && /^[\w-]+\s*=/.test(l)) n++
+      else if (inDeps && /^[\w-]+\s*=/.test(l)) found.push(l.split(/\s*=/)[0] ?? l)
     }
-    return n
   }
-  return 0
+  return [...new Set(found)]
 }
 
 export const MANIFESTS = new Set(["package.json", "deno.json", "deno.jsonc", "requirements.txt", "go.mod", "Cargo.toml"])
@@ -1300,16 +1302,20 @@ export const builtinMeasures: CodeMeasure[] = [
   },
   {
     id: "dependencies",
-    says: "how many dependencies the manifests declare: package.json, deno.json(c) imports, requirements.txt, go.mod, Cargo.toml",
+    says:
+      "how many distinct dependencies the manifests declare: package.json, deno.json(c) imports, requirements.txt, go.mod, Cargo.toml; a package that several manifests declare counts once",
     unit: "dependencies",
     better: "lower",
-    measure: (i) =>
-      i.source.files.reduce((n, p) => {
+    measure: (i) => {
+      const all = new Set<string>()
+      for (const p of i.source.files) {
         const name = p.split("/").at(-1) ?? p
-        if (!MANIFESTS.has(name) || p.split("/").includes("node_modules")) return n
+        if (!MANIFESTS.has(name) || p.split("/").includes("node_modules")) continue
         const text = i.source.read(p)
-        return n + (text === null ? 0 : dependenciesIn(name, text))
-      }, 0),
+        if (text !== null) { for (const d of dependencyNamesIn(name, text)) all.add(d) }
+      }
+      return all.size
+    },
   },
 ]
 
