@@ -1,4 +1,4 @@
-// The tours of a project, for the Models tab (develop/models-tab.md §16): a tour is a file `<name>.tour.json` anywhere in the
+// The tours of a project, for the Models tab (develop/models-tab.md §17): a tour is a file `<name>.tour.json` anywhere in the
 // project that git does not ignore. It walks a person through the project's studies one step at a time, on the tab's
 // own path and cards: each slide names a study, the steps that lead to its state, the cards to show and what to point
 // at in them. This reads and checks the files; the tab plays them (ui/src/logic/study/tour.ts).
