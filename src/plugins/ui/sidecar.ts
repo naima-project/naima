@@ -138,6 +138,23 @@ export function sidecarHandlers(bridge: Handlers, opts: Pick<SidecarOptions, "bu
   }
 }
 
+/**
+ * A server's answer with each of its file addresses (`/files/<key>/<tab>/<path>`, which only its browser can load) made
+ * the shell's naima-files: address of the same file: the webview would resolve the server's against the app's own
+ * scheme, and a study's frames would stay blank. The sidecar serves the file itself, from the tab's folder.
+ */
+export function desktopAddresses(answer: Json, os: string): Json {
+  if (typeof answer === "string") {
+    const m = /^\/files\/[0-9a-f]+\/([^/?#]+)\/([^?#]*)$/.exec(answer)
+    return m ? desktopFileUrl(os, decodeURIComponent(m[1]!), m[2]!.split("/").map(decodeURIComponent).join("/")) : answer
+  }
+  if (Array.isArray(answer)) return answer.map((a) => desktopAddresses(a, os))
+  if (answer && typeof answer === "object") {
+    return Object.fromEntries(Object.entries(answer).map(([k, v]) => [k, desktopAddresses(v as Json, os)]))
+  }
+  return answer
+}
+
 /** The bridge of a sidecar attached to a server: no commands of its own, the server's feeds. */
 function remoteBridge(remote: Remote): { handlers: Handlers; feeds: Feeds; close(): void } {
   const feeds: Feeds = {}
@@ -163,7 +180,11 @@ export async function runSidecar(ctx: Context, opts: SidecarOptions): Promise<nu
   })
   const handlers = sidecarHandlers(bridge.handlers, opts)
   const lookup = (command: string): Handlers[string] | undefined =>
-    Object.hasOwn(handlers, command) ? handlers[command] : remote ? (args) => remote.call(command, args) : undefined
+    Object.hasOwn(handlers, command)
+      ? handlers[command]
+      : remote
+      ? async (args) => desktopAddresses(await remote.call(command, args), opts.os)
+      : undefined
   const send = (message: { [key: string]: Json }) => opts.write(JSON.stringify(message))
   let exited: () => void = () => {}
   const stopped = new Promise<void>((resolve) => (exited = resolve))
