@@ -14,17 +14,28 @@
 //   studies                        the Models tab's studies of the project, each declared by a `%@ui` block of a `.mcrl2`
 //                                  file (studies.ts): { studies: [{ id, file, title, says, model, stepper, observer, view,
 //                                  config, says_lines, problems }] }, no file contents
+//                                  and the project's tours (tours.ts), each a `<name>.tour.json` git does not ignore: { tours: [{ id,
+//                                  file, title, says, slides, problems }] }, the Models tab's only
 //   ui-construction                the UI construction the project's stance-ui.json declares (construction.ts): { construction:
 //                                  { stance, mood, tokens, widgets, checks } | null }, read from the files, nothing run
 //   study {id}                     one study, with its stepper's bytes (`stepper`, base64) and the addresses of its frames
 //                                  (`frames`: the host page, the observer and the view, the last two null when absent)
 //                                  and the files a person may edit in the tab (`files`), the model first
 //   study-file {id, file}          the text of one of those files
+//   study-formulas {id}            the study's properties (study-formulas.ts): each formula's text, its sentence (the
+//                                  property item's says, else the file's opening comment) and glosses, and the
+//                                  enumerated sorts of its specification, which the tab's per-state evaluator ranges over
 //   study-save {id, file, text}    writes it (study-work.ts): never a generated file, a build or a saved path
 //   study-job {id, job, property?} starts a job of the Models tab's workbench under `naima run` (study-work.ts): check
 //                                  (naima model-check on the study's properties, or on `property`), generate
 //                                  (naima-codegen, then the study's build) or run (its program); answers the run's name,
 //                                  which `run` reads with the end of its log
+//   study-check-from {id, property, from?, solver?}
+//                                  starts mCRL2's check of one property from a state (`from`, a state's values as a
+//                                  space gives them) or from the start, under `naima run` (naima model-check-from, the
+//                                  solver on-the-fly, full or symbolic); answers the verdict at once when it is kept,
+//                                  else its key and the run's name
+//   study-verdict {key}            the verdict a check from a state wrote, or `{pending: true}`
 //   study-stop {run}               stops a job the tab started
 //   metro                          what the rail draws: the trunk, the lines, the branches, the workers, the goals ahead,
 //                                  the people, the checkouts and the stops' names
@@ -72,6 +83,7 @@ import {
   dirtyIn,
   findCodegen,
   gitOrNull,
+  gitPath,
   gitReadScope,
   headCommit,
   installedProgram,
@@ -98,8 +110,10 @@ import { type AgentRequest, askAgent, awaitAnswer, listenShows, openUis, type Pl
 import { commandJson, type JsonOf, metroData, VIEW_OF_COMMAND } from "./metro.ts"
 import { construction } from "./construction.ts"
 import { findStudies, savedPaths, type Study } from "./studies.ts"
+import { studyFormulas } from "./study-formulas.ts"
+import { findTours } from "./tours.ts"
 import { bring as bringToChat, broughtOf, stand as chatStand, withdraw as withdrawChat } from "./chat-channel.ts"
-import { inUiTab, spaceFile, spaceSystem, studyCache, studyCode, uiTab } from "./study-space.ts"
+import { checkFile, inUiTab, spaceFile, spaceSystem, studyCache, studyCode, uiTab } from "./study-space.ts"
 import { codegenCommand, codegenEnv, type Job, jobEnv, jobLine, readStudyFile, shellLine, studyFiles, writeStudyFile } from "./study-work.ts"
 import { contentProblem, framePage, tabList, type UiTab, type UiTabContent, type UiView } from "./tabs.ts"
 
@@ -530,7 +544,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     "ui-construction": () => json({ construction: construction(ctx.root, ctx.program) }),
     studies: (args) => {
       const all = findStudies(ctx.root, ctx.program, ctx.trackerRoot)
-      if (text(args["source"]) !== "ui") return json({ studies: all })
+      if (text(args["source"]) !== "ui") return json({ studies: all, tours: findTours(ctx.root, all, ctx.program) })
       const tab = uiTab(ctx.root, ctx.program)
       // The app as one thing: its name and the machine that routes between its screens, which the tab opens first.
       const app = tab ? { name: tab.app.name ?? (ctx.root.split(/[\\/]/).filter(Boolean).pop() ?? ""), machine: tab.app.machine, parts: tab.app.parts } : null
@@ -586,6 +600,10 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       const study = studyOf(args["id"])
       const file = text(args["file"]) ?? ""
       return json({ file, text: readStudyFile(ctx.root, study, file) })
+    },
+    "study-formulas": (args) => {
+      const study = studyOf(args["id"])
+      return json(studyFormulas(ctx.root, study, ctx.trackerRoot) as unknown as Json)
     },
     "study-save": (args) => {
       const study = studyOf(args["id"])
@@ -675,6 +693,42 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       const started = await runCommand(ctx, ["run", run, "--budget-time", "30m", "--stale", "10m", "--", ...naima, ...words])
       if (started.code !== 0) throw new Error(started.err.trim() || started.out.trim() || `naima run exited with ${started.code}`)
       return json({ key, run })
+    },
+    "study-check-from": async (args) => {
+      const study = studyOf(args["id"])
+      const system = spaceSystem(ctx.root, study)
+      if (!system || !existsSync(join(ctx.root, system))) throw new Error(`the model ${study.title} has no system to check`)
+      const property = text(args["property"]) ?? ""
+      if (!study.properties.includes(property)) throw new Error(`the model ${study.title} has no property ${property}`)
+      const formula = gitPath(relative(ctx.root, resolve(ctx.root, dirname(study.file), property)))
+      const solver = text(args["solver"]) ?? "on-the-fly"
+      if (!["on-the-fly", "full", "symbolic"].includes(solver)) throw new Error(`no solver ${solver}: on-the-fly, full or symbolic`)
+      const f = args["from"]
+      const from = f && typeof f === "object" && !Array.isArray(f) ? Object.fromEntries(Object.entries(f).map(([k, v]) => [k, String(v)])) : null
+      const out = checkFile(ctx.root, system, formula, from, solver)
+      const key = basename(out)
+      if (existsSync(out)) {
+        const kept = JSON.parse(readFileSync(out, "utf8")) as Json
+        // A failure is not kept: the tools may be installed since, or the time budget larger.
+        if (!(kept && typeof kept === "object" && "failed" in kept)) return json({ key, verdict: kept })
+      }
+      const words = ["model-check-from", system, "--formula", formula, "--out", out, "--solver", solver]
+      if (from) {
+        writeFileSync(`${out}.from`, JSON.stringify(from))
+        words.push("--from", `${out}.from`)
+      }
+      const naima = actionCommand(opts.entry ?? selfEntry(), ctx.trackerRoot, [])
+      const run = `ui-study-check-from-${ctx.now().toISOString().replace(/\D/g, "").slice(0, 14)}-${++runs}`
+      const started = await runCommand(ctx, ["run", run, "--budget-time", "2h", "--stale", "30m", "--", ...naima, ...words])
+      if (started.code !== 0) throw new Error(started.err.trim() || started.out.trim() || `naima run exited with ${started.code}`)
+      return json({ key, run })
+    },
+    "study-verdict": (args) => {
+      const key = text(args["key"]) ?? ""
+      if (!/^[0-9a-f]{24}\.json$/.test(key)) throw new Error("study-verdict names a check study-check-from gave")
+      const file = join(studyCache(ctx.root, "checks"), key)
+      if (!existsSync(file)) return json({ pending: true })
+      return JSON.parse(readFileSync(file, "utf8")) as Json
     },
     "study-space": (args) => {
       const key = text(args["key"]) ?? ""

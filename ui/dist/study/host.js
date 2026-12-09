@@ -8,6 +8,9 @@
 //                              the tab asks, from its start or from a state it explored before
 //
 // The tab's messages carry { naima: "study", t, ... }; this host answers in the same shape.
+// A view frame also takes { t: "highlight", highlight: { names, dims, only, css, fit } | null }: what a guided tour points
+// at (develop/models-tab.md §17), or what the person points at in a property's formula (§16), the CSS a tour's slide adds
+// to the view, and whether the view is scaled to fit the frame.
 
 import { overlayScrollbars } from "./scrollbars.js";
 
@@ -151,12 +154,96 @@ async function view(mod) {
     else if (m.t === "data") {
       data = m.data;
       for (const fn of listeners) fn(data);
+      // The view draws the new data first; what the tour points at is marked again on what it drew, and fitted again.
+      if (lit) setTimeout(() => tour(lit), 0);
+    } else if (m.t === "highlight") {
+      const was = lit;
+      lit = m.highlight ?? null;
+      // Another slide's CSS or none: the sizes measured for the last one no longer hold.
+      if ((was?.css ?? "") !== (lit?.css ?? "") || !lit?.fit) sizes = null;
+      tour(lit);
     } else if (m.t === "answer") {
       waiting.get(m.id)?.(m.result);
       waiting.delete(m.id);
     }
   });
   const target = document.getElementById("view");
+  // What a guided tour points at (develop/models-tab.md §17, and a formula's action, §16): the view's elements named by `data-mark` or by the step
+  // they stand for (`data-step`) are lit; with `dims`, the rest is dimmed, except what holds or is held by a lit one
+  // and where the model stands (`data-now`); `only` keeps, of the marks of one kind (`agent:x` is of kind `agent`),
+  // just those named. Marked with `data-naima-tour`; nothing else of the view changes.
+  let lit = null;
+  const style = document.createElement("style");
+  style.textContent = `[data-naima-tour] { transition: opacity .25s; }
+[data-naima-tour="dim"] { opacity: .38; }
+[data-naima-tour="off"] { display: none !important; }
+[data-naima-tour="lit"] { filter: drop-shadow(0 0 2px #ff9100) drop-shadow(0 0 4px #ff9100); }
+:not(svg *)[data-naima-tour="lit"] { filter: none; outline: 3px solid #ff9100; outline-offset: 3px; border-radius: 4px; background-color: #ff910022; }`;
+  // The CSS a tour's slide adds to the view, such as hiding what the slide says itself: after the view's own.
+  const own = document.createElement("style");
+  document.head.append(style, own);
+  // A view scaled to fit the frame, as a slide shows it: the size it takes at each width, the largest over the slide's
+  // beats so that the drawing holds still, then the width that scales best, at most three times as large.
+  let sizes = null;
+  const WIDTHS = Array.from({ length: 21 }, (_, i) => 260 + i * 62);
+  function measure() {
+    const was = [target.style.transform, target.style.width];
+    target.style.transform = "";
+    const at = WIDTHS.map((w) => {
+      target.style.width = `${w}px`;
+      return { w: Math.max(w, target.scrollWidth), h: target.scrollHeight };
+    });
+    [target.style.transform, target.style.width] = was;
+    return at;
+  }
+  function fit(on) {
+    const root = document.documentElement;
+    if (!on) {
+      Object.assign(target.style, { width: "", height: "", overflow: "", transform: "", transformOrigin: "", marginInline: "", marginBlockStart: "" });
+      root.style.overflow = "";
+      return;
+    }
+    // The view fills the frame's height otherwise (host.html): measured, it takes the height of what it draws.
+    Object.assign(target.style, { height: "auto", overflow: "visible" });
+    const now = measure();
+    sizes = sizes ? sizes.map((z, i) => ({ w: Math.max(z.w, now[i].w), h: Math.max(z.h, now[i].h) })) : now;
+    const W = innerWidth - 16, H = innerHeight - 16;
+    const best = sizes.map((z) => ({ ...z, k: Math.min(W / z.w, H / z.h, 3) })).reduce((a, b) => (b.k > a.k + 1e-6 ? b : a));
+    root.style.overflow = "hidden";
+    Object.assign(target.style, {
+      width: `${best.w}px`,
+      transform: `scale(${best.k})`,
+      transformOrigin: "0 0",
+      marginInline: `${Math.max(0, (innerWidth - best.w * best.k) / 2)}px 0`,
+      marginBlockStart: "8px",
+    });
+  }
+  addEventListener("resize", () => lit?.fit && fit(true));
+  function tour(h) {
+    own.textContent = h?.css ?? "";
+    mark(h);
+    fit(!!h?.fit);
+  }
+  const norm = (s) => String(s).replace(/\s+/g, "");
+  const kind = (k) => k.split(":")[0];
+  function mark(h) {
+    const all = [...target.querySelectorAll("[data-mark], [data-step]")];
+    const want = new Set((h?.names ?? []).map(norm));
+    const only = h?.only ?? [];
+    const off = new Set(all.filter((e) => {
+      const k = e.dataset.mark;
+      return k && only.some((o) => kind(o) === kind(k)) && !only.includes(k);
+    }));
+    const on = new Set(all.filter((e) => [e.dataset.mark, e.dataset.step].some((x) => x !== undefined && (want.has(norm(x)) || want.has(norm(x).split("(")[0])))));
+    const faint = new Set();
+    for (const e of all) {
+      const near = !h?.dims || !on.size || "now" in e.dataset || [...on].some((l) => e.contains(l) || l.contains(e)) || [...faint].some((d) => d.contains(e));
+      if (!near) faint.add(e);
+      const p = off.has(e) ? "off" : on.has(e) ? "lit" : near ? "" : "dim";
+      if (p) e.dataset.naimaTour = p;
+      else delete e.dataset.naimaTour;
+    }
+  }
   try {
     mod.mount(target, host, part);
   } catch (err) {

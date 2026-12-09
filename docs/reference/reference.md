@@ -139,6 +139,7 @@ Every command: what it does, and the policy or invariant it enforces — or noth
 | [`issues`](#naima-issues) | outside-issues | the issues of the project's GitHub repository, through gh, one path for each opened by someone outside: with no subcommand, list the open issues, each with the item filed for it; file: file one item for each open issue no item records, its address in the field issue, triaged as reported, and say each once (the daily tick runs it); show <issue>: the issue and its comments, marked as untrusted text from outside; reply <issue> "<text>": comment on it; link <number> <item>: record that an item filed before answers the issue, as file would have, a tracker addition the trunk takes; candidate <issue>: the version of the next pre-release, from the newest version tag of the repository (the patch after a release, or the version a pre-release leads to, with the suffix rc.<n>), and the steps that cut it from the item's branch, never marked latest; from the trunk's head, said to have skipped the path, when the fix has already landed; offer <issue> --version <version>: comment with the one command that installs that candidate; close <issue> --release <version>: comment with a link to the release, then close it. An issue is named by its number or by its item. An issue is public: every text posted passes the private-data scrub, and a finding refuses it | an outside issue is filed at most once, however many intakes run at once: an item that records its address, or another intake's exclusive claim on it, skips it; link records an issue on one item only, and an item records one issue; an issue is public, so every text posted on it passes the private-data scrub and a finding refuses the post; what is read from an issue is printed marked as untrusted text; a candidate is a pre-release, never marked latest |
 | [`model-check`](#naima-model-check) | verifier-mcrl2 | check property files (.mcf) on an mCRL2 specification with the mcrl2 verifier, outside any property item, and keep the counterexample of each violated one as a path the Models tab replays | nothing: it records no verdict in the tracker (a property the project holds to is a property item, decided by naima verify); it writes only the counterexample paths, one file per violated property in the folder --paths names, inside the project |
 | [`model-explore`](#naima-model-explore) | verifier-mcrl2 | explore an mCRL2 specification's state space up to a bound, from its init or from a given state, and write it as JSON: the Models tab steps on it | nothing: it reads the specification and writes only the file --out names |
+| [`model-check-from`](#naima-model-check-from) | verifier-mcrl2 | decide one property of an mCRL2 specification from one state, or from its start, with pbessolve on the fly (stopping when the verdict is known), in full, or symbolically, and write the verdict as JSON: the Models tab's check from here | nothing: it reads the specification and the formula and writes only the file --out names |
 | [`ui`](#naima-ui) | ui | open the new interface on the project: the desktop app when it is installed, its window already open there brought forward, else served in the default browser, from this machine only, live from the files: the rail, the screens and the tabs the plugins contribute — the summary, the boards, the metrics, each item with its evidence and the others; Ctrl-C stops it | the interface is served only on the loopback interface, and every request without this run's token is refused; a bridge command comes only from the server's own page; an action runs only a command of its short list, through naima run |
 | [`name-stop`](#naima-name-stop) | ui | give a commit of the metro map a name of your own, shown on its stop from then on, kept in the tracker; --clear removes it | the commit is one git knows, the name is one line of at most 40 characters with no private infrastructure in it, and it is written on the trunk, as every tracker addition is: refused on a development line |
 | [`metrics`](#naima-metrics) | metrics | the project's metrics — each a name and the command or code measure that takes it — run, recorded per commit, held to a budget, a floor or a baseline, and read back along the commit timeline as a trend, a table or a chart; every number with the one it is compared to | numbers are recorded with the commit they measure; a ratcheted bound only tightens, and loosening one is refused without --because naming the item that says why |
@@ -3667,6 +3668,32 @@ Examples:
 ```sh
 naima model-explore model.mcrl2 --out space.json
 naima model-explore model.mcrl2 --out more.json --max 40000 --from state.json
+```
+
+### naima model-check-from
+
+Decide one property of an mCRL2 specification from one state, or from its start, with pbessolve on the fly (stopping when the verdict is known), in full, or symbolically, and write the verdict as JSON: the Models tab's check from here.
+
+**Enforces**: Nothing: it reads the specification and the formula and writes only the file --out names.
+
+**Progress**: The stage (solve) and the equations of the game generated so far, into the run's progress file under naima run.
+
+```sh
+naima model-check-from <specification> --formula <file.mcf> --out <file.json> [--from <state.json>] [--solver on-the-fly|full|symbolic]
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `--formula` |  | the property, an .mcf file |
+| `--out` |  | the JSON file the verdict is written to: holds, solver, equations, from, seconds; or failed, with why |
+| `--from` |  | a JSON file of a state's values by parameter, as a space gives them: the property is decided from there |
+| `--solver` |  | on-the-fly (the default: pbessolve solves parts of the game as it generates it, and stops when the verdict is known), full (the whole game, then solved) or symbolic (pbessolvesymbolic) |
+
+Examples:
+
+```sh
+naima model-check-from model.mcrl2 --formula properties/safe.mcf --out verdict.json
+naima model-check-from model.mcrl2 --formula properties/safe.mcf --out verdict.json --from state.json --solver symbolic
 ```
 
 **Checks**, run by `naima check`
