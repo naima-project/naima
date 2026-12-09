@@ -90,6 +90,15 @@ declaration.
   the model does not accept, and the tab says which step and why. A path that is already one of your roads is shown on that road, not added again.
 - An action you cannot use now is dimmed, and says why when you point at it or reach it with the keyboard.
 
+## A guided tour
+
+A tour explains a project's models one step at a time, on the tab's own cards. It is a file `<name>.tour.json` anywhere in the project: a title, then slides,
+each with a title, its text, the study it is about, the cards to show and its beats, one per press of Next, each with the steps it takes and what it says.
+The tab lists the project's tours above its models, with **Play**. The bar beside the cards says the slide and its steps, with **Back**, **Next** and **Leave**, and the arrow keys and the space bar move it; the tab opens
+each slide's study, walks its path to the slide's state, and lights up in the views what the slide points at. Take a step of your own and the tour waits;
+**Return to the tour** puts the tab back where it was. Leaving keeps every road you made. A tour the tab cannot read is listed with what is wrong in it, and a
+step the model refuses is said in the bar. The format, with an example, is in the workshop's `develop/models-tab.md`, §16.
+
 ## Changing, checking and running the model
 
 Three cards wait in the **Layout** menu: **The model's files**, **Properties** and **Code**.
