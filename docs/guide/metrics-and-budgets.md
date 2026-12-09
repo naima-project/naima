@@ -132,7 +132,6 @@ under `suites`, next to the metrics.
 | `inputs`   | the paths or patterns of the files the tests read, such as `"src"` or `"**/*.py"`. Without it, every file of the working tree outside the tracker counts.                                                                      |
 | `silence`  | how long the command may print nothing before it is ended, with every process it started, and the run fails saying so: `"30m"`, `"2h"`. Default `20m`.                                                                         |
 | `awaits`   | with `file`: how long to wait for the file, and for it to hold the checked commit when it names one; says every 30 s that it waits. `"10m"`. Default: no wait.                                                                 |
-| `platform` | the one system the metric is taken on: `"windows"`, `"linux"` or `"macos"`. Elsewhere `metrics run` leaves it out and says so, and a record without it fails no gate, so run it by name on that system. Default: every system. |
 | `says`     | what the suite covers.                                                                                                                                                                                                         |
 
 | Format         | Written by                                                                                                                                  |
