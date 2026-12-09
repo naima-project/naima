@@ -1,0 +1,223 @@
+// The host of a study's frame (develop/models-tab.md §6, §7). It runs in a sandbox of its own, with no connection
+// anywhere, and talks only to the tab that framed it, by messages. Its address's fragment names its role and module:
+//
+//   #role=observer&src=<url>   loads the study's observer (init, on) and folds what the tab sends it
+//   #role=view&src=<url>       loads the study's view (mount) and gives it the store's data; fire and can go back
+//   &part=<id>                 with a view declared in parts: the one part this frame draws
+//   #role=explore&src=<url>    loads a module naima-codegen generated and explores its state space (explore.js) when
+//                              the tab asks, from its start or from a state it explored before
+//
+// The tab's messages carry { naima: "study", t, ... }; this host answers in the same shape.
+
+import { overlayScrollbars } from "./scrollbars.js";
+
+// A frame is a document of its own, which no style of the tab reaches: its scrollbars show only while its boxes scroll,
+// as the UI stance's rule asks (scrollbars.js is the stance's src/lib/ui/scrollbars.ts, bundled by deno task ui build).
+overlayScrollbars(document);
+
+const params = new URLSearchParams(location.hash.slice(1));
+const role = params.get("role");
+const src = params.get("src");
+// A view declared in parts draws one of them in this frame (the study's %@ui block names them).
+const part = params.get("part") ?? undefined;
+const parentWin = window.parent;
+const post = (m) => parentWin.postMessage({ naima: "study", ...m }, "*");
+const problem = (why) => {
+  const el = document.getElementById("view");
+  el.className = "problem";
+  el.textContent = why;
+  post({ t: "error", why });
+};
+
+// ---- the explanations: the %@say lines, already parsed by the tab, matched here as the tab matches them
+
+function terms(text) {
+  // Splits a label's arguments at the top level: "f(a, g(b, c), [d, e])" -> ["a", "g(b, c)", "[d, e]"].
+  const open = text.indexOf("(");
+  if (open < 0) return { action: text.trim(), args: [] };
+  const action = text.slice(0, open).trim();
+  const body = text.slice(open + 1, text.lastIndexOf(")"));
+  const args = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (c === "," && depth === 0) {
+      args.push(body.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  if (body.trim() !== "") args.push(body.slice(start).trim());
+  return { action, args };
+}
+
+function sayOf(says, label) {
+  const { action, args } = terms(label);
+  for (const s of says) {
+    if (s.action !== action) continue;
+    if (s.args !== null && s.args.length !== args.length) continue;
+    const bound = {};
+    let ok = true;
+    if (s.args !== null) {
+      s.args.forEach((a, i) => {
+        if (a.var !== undefined) bound[a.var] = args[i];
+        else if (a.value !== args[i]) ok = false;
+      });
+    }
+    if (!ok) continue;
+    const fill = (t) =>
+      t.replace(/\{(\w+)\}/g, (m, v) => (v in bound ? bound[v] : m));
+    return { phrase: fill(s.phrase), text: fill(s.text) };
+  }
+  return null;
+}
+
+// ---- the observer
+
+async function observer(mod) {
+  if (typeof mod.init !== "function" || typeof mod.on !== "function") {
+    return problem("the observer module must export init and on");
+  }
+  addEventListener("message", (e) => {
+    if (e.source !== parentWin || e.data?.naima !== "study") return;
+    const m = e.data;
+    try {
+      if (m.t === "init") {
+        post({ t: "memory", id: m.id, memory: mod.init(m.config, m.state) });
+      } else if (m.t === "fold") {
+        let memory = m.memory;
+        const copies = [];
+        m.entries.forEach((entry, i) => {
+          memory = mod.on(memory, entry);
+          if (m.keep?.includes(i)) {
+            copies.push({ at: i, memory: structuredClone(memory) });
+          }
+        });
+        post({ t: "memory", id: m.id, memory, copies });
+      }
+    } catch (err) {
+      post({ t: "error", id: m.id, why: String(err?.stack ?? err) });
+    }
+  });
+  post({ t: "ready" });
+}
+
+// ---- the view
+
+async function view(mod) {
+  if (typeof mod.mount !== "function") {
+    return problem("the view module must export mount(target, host)");
+  }
+  let data = null;
+  let says = [];
+  const listeners = new Set();
+  const waiting = new Map();
+  let next = 1;
+  const ask = (t, label) =>
+    new Promise((resolve) => {
+      const id = next++;
+      waiting.set(id, resolve);
+      post({ t, id, label });
+    });
+  const host = {
+    get data() {
+      return data;
+    },
+    subscribe(fn) {
+      listeners.add(fn);
+      if (data) fn(data);
+      return () => listeners.delete(fn);
+    },
+    fire: (label) => ask("fire", label),
+    can: (label) => ask("can", label),
+    say: (label) => sayOf(says, label),
+  };
+  addEventListener("message", (e) => {
+    if (e.source !== parentWin || e.data?.naima !== "study") return;
+    const m = e.data;
+    if (m.t === "tokens") {
+      const root = document.documentElement;
+      for (const [k, v] of Object.entries(m.vars)) root.style.setProperty(k, v);
+      root.dataset.theme = m.theme;
+      // The page's text scale: the root size and --text-scale follow it, so the rem of the tokens and the figures scale.
+      const scale = Number(m.scale) > 0 ? Number(m.scale) : 1;
+      root.style.setProperty("--text-scale", String(scale));
+      root.style.fontSize = scale === 1 ? "" : `${scale * 100}%`;
+      // A frame whose colour scheme differs from its page's is painted opaque: it follows the page's.
+      root.style.colorScheme = m.theme === "dark" ? "dark" : "light";
+    } else if (m.t === "says") says = m.says;
+    else if (m.t === "data") {
+      data = m.data;
+      for (const fn of listeners) fn(data);
+    } else if (m.t === "answer") {
+      waiting.get(m.id)?.(m.result);
+      waiting.delete(m.id);
+    }
+  });
+  const target = document.getElementById("view");
+  try {
+    mod.mount(target, host, part);
+  } catch (err) {
+    return problem(String(err?.stack ?? err));
+  }
+  // The frame's height follows the view's, so the tab never scrolls inside it.
+  new ResizeObserver(() =>
+    post({ t: "height", height: document.documentElement.scrollHeight })
+  ).observe(document.body);
+  post({ t: "ready" });
+}
+
+// ---- the explorer of a generated machine (develop/models-default-study.md §3.1): the project's code runs here only
+
+async function explorer(mod) {
+  const { exploreModule } = await import("./explore.js");
+  if (
+    !Array.isArray(mod.inputs) || !Array.isArray(mod.outputs) ||
+    typeof mod.start !== "function"
+  ) {
+    return problem(
+      "the module is not one naima-codegen generated: it has no transition table",
+    );
+  }
+  // The states as the module holds them, by its key, to explore again from one of them.
+  const held = new Map();
+  addEventListener("message", (e) => {
+    if (e.source !== parentWin || e.data?.naima !== "study") return;
+    const m = e.data;
+    if (m.t !== "explore") return;
+    try {
+      const from = m.from === undefined || m.from === null
+        ? null
+        : held.get(m.from);
+      if (m.from && !from) {
+        throw new Error("that state is not one this frame explored");
+      }
+      const space = exploreModule(
+        mod,
+        m.sizes ?? {},
+        m.bound ?? 20000,
+        from ?? null,
+      );
+      space.raw.forEach((s, i) => held.set(space.keys[i], s));
+      delete space.raw;
+      post({ t: "space", id: m.id, space });
+    } catch (err) {
+      post({ t: "error", id: m.id, why: String(err?.message ?? err) });
+    }
+  });
+  post({ t: "ready" });
+}
+
+const roles = { observer, view, explore: explorer };
+if (!src || !Object.hasOwn(roles, role)) {
+  problem(
+    "this page is a study's frame: its address names a role and a module",
+  );
+} else {
+  import(src).then(
+    (mod) => roles[role](mod),
+    (err) => problem(`the module did not load: ${err}`),
+  );
+}
