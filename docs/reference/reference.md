@@ -4050,7 +4050,7 @@ naima metrics presets
 | `complexity` |  | lower | cyclomatic complexity per function, estimated: a `statistic` of it — mean (default), median, p90, max or sum |
 | `duplication` | % | lower | the share of code lines inside a run of `window` (default 6) consecutive lines that appears more than once |
 | `todos` | markers | lower | how many TODO, FIXME, XXX and HACK markers the files carry — or matches of `pattern` |
-| `dependencies` | dependencies | lower | how many dependencies the manifests declare: package.json, deno.json(c) imports, requirements.txt, go.mod, Cargo.toml |
+| `dependencies` | dependencies | lower | how many distinct dependencies the manifests declare: package.json, deno.json(c) imports, requirements.txt, go.mod, Cargo.toml; a package that several manifests declare counts once |
 
 **Code languages**, read by the code measures
 
