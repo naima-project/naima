@@ -4,9 +4,9 @@
 // JSON. From a state (--from), the linearised process is printed (lpspp), its init replaced with the state's values and
 // read back (txt2lps) before the exploration. The Models tab runs it under `naima run` with a time budget.
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
 import { type Command, parse, positiveInt, progressFor, str, usageError } from "../../core/api.ts"
 
 /** The space as the Models tab reads it: the states by their parameters' values, the start, the transitions. */
@@ -105,6 +105,23 @@ export interface ExploreTools {
   path: (tool: string) => string
 }
 
+/**
+ * Where an mCRL2 tool is: as the tools find it, else beside the mcrl22lps found on PATH, where mCRL2's release keeps every
+ * tool (a PATH may hold links to some of them only, and pbessolvesymbolic is seldom among them).
+ */
+export function mcrl2Tool(tools: ExploreTools, tool: string): string {
+  const own = tools.path(tool)
+  const onPath = (name: string) =>
+    isAbsolute(name)
+      ? (existsSync(name) ? name : undefined)
+      : (process.env["PATH"] ?? "").split(delimiter).filter(Boolean).map((d) => join(d, name)).find((p) => existsSync(p))
+  if (onPath(own)) return own
+  const linear = onPath(tools.path("mcrl22lps"))
+  if (!linear) return own
+  const beside = join(dirname(realpathSync(linear)), tool)
+  return existsSync(beside) ? beside : own
+}
+
 /** Explores `spec` up to `bound` states, from its init or from the state `from`; the tool's message when one fails. */
 export async function exploreSpace(
   tools: ExploreTools,
@@ -116,7 +133,7 @@ export async function exploreSpace(
   const work = mkdtempSync(join(tmpdir(), "naima-explore-"))
   try {
     const step = async (tool: string, args: string[], watch?: (chunk: string) => void, raise = false) => {
-      const r = await tools.run(tools.path(tool), args, dirname(spec), undefined, watch, raise)
+      const r = await tools.run(mcrl2Tool(tools, tool), args, dirname(spec), undefined, watch, raise)
       if (r.missing) throw new Error(`${tool} is not installed: naima tools install mcrl2`)
       if (r.exit !== 0) throw new Error(`${tool} failed: ${(r.error ?? r.stderr).trim().split("\n").slice(-6).join("\n")}`)
       return r

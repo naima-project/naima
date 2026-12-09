@@ -7,11 +7,11 @@
 // must agree with), or `symbolic` (pbessolvesymbolic, for spaces too large to explore one state at a time). The result
 // is JSON; the tab runs it under `naima run`, which stops it when the person does.
 
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { type Command, parse, progressFor, str, usageError } from "../../core/api.ts"
-import { type ExploreTools, withInit } from "./explore.ts"
+import { type ExploreTools, mcrl2Tool, withInit } from "./explore.ts"
 
 export const SOLVERS = ["on-the-fly", "full", "symbolic"] as const
 export type Solver = (typeof SOLVERS)[number]
@@ -29,23 +29,6 @@ export interface CheckFrom {
   /** The state checked from, by parameter, or null for the specification's own start. */
   from: Record<string, string> | null
   seconds: number
-}
-
-/**
- * Where an mCRL2 tool is: as the tools find it, else beside the mcrl22lps found on PATH, where mCRL2's release keeps every
- * tool (a PATH may hold links to some of them only, and pbessolvesymbolic is seldom among them).
- */
-export function mcrl2Tool(tools: ExploreTools, tool: string): string {
-  const own = tools.path(tool)
-  const onPath = (name: string) =>
-    isAbsolute(name)
-      ? (existsSync(name) ? name : undefined)
-      : (process.env["PATH"] ?? "").split(delimiter).filter(Boolean).map((d) => join(d, name)).find((p) => existsSync(p))
-  if (onPath(own)) return own
-  const linear = onPath(tools.path("mcrl22lps"))
-  if (!linear) return own
-  const beside = join(dirname(realpathSync(linear)), tool)
-  return existsSync(beside) ? beside : own
 }
 
 /** Where pbessolvesymbolic is. */
