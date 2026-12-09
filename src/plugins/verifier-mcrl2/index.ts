@@ -81,6 +81,7 @@ import { type ConditionLint, lintConditionsOfFile, lintLine, sizeText } from "./
 import { MCRL2 } from "./tool.ts"
 import { modelCheck } from "./model-check.ts"
 import { modelExplore } from "./explore.ts"
+import { modelCheckFrom } from "./check-from.ts"
 
 export { MCRL2 } from "./tool.ts"
 
@@ -1224,7 +1225,11 @@ export function mcrl2Plugin(options: Record<string, unknown> = {}, run: Runner =
       verifiers: [verifier],
       tools: [MCRL2, PYTHON, UV],
     },
-    commands: [modelCheck(verifier), modelExplore({ run, path: (tool) => toolPath(tool, typeof bin === "string" ? bin : undefined) })],
+    commands: [
+      modelCheck(verifier),
+      modelExplore({ run, path: (tool) => toolPath(tool, typeof bin === "string" ? bin : undefined) }),
+      modelCheckFrom({ run, path: (tool) => toolPath(tool, typeof bin === "string" ? bin : undefined) }),
+    ],
     checks: [summandConditions, explainedCheck(explained)],
     optional: ["verifiers", "tools"],
   }
