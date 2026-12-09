@@ -201,8 +201,12 @@ export const blockedRetry = { ms: 2000 }
 export const blockedSays = (tool: string, path: string, why: string, platform: string = process.platform): string =>
   `${tool} was blocked by the operating system: it refused to start ${path} (${why}). ` +
   (platform === "win32"
-    ? `Windows application control (Device Guard, Smart App Control or an AppLocker rule) or antivirus (a Defender scan of fresh files) denied it; allow it with an exclusion for ${dirname(path)} (Windows Security, Virus and threat protection, Exclusions) or with a policy exception for that folder, then run it again.`
-    : `Check that ${path} is executable (chmod +x) and not quarantined or denied by a security policy (on macOS, xattr -dr com.apple.quarantine on the mCRL2 folder; on Linux, SELinux or AppArmor); allow it for ${dirname(path)}, then run it again.`)
+    ? `Windows application control (Device Guard, Smart App Control or an AppLocker rule) or antivirus (a Defender scan of fresh files) denied it; allow it with an exclusion for ${
+      dirname(path)
+    } (Windows Security, Virus and threat protection, Exclusions) or with a policy exception for that folder, then run it again.`
+    : `Check that ${path} is executable (chmod +x) and not quarantined or denied by a security policy (on macOS, xattr -dr com.apple.quarantine on the mCRL2 folder; on Linux, SELinux or AppArmor); allow it for ${
+      dirname(path)
+    }, then run it again.`)
 
 /** The program, started for real: colour off, no shell; its standard error handed to `onStderr` as it comes, so a long step reports while it runs. */
 export const realRun: Runner = (program, args, cwd, timeoutMs, onStderr, raiseStack) =>
@@ -677,7 +681,9 @@ export function mcrl2Verifier(config: { bin?: string; run?: Runner; conditionLim
       const r = counting ? { ...raw, stderr: withoutCounting(tool, raw.stderr) } : raw
       if (r.missing) return { stop: { verdict: "error", output: [missing(tool), ...log].join("\n") } }
       const again = retried ? `${tool}: the first start was blocked by the operating system (${retried}); started again after ${blockedRetry.ms / 1000} s` : ""
-      if (r.blocked !== undefined) return { stop: { verdict: "error", output: [...log, again, blockedSays(tool, path(tool), r.blocked)].filter(Boolean).join("\n") } }
+      if (r.blocked !== undefined) {
+        return { stop: { verdict: "error", output: [...log, again, blockedSays(tool, path(tool), r.blocked)].filter(Boolean).join("\n") } }
+      }
       used.add(tool)
       if (again) log.push(`${again}, and it ran`)
       log.push(`$ ${tool} ${args.join(" ")}`, ...(shown(r) ? [shown(r)] : []))
