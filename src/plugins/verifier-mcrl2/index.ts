@@ -94,6 +94,8 @@ export interface ToolRun {
   stdout: string
   stderr: string
   missing?: boolean
+  /** The operating system refused to start the program: the system's own words (EACCES, EPERM, Application Control). */
+  blocked?: string
   timedOut?: boolean
   error?: string
   signal?: number
@@ -182,6 +184,26 @@ interface Verifier {
   propertyFile(property: string, root: string): string | null
 }
 
+/**
+ * Whether a failed start is the operating system refusing the program, not the program failing: EACCES and EPERM
+ * everywhere; on Windows also the refusals of Application Control (Device Guard), Smart App Control and the like,
+ * which libuv reports as EACCES, EPERM or UNKNOWN, with the system's text ("not allowed", "blocked by", "Device Guard").
+ */
+export function blockedStart(e: { code?: string; message?: string }): boolean {
+  if (e.code === "EACCES" || e.code === "EPERM") return true
+  return /not allowed|blocked by|device guard|application control|code integrity|access is denied/i.test(e.message ?? "")
+}
+
+/** How long a start the system blocked waits before its one retry. */
+export const blockedRetry = { ms: 2000 }
+
+/** What a blocked start says: the tool, where it is, and how to allow it. */
+export const blockedSays = (tool: string, path: string, why: string, platform: string = process.platform): string =>
+  `${tool} was blocked by the operating system: it refused to start ${path} (${why}). ` +
+  (platform === "win32"
+    ? `Windows application control (Device Guard, Smart App Control or an AppLocker rule) or antivirus (a Defender scan of fresh files) denied it; allow it with an exclusion for ${dirname(path)} (Windows Security, Virus and threat protection, Exclusions) or with a policy exception for that folder, then run it again.`
+    : `Check that ${path} is executable (chmod +x) and not quarantined or denied by a security policy (on macOS, xattr -dr com.apple.quarantine on the mCRL2 folder; on Linux, SELinux or AppArmor); allow it for ${dirname(path)}, then run it again.`)
+
 /** The program, started for real: colour off, no shell; its standard error handed to `onStderr` as it comes, so a long step reports while it runs. */
 export const realRun: Runner = (program, args, cwd, timeoutMs, onStderr, raiseStack) =>
   new Promise<ToolRun>((done) => {
@@ -220,6 +242,7 @@ export const realRun: Runner = (program, args, cwd, timeoutMs, onStderr, raiseSt
     }
     child.once("error", (e: Error & { code?: string }) => {
       if (e.code === "ENOENT") finish({ exit: -1, stdout: "", stderr: "", missing: true })
+      else if (blockedStart(e)) finish({ exit: -1, stdout: "", stderr: "", blocked: message(e) })
       else finish({ exit: -1, stdout, stderr, error: message(e) })
     })
     child.once("close", (code: number | null, signal: string | null) => {
@@ -638,7 +661,14 @@ export function mcrl2Verifier(config: { bin?: string; run?: Runner; conditionLim
       }
       sayAbsent()
       const started = Date.now()
-      const raw = await run(path(tool), args, at, seconds ? seconds * 1000 : undefined, onStderr, RAISED_STACK.has(tool))
+      let raw = await run(path(tool), args, at, seconds ? seconds * 1000 : undefined, onStderr, RAISED_STACK.has(tool))
+      // A start the system blocked is tried once more: a scan of fresh files passes within seconds. The retry is recorded.
+      let retried: string | undefined
+      if (raw.blocked !== undefined) {
+        retried = raw.blocked
+        await new Promise((r) => setTimeout(r, blockedRetry.ms))
+        raw = await run(path(tool), args, at, seconds ? seconds * 1000 : undefined, onStderr, RAISED_STACK.has(tool))
+      }
       const took = (Date.now() - started) / 1000
       // A runner that hands the output only at the end: the last counting line in it is the count.
       if (counting && last === undefined) {
@@ -646,7 +676,10 @@ export function mcrl2Verifier(config: { bin?: string; run?: Runner; conditionLim
       }
       const r = counting ? { ...raw, stderr: withoutCounting(tool, raw.stderr) } : raw
       if (r.missing) return { stop: { verdict: "error", output: [missing(tool), ...log].join("\n") } }
+      const again = retried ? `${tool}: the first start was blocked by the operating system (${retried}); started again after ${blockedRetry.ms / 1000} s` : ""
+      if (r.blocked !== undefined) return { stop: { verdict: "error", output: [...log, again, blockedSays(tool, path(tool), r.blocked)].filter(Boolean).join("\n") } }
       used.add(tool)
+      if (again) log.push(`${again}, and it ran`)
       log.push(`$ ${tool} ${args.join(" ")}`, ...(shown(r) ? [shown(r)] : []))
       if (r.timedOut) return { stop: { verdict: "unknown", output: [...log, `${tool} did not finish in ${seconds} s`].join("\n") } }
       if (r.error) return { stop: { verdict: "error", output: [...log, `${tool} could not start: ${r.error}`].join("\n") } }
@@ -1107,6 +1140,7 @@ export function mcrl2Verifier(config: { bin?: string; run?: Runner; conditionLim
     version: async (ctx) => {
       const r = await run(path("mcrl22lps"), ["--version"], workBase(ctx.program))
       if (r.missing) throw new Error(missing("mcrl22lps"))
+      if (r.blocked !== undefined) throw new Error(blockedSays("mcrl22lps", path("mcrl22lps"), r.blocked))
       if (r.exit !== 0) throw new Error(`mcrl22lps --version exited ${r.exit}: ${shown(r) || r.error || ""}`)
       return r.stdout.trim().split("\n")[0]!.trim()
     },
