@@ -14,6 +14,8 @@
 //   studies                        the Models tab's studies of the project, each declared by a `%@ui` block of a `.mcrl2`
 //                                  file (studies.ts): { studies: [{ id, file, title, says, model, stepper, observer, view,
 //                                  config, says_lines, problems }] }, no file contents
+//                                  and the project's tours (tours.ts), each a `<name>.tour.json` git does not ignore: { tours: [{ id,
+//                                  file, title, says, slides, problems }] }, the Models tab's only
 //   ui-construction                the UI construction the project's stance-ui.json declares (construction.ts): { construction:
 //                                  { stance, mood, tokens, widgets, checks } | null }, read from the files, nothing run
 //   study {id}                     one study, with its stepper's bytes (`stepper`, base64) and the addresses of its frames
@@ -98,6 +100,7 @@ import { type AgentRequest, askAgent, awaitAnswer, listenShows, openUis, type Pl
 import { commandJson, type JsonOf, metroData, VIEW_OF_COMMAND } from "./metro.ts"
 import { construction } from "./construction.ts"
 import { findStudies, savedPaths, type Study } from "./studies.ts"
+import { findTours } from "./tours.ts"
 import { bring as bringToChat, broughtOf, stand as chatStand, withdraw as withdrawChat } from "./chat-channel.ts"
 import { inUiTab, spaceFile, spaceSystem, studyCache, studyCode, uiTab } from "./study-space.ts"
 import { codegenCommand, codegenEnv, type Job, jobEnv, jobLine, readStudyFile, shellLine, studyFiles, writeStudyFile } from "./study-work.ts"
@@ -530,7 +533,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     "ui-construction": () => json({ construction: construction(ctx.root, ctx.program) }),
     studies: (args) => {
       const all = findStudies(ctx.root, ctx.program, ctx.trackerRoot)
-      if (text(args["source"]) !== "ui") return json({ studies: all })
+      if (text(args["source"]) !== "ui") return json({ studies: all, tours: findTours(ctx.root, all, ctx.program) })
       const tab = uiTab(ctx.root, ctx.program)
       // The app as one thing: its name and the machine that routes between its screens, which the tab opens first.
       const app = tab ? { name: tab.app.name ?? (ctx.root.split(/[\\/]/).filter(Boolean).pop() ?? ""), machine: tab.app.machine, parts: tab.app.parts } : null

@@ -8,6 +8,7 @@
 //                              the tab asks, from its start or from a state it explored before
 //
 // The tab's messages carry { naima: "study", t, ... }; this host answers in the same shape.
+// A view frame also takes { t: "highlight", highlight: { names, dims, only } | null }: what a guided tour points at.
 
 import { overlayScrollbars } from "./scrollbars.js";
 
@@ -151,12 +152,49 @@ async function view(mod) {
     else if (m.t === "data") {
       data = m.data;
       for (const fn of listeners) fn(data);
+      // The view draws the new data first; what the tour points at is marked again on what it drew.
+      if (lit) setTimeout(() => mark(lit), 0);
+    } else if (m.t === "highlight") {
+      lit = m.highlight ?? null;
+      mark(lit);
     } else if (m.t === "answer") {
       waiting.get(m.id)?.(m.result);
       waiting.delete(m.id);
     }
   });
   const target = document.getElementById("view");
+  // What a guided tour points at (develop/models-tab.md §16): the view's elements named by `data-mark` or by the step
+  // they stand for (`data-step`) are lit; with `dims`, the rest is dimmed, except what holds or is held by a lit one
+  // and where the model stands (`data-now`); `only` keeps, of the marks of one kind (`agent:x` is of kind `agent`),
+  // just those named. Marked with `data-naima-tour`; nothing else of the view changes.
+  let lit = null;
+  const style = document.createElement("style");
+  style.textContent = `[data-naima-tour] { transition: opacity .25s; }
+[data-naima-tour="dim"] { opacity: .42; }
+[data-naima-tour="off"] { display: none !important; }
+[data-naima-tour="lit"] { filter: drop-shadow(0 0 2.5px var(--color-accent, #e08a00)); }
+div[data-naima-tour="lit"], tr[data-naima-tour="lit"], li[data-naima-tour="lit"] { filter: none; outline: 2px solid var(--color-accent, #e08a00); outline-offset: 3px; border-radius: 4px; }`;
+  document.head.append(style);
+  const norm = (s) => String(s).replace(/\s+/g, "");
+  const kind = (k) => k.split(":")[0];
+  function mark(h) {
+    const all = [...target.querySelectorAll("[data-mark], [data-step]")];
+    const want = new Set((h?.names ?? []).map(norm));
+    const only = h?.only ?? [];
+    const off = new Set(all.filter((e) => {
+      const k = e.dataset.mark;
+      return k && only.some((o) => kind(o) === kind(k)) && !only.includes(k);
+    }));
+    const on = new Set(all.filter((e) => [e.dataset.mark, e.dataset.step].some((x) => x !== undefined && want.has(norm(x)))));
+    const faint = new Set();
+    for (const e of all) {
+      const near = !h?.dims || !on.size || "now" in e.dataset || [...on].some((l) => e.contains(l) || l.contains(e)) || [...faint].some((d) => d.contains(e));
+      if (!near) faint.add(e);
+      const p = off.has(e) ? "off" : on.has(e) ? "lit" : near ? "" : "dim";
+      if (p) e.dataset.naimaTour = p;
+      else delete e.dataset.naimaTour;
+    }
+  }
   try {
     mod.mount(target, host, part);
   } catch (err) {
