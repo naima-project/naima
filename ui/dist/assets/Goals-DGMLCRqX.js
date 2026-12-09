@@ -1,0 +1,1 @@
+import{Dt as e,Ot as t}from"./runtime-Bi5JbOE1.js";import{gi as n}from"./core-A7zchY3o.js";import r from"./Roadmap-B-syAzi-.js";function i(i,a){t(a,!0);let{roadmap:o}=n();r(i,{get screen(){return o},get onopen(){return a.onitem}}),e()}export{i as default};
