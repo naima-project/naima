@@ -20,6 +20,9 @@
 //                                  (`frames`: the host page, the observer and the view, the last two null when absent)
 //                                  and the files a person may edit in the tab (`files`), the model first
 //   study-file {id, file}          the text of one of those files
+//   study-formulas {id}            the study's properties (study-formulas.ts): each formula's text, its sentence (the
+//                                  property item's says, else the file's opening comment) and glosses, and the
+//                                  enumerated sorts of its specification, which the tab's per-state evaluator ranges over
 //   study-save {id, file, text}    writes it (study-work.ts): never a generated file, a build or a saved path
 //   study-job {id, job, property?} starts a job of the Models tab's workbench under `naima run` (study-work.ts): check
 //                                  (naima model-check on the study's properties, or on `property`), generate
@@ -98,6 +101,7 @@ import { type AgentRequest, askAgent, awaitAnswer, listenShows, openUis, type Pl
 import { commandJson, type JsonOf, metroData, VIEW_OF_COMMAND } from "./metro.ts"
 import { construction } from "./construction.ts"
 import { findStudies, savedPaths, type Study } from "./studies.ts"
+import { studyFormulas } from "./study-formulas.ts"
 import { bring as bringToChat, broughtOf, stand as chatStand, withdraw as withdrawChat } from "./chat-channel.ts"
 import { inUiTab, spaceFile, spaceSystem, studyCache, studyCode, uiTab } from "./study-space.ts"
 import { codegenCommand, codegenEnv, type Job, jobEnv, jobLine, readStudyFile, shellLine, studyFiles, writeStudyFile } from "./study-work.ts"
@@ -586,6 +590,10 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       const study = studyOf(args["id"])
       const file = text(args["file"]) ?? ""
       return json({ file, text: readStudyFile(ctx.root, study, file) })
+    },
+    "study-formulas": (args) => {
+      const study = studyOf(args["id"])
+      return json(studyFormulas(ctx.root, study, ctx.trackerRoot) as unknown as Json)
     },
     "study-save": (args) => {
       const study = studyOf(args["id"])

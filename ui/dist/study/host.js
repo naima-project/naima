@@ -8,6 +8,8 @@
 //                              the tab asks, from its start or from a state it explored before
 //
 // The tab's messages carry { naima: "study", t, ... }; this host answers in the same shape.
+// A view frame also takes { t: "highlight", highlight: { names } | null }: what the person points at in a property's
+// formula (develop/models-tab.md §16), lit in the view.
 
 import { overlayScrollbars } from "./scrollbars.js";
 
@@ -151,12 +153,34 @@ async function view(mod) {
     else if (m.t === "data") {
       data = m.data;
       for (const fn of listeners) fn(data);
+      // The view draws the new data first; what is pointed at is marked again on what it drew.
+      if (lit) setTimeout(() => mark(lit), 0);
+    } else if (m.t === "highlight") {
+      lit = m.highlight ?? null;
+      mark(lit);
     } else if (m.t === "answer") {
       waiting.get(m.id)?.(m.result);
       waiting.delete(m.id);
     }
   });
   const target = document.getElementById("view");
+  // What the person points at: the view's elements named by `data-mark` or by the step they stand for (`data-step`),
+  // white space ignored, are lit, marked with `data-naima-tour`; nothing else of the view changes.
+  let lit = null;
+  const style = document.createElement("style");
+  style.textContent = `[data-naima-tour] { transition: opacity .25s; }
+[data-naima-tour="lit"] { filter: drop-shadow(0 0 2px #ff9100) drop-shadow(0 0 4px #ff9100); }
+:not(svg *)[data-naima-tour="lit"] { filter: none; outline: 3px solid #ff9100; outline-offset: 3px; border-radius: 4px; background-color: #ff910022; }`;
+  document.head.append(style);
+  const norm = (s) => String(s).replace(/\s+/g, "");
+  function mark(h) {
+    const want = new Set((h?.names ?? []).map(norm));
+    for (const e of target.querySelectorAll("[data-mark], [data-step]")) {
+      const on = [e.dataset.mark, e.dataset.step].some((x) => x !== undefined && (want.has(norm(x)) || want.has(norm(x).split("(")[0])));
+      if (on) e.dataset.naimaTour = "lit";
+      else delete e.dataset.naimaTour;
+    }
+  }
   try {
     mod.mount(target, host, part);
   } catch (err) {

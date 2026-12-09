@@ -97,9 +97,20 @@ Three cards wait in the **Layout** menu: **The model's files**, **Properties** a
 - **The model's files** lists the study's files: the mCRL2 specification, its own file, the other mCRL2 files, `codegen.toml`, the property formulas and the Rust code.
   Pick one to edit it with highlighting. Press **Save** (Ctrl-S, or Cmd-S on a Mac) and the tab reads the study again. **Revert** goes back to the saved file. Files that
   tools write (generated code, builds, saved paths) are not listed.
-- **Properties** lists the property files with what the last check said: holds, violated, or not checked yet. **Check all** checks each with mCRL2 in turn, and a
-  property's own button checks it alone. For a violated property, mCRL2's counterexample is saved as a path in the study's `paths` folder, with a first line `% origin:`
-  saying where it comes from, and replayed at once on the path card. It stays in **Paths and bookmarks**.
+- **Properties** shows each property as a sentence, then its formula. The sentence is the `says` of the property item that names the file, or else the comment
+  at the top of the file; a property with neither is flagged in red. In the formula, actions and values are underlined: point at an action to light its steps in the
+  path and in the model's views, and at a value to see which part of the state holds it now.
+- On a model the tab explored, every property is evaluated on every state, in the background, as soon as the model opens. Each row says whether the property
+  **holds here** or is **violated here**, from the state you stand on, and changes as you step, with no button to press; the path marks in red the states a
+  property fails from. Each evaluation is a job: queued, running (with its rounds of iteration), done, stopped or failed. **Start all**, **Stop all** and each
+  row's own button start and stop them, one or all, while you keep stepping. An edit of the model marks them stale; a save starts again those that were waiting or
+  running. On a space cut at its bound, a verdict that depends on states not explored says **not known here**. A formula the tab cannot evaluate on each state
+  (a fixpoint with data parameters, time, a comparison on a value no step carries) says why, and keeps mCRL2's verdict from the start.
+- **Check all** checks each property with mCRL2 from the start, in turn, and a property's own button checks it alone. For a violated property, mCRL2's
+  counterexample is saved as a path in the study's `paths` folder, with a first line `% origin:` saying where it comes from, replayed at once on the path card, and
+  explained in the property's row: each step with the part of the formula it matches, the step where the property becomes violated, or, for a property that waits
+  for something, the loop that never meets it or the dead end. Where the saved path stops short of the failure, the steps the failure takes from there are added
+  and marked as such. The path stays in **Paths and bookmarks**.
 - **Code** has **Generate Rust**, which runs naima-codegen on the study and then its build command, and **Run the program**, which shows what the program prints as it
   prints it. **Stop** ends a job that runs too long.
 
