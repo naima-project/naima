@@ -104,11 +104,17 @@ export function snapshot(ctx: Context): Snapshot {
 /** The snapshot, read without holding the thread: what the UI's server uses, so that a request is never kept waiting
  * by a walk of the tracker's files. */
 export async function snapshotAsync(ctx: Context): Promise<Snapshot> {
-  const [refs, items] = await Promise.all([
-    runGitAsync(ctx.root, ["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/tags"], 30_000).then((r) => (r.ok ? r.out.trim() : "")),
-    filesSignatureAsync(ctx.trackerRoot),
-  ])
-  return { head: headCommit(ctx.root) ?? "", refs, items }
+  // HEAD is read from files and the refs through a git process that takes a moment: a commit made meanwhile would give a
+  // torn look (the new HEAD with the old branches, or the reverse), said as two events. HEAD is read again after, and
+  // the look is taken again when it moved.
+  for (let attempt = 0;; attempt++) {
+    const head = headCommit(ctx.root) ?? ""
+    const [refs, items] = await Promise.all([
+      runGitAsync(ctx.root, ["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/tags"], 30_000).then((r) => (r.ok ? r.out.trim() : "")),
+      filesSignatureAsync(ctx.trackerRoot),
+    ])
+    if ((headCommit(ctx.root) ?? "") === head || attempt >= 5) return { head, refs, items }
+  }
 }
 
 const kindsBetween = (a: Snapshot, b: Snapshot): ChangeKind[] => [
