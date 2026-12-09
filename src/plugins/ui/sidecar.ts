@@ -180,11 +180,7 @@ export async function runSidecar(ctx: Context, opts: SidecarOptions): Promise<nu
   })
   const handlers = sidecarHandlers(bridge.handlers, opts)
   const lookup = (command: string): Handlers[string] | undefined =>
-    Object.hasOwn(handlers, command)
-      ? handlers[command]
-      : remote
-      ? async (args) => desktopAddresses(await remote.call(command, args), opts.os)
-      : undefined
+    Object.hasOwn(handlers, command) ? handlers[command] : remote ? async (args) => desktopAddresses(await remote.call(command, args), opts.os) : undefined
   const send = (message: { [key: string]: Json }) => opts.write(JSON.stringify(message))
   let exited: () => void = () => {}
   const stopped = new Promise<void>((resolve) => (exited = resolve))

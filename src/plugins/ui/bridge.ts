@@ -30,6 +30,12 @@
 //                                  (naima model-check on the study's properties, or on `property`), generate
 //                                  (naima-codegen, then the study's build) or run (its program); answers the run's name,
 //                                  which `run` reads with the end of its log
+//   study-check-from {id, property, from?, solver?}
+//                                  starts mCRL2's check of one property from a state (`from`, a state's values as a
+//                                  space gives them) or from the start, under `naima run` (naima model-check-from, the
+//                                  solver on-the-fly, full or symbolic); answers the verdict at once when it is kept,
+//                                  else its key and the run's name
+//   study-verdict {key}            the verdict a check from a state wrote, or `{pending: true}`
 //   study-stop {run}               stops a job the tab started
 //   metro                          what the rail draws: the trunk, the lines, the branches, the workers, the goals ahead,
 //                                  the people, the checkouts and the stops' names
@@ -77,6 +83,7 @@ import {
   dirtyIn,
   findCodegen,
   gitOrNull,
+  gitPath,
   gitReadScope,
   headCommit,
   installedProgram,
@@ -106,7 +113,7 @@ import { findStudies, savedPaths, type Study } from "./studies.ts"
 import { studyFormulas } from "./study-formulas.ts"
 import { findTours } from "./tours.ts"
 import { bring as bringToChat, broughtOf, stand as chatStand, withdraw as withdrawChat } from "./chat-channel.ts"
-import { inUiTab, spaceFile, spaceSystem, studyCache, studyCode, uiTab } from "./study-space.ts"
+import { checkFile, inUiTab, spaceFile, spaceSystem, studyCache, studyCode, uiTab } from "./study-space.ts"
 import { codegenCommand, codegenEnv, type Job, jobEnv, jobLine, readStudyFile, shellLine, studyFiles, writeStudyFile } from "./study-work.ts"
 import { contentProblem, framePage, tabList, type UiTab, type UiTabContent, type UiView } from "./tabs.ts"
 
@@ -686,6 +693,42 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       const started = await runCommand(ctx, ["run", run, "--budget-time", "30m", "--stale", "10m", "--", ...naima, ...words])
       if (started.code !== 0) throw new Error(started.err.trim() || started.out.trim() || `naima run exited with ${started.code}`)
       return json({ key, run })
+    },
+    "study-check-from": async (args) => {
+      const study = studyOf(args["id"])
+      const system = spaceSystem(ctx.root, study)
+      if (!system || !existsSync(join(ctx.root, system))) throw new Error(`the model ${study.title} has no system to check`)
+      const property = text(args["property"]) ?? ""
+      if (!study.properties.includes(property)) throw new Error(`the model ${study.title} has no property ${property}`)
+      const formula = gitPath(relative(ctx.root, resolve(ctx.root, dirname(study.file), property)))
+      const solver = text(args["solver"]) ?? "on-the-fly"
+      if (!["on-the-fly", "full", "symbolic"].includes(solver)) throw new Error(`no solver ${solver}: on-the-fly, full or symbolic`)
+      const f = args["from"]
+      const from = f && typeof f === "object" && !Array.isArray(f) ? Object.fromEntries(Object.entries(f).map(([k, v]) => [k, String(v)])) : null
+      const out = checkFile(ctx.root, system, formula, from, solver)
+      const key = basename(out)
+      if (existsSync(out)) {
+        const kept = JSON.parse(readFileSync(out, "utf8")) as Json
+        // A failure is not kept: the tools may be installed since, or the time budget larger.
+        if (!(kept && typeof kept === "object" && "failed" in kept)) return json({ key, verdict: kept })
+      }
+      const words = ["model-check-from", system, "--formula", formula, "--out", out, "--solver", solver]
+      if (from) {
+        writeFileSync(`${out}.from`, JSON.stringify(from))
+        words.push("--from", `${out}.from`)
+      }
+      const naima = actionCommand(opts.entry ?? selfEntry(), ctx.trackerRoot, [])
+      const run = `ui-study-check-from-${ctx.now().toISOString().replace(/\D/g, "").slice(0, 14)}-${++runs}`
+      const started = await runCommand(ctx, ["run", run, "--budget-time", "2h", "--stale", "30m", "--", ...naima, ...words])
+      if (started.code !== 0) throw new Error(started.err.trim() || started.out.trim() || `naima run exited with ${started.code}`)
+      return json({ key, run })
+    },
+    "study-verdict": (args) => {
+      const key = text(args["key"]) ?? ""
+      if (!/^[0-9a-f]{24}\.json$/.test(key)) throw new Error("study-verdict names a check study-check-from gave")
+      const file = join(studyCache(ctx.root, "checks"), key)
+      if (!existsSync(file)) return json({ pending: true })
+      return JSON.parse(readFileSync(file, "utf8")) as Json
     },
     "study-space": (args) => {
       const key = text(args["key"]) ?? ""

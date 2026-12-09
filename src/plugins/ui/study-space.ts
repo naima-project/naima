@@ -12,7 +12,7 @@ import { gitPath, projectFiles, stateDir } from "../../core/api.ts"
 import type { Study } from "./studies.ts"
 
 /** Naima's folder for the Models tab's derived files of the project: the explored spaces, the frames' code. */
-export function studyCache(root: string, what: "spaces" | "code"): string {
+export function studyCache(root: string, what: "spaces" | "code" | "checks"): string {
   const dir = join(stateDir(root) ?? join(tmpdir(), "naima-study-" + createHash("sha256").update(resolve(root)).digest("hex").slice(0, 12)), "study", what)
   mkdirSync(dir, { recursive: true })
   return dir
@@ -56,6 +56,13 @@ export function spaceFile(root: string, system: string, bound: number, from: Rec
   const text = readFileSync(join(root, system), "utf8")
   const key = createHash("sha256").update(JSON.stringify([text, bound, from])).digest("hex").slice(0, 24)
   return join(studyCache(root, "spaces"), `${key}.json`)
+}
+
+/** Where a check of a property from a state (or from the start) by a solver is kept: by the system's and the formula's texts. */
+export function checkFile(root: string, system: string, formula: string, from: Record<string, string> | null, solver: string): string {
+  const texts = [system, formula].map((f) => readFileSync(join(root, f), "utf8"))
+  const key = createHash("sha256").update(JSON.stringify([...texts, from, solver])).digest("hex").slice(0, 24)
+  return join(studyCache(root, "checks"), `${key}.json`)
 }
 
 /** The UI tab's declaration in the stance's file (develop/ui-tab.md §3.1), its paths made relative to the project. */

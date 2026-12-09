@@ -114,14 +114,22 @@ Three cards wait in the **Layout** menu: **The model's files**, **Properties** a
   property fails from. Each evaluation is a job: queued, running (with its rounds of iteration), done, stopped or failed. **Start all**, **Stop all** and each
   row's own button start and stop them, one or all, while you keep stepping. An edit of the model marks them stale; a save starts again those that were waiting or
   running. On a space cut at its bound, a verdict that depends on states not explored says **not known here**. A formula the tab cannot evaluate on each state
-  (a fixpoint with data parameters, time, a comparison on a value no step carries) says why, and keeps mCRL2's verdict from the start.
+  (a fixpoint with data parameters, time, a comparison on a value no step carries, a bag) says why, and keeps mCRL2's verdict from the start.
 - **Check all** checks each property with mCRL2 from the start, in turn, and a property's own button checks it alone. For a violated property, mCRL2's
   counterexample is saved as a path in the study's `paths` folder, with a first line `% origin:` saying where it comes from, replayed at once on the path card, and
   explained in the property's row: each step with the part of the formula it matches, the step where the property becomes violated, or, for a property that waits
   for something, the loop that never meets it or the dead end. Where the saved path stops short of the failure, the steps the failure takes from there are added
   and marked as such. The path stays in **Paths and bookmarks**.
+- **Check from here** on a property's row asks mCRL2, on the server, whether the property holds from the state you stand on (from the start on a study with
+  its own stepper): the model is linearised with that state as its start, as **Explore from here** does, and solved on the fly, stopping as soon as the
+  verdict is known, which on a large model can be long before the whole game is built. It is a job like the others: queued, solving (with the equations
+  generated so far), done, stopped or failed, with **Stop** beside it while it runs; an edit makes its verdict stale and a save runs it again if it was
+  running. The row says the verdict with the state it was asked from, and whether you still stand there. **Symbolic** makes these checks use mCRL2's symbolic
+  solver, for models whose states are too many to explore one by one.
 - **Code** has **Generate Rust**, which runs naima-codegen on the study and then its build command, and **Run the program**, which shows what the program prints as it
   prints it. **Stop** ends a job that runs too long.
 
 Checks, generations and runs work on the files as saved, one at a time. While the editor holds changes or a job runs, they wait, and their buttons say so. The tab's own
-model is in the workshop's `develop/models/ui/study/`. Outside the tab, `naima model-check <specification> <property.mcf>... --paths <folder>` runs the same checks.
+model is in the workshop's `develop/models/ui/study/`. Outside the tab, `naima model-check <specification> <property.mcf>... --paths <folder>` runs the same checks, and
+`naima model-check-from <specification> --formula <property.mcf> --out <verdict.json> [--from <state.json>] [--solver on-the-fly|full|symbolic]` the check from
+a state.
