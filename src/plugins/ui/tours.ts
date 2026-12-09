@@ -13,6 +13,8 @@ export interface TourPanel {
   card: string
   /** Of the elements of the same kind (`agent:x` is of kind `agent`), keep only these. */
   only?: string[]
+  /** CSS added to this card's view on this slide, after the tour's own. */
+  css?: string
 }
 
 /** One press of Next on a slide: the steps it takes, what it says, and what it points at. */
@@ -41,6 +43,8 @@ export interface Tour {
   file: string
   title: string
   says: string | null
+  /** CSS added to every view the tour shows, such as hiding what its slides say themselves. */
+  css: string | null
   slides: TourSlide[]
   /** What is wrong with the file, each said once; a tour with problems is listed and not played. */
   problems: string[]
@@ -57,7 +61,7 @@ const strings = (x: unknown): string[] | null => (Array.isArray(x) && x.every((s
 /** Reads a tour's text: what it holds, with every problem found, each with where it is. */
 export function parseTour(file: string, text: string, studies: readonly Pick<Study, "id" | "file">[]): Tour {
   const problems: string[] = []
-  const tour: Tour = { id: tourId(file), file, title: posix.basename(file, ".tour.json"), says: null, slides: [], problems }
+  const tour: Tour = { id: tourId(file), file, title: posix.basename(file, ".tour.json"), says: null, css: null, slides: [], problems }
   let raw: unknown
   try {
     raw = JSON.parse(text)
@@ -74,6 +78,10 @@ export function parseTour(file: string, text: string, studies: readonly Pick<Stu
   if (raw["says"] !== undefined) {
     if (typeof raw["says"] === "string") tour.says = raw["says"]
     else problems.push("says must be a line of text")
+  }
+  if (raw["css"] !== undefined) {
+    if (typeof raw["css"] === "string") tour.css = raw["css"]
+    else problems.push("css must be a string of CSS")
   }
   const slides = raw["slides"]
   if (!Array.isArray(slides) || slides.length === 0) {
@@ -109,7 +117,10 @@ export function parseTour(file: string, text: string, studies: readonly Pick<Stu
           }
           const only = isObject(p) && p["only"] !== undefined ? strings(p["only"]) : undefined
           if (only === null) problems.push(`${at}: only must be a list of names`)
-          show.push(only ? { card, only } : { card })
+          const css = isObject(p) && p["css"] !== undefined
+            ? (typeof p["css"] === "string" ? p["css"] : (problems.push(`${at}: the css of a card is a string`), undefined))
+            : undefined
+          show.push({ card, ...(only ? { only } : {}), ...(css !== undefined ? { css } : {}) })
         }
       }
     }

@@ -8,7 +8,8 @@
 //                              the tab asks, from its start or from a state it explored before
 //
 // The tab's messages carry { naima: "study", t, ... }; this host answers in the same shape.
-// A view frame also takes { t: "highlight", highlight: { names, dims, only } | null }: what a guided tour points at.
+// A view frame also takes { t: "highlight", highlight: { names, dims, only, css, fit } | null }: what a guided tour points
+// at, the CSS its slide adds to the view, and whether the view is scaled to fit the frame.
 
 import { overlayScrollbars } from "./scrollbars.js";
 
@@ -152,11 +153,14 @@ async function view(mod) {
     else if (m.t === "data") {
       data = m.data;
       for (const fn of listeners) fn(data);
-      // The view draws the new data first; what the tour points at is marked again on what it drew.
-      if (lit) setTimeout(() => mark(lit), 0);
+      // The view draws the new data first; what the tour points at is marked again on what it drew, and fitted again.
+      if (lit) setTimeout(() => tour(lit), 0);
     } else if (m.t === "highlight") {
+      const was = lit;
       lit = m.highlight ?? null;
-      mark(lit);
+      // Another slide's CSS or none: the sizes measured for the last one no longer hold.
+      if ((was?.css ?? "") !== (lit?.css ?? "") || !lit?.fit) sizes = null;
+      tour(lit);
     } else if (m.t === "answer") {
       waiting.get(m.id)?.(m.result);
       waiting.delete(m.id);
@@ -170,11 +174,55 @@ async function view(mod) {
   let lit = null;
   const style = document.createElement("style");
   style.textContent = `[data-naima-tour] { transition: opacity .25s; }
-[data-naima-tour="dim"] { opacity: .42; }
+[data-naima-tour="dim"] { opacity: .38; }
 [data-naima-tour="off"] { display: none !important; }
-[data-naima-tour="lit"] { filter: drop-shadow(0 0 2.5px var(--color-accent, #e08a00)); }
-div[data-naima-tour="lit"], tr[data-naima-tour="lit"], li[data-naima-tour="lit"] { filter: none; outline: 2px solid var(--color-accent, #e08a00); outline-offset: 3px; border-radius: 4px; }`;
-  document.head.append(style);
+[data-naima-tour="lit"] { filter: drop-shadow(0 0 2px #ff9100) drop-shadow(0 0 4px #ff9100); }
+:not(svg *)[data-naima-tour="lit"] { filter: none; outline: 3px solid #ff9100; outline-offset: 3px; border-radius: 4px; background-color: #ff910022; }`;
+  // The CSS a tour's slide adds to the view, such as hiding what the slide says itself: after the view's own.
+  const own = document.createElement("style");
+  document.head.append(style, own);
+  // A view scaled to fit the frame, as a slide shows it: the size it takes at each width, the largest over the slide's
+  // beats so that the drawing holds still, then the width that scales best, at most three times as large.
+  let sizes = null;
+  const WIDTHS = Array.from({ length: 21 }, (_, i) => 260 + i * 62);
+  function measure() {
+    const was = [target.style.transform, target.style.width];
+    target.style.transform = "";
+    const at = WIDTHS.map((w) => {
+      target.style.width = `${w}px`;
+      return { w: Math.max(w, target.scrollWidth), h: target.scrollHeight };
+    });
+    [target.style.transform, target.style.width] = was;
+    return at;
+  }
+  function fit(on) {
+    const root = document.documentElement;
+    if (!on) {
+      Object.assign(target.style, { width: "", height: "", overflow: "", transform: "", transformOrigin: "", marginInline: "", marginBlockStart: "" });
+      root.style.overflow = "";
+      return;
+    }
+    // The view fills the frame's height otherwise (host.html): measured, it takes the height of what it draws.
+    Object.assign(target.style, { height: "auto", overflow: "visible" });
+    const now = measure();
+    sizes = sizes ? sizes.map((z, i) => ({ w: Math.max(z.w, now[i].w), h: Math.max(z.h, now[i].h) })) : now;
+    const W = innerWidth - 16, H = innerHeight - 16;
+    const best = sizes.map((z) => ({ ...z, k: Math.min(W / z.w, H / z.h, 3) })).reduce((a, b) => (b.k > a.k + 1e-6 ? b : a));
+    root.style.overflow = "hidden";
+    Object.assign(target.style, {
+      width: `${best.w}px`,
+      transform: `scale(${best.k})`,
+      transformOrigin: "0 0",
+      marginInline: `${Math.max(0, (innerWidth - best.w * best.k) / 2)}px 0`,
+      marginBlockStart: "8px",
+    });
+  }
+  addEventListener("resize", () => lit?.fit && fit(true));
+  function tour(h) {
+    own.textContent = h?.css ?? "";
+    mark(h);
+    fit(!!h?.fit);
+  }
   const norm = (s) => String(s).replace(/\s+/g, "");
   const kind = (k) => k.split(":")[0];
   function mark(h) {
