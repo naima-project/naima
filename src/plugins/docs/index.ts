@@ -226,6 +226,9 @@ const safeDecode = (s: string): string => {
   }
 }
 
+/** Whether a file holds the text, whatever its line endings: git may check a page out with CRLF on Windows. */
+const holds = (path: string, text: string): boolean => readFileSync(path, "utf8").replaceAll("\r\n", "\n") === text
+
 /** Why `target` (a path from `from`'s directory, optionally `#anchor`) does not resolve, or null. */
 export function unresolved(root: string, fromDir: string, target: string): string | null {
   const hashAt = target.indexOf("#")
@@ -300,9 +303,7 @@ export default function docs(options: Record<string, unknown> = {}): Plugin {
       return referencesOf(opts.reference).flatMap((ref): Finding[] => {
         const path = join(ctx.root, ref)
         if (!existsSync(path)) return [{ level: "problem", message: `${ref} does not exist — naima docs --write ${ref}` }]
-        return readFileSync(path, "utf8") === text
-          ? []
-          : [{ level: "problem", message: `${ref} is out of date with the manifests — naima docs --write ${ref}` }]
+        return holds(path, text) ? [] : [{ level: "problem", message: `${ref} is out of date with the manifests — naima docs --write ${ref}` }]
       })
     },
   }
@@ -333,7 +334,7 @@ export default function docs(options: Record<string, unknown> = {}): Plugin {
       return referencesOf(opts.landingReference ?? opts.reference).flatMap((ref) => {
         const path = join(ctx.root, ref)
         if (!existsSync(path)) return [`${ref} does not exist — naima docs --write ${ref}`]
-        return readFileSync(path, "utf8") === text ? [] : [`${ref} is out of date with the manifests — naima docs --write ${ref}`]
+        return holds(path, text) ? [] : [`${ref} is out of date with the manifests — naima docs --write ${ref}`]
       })
     },
   }
@@ -392,7 +393,7 @@ export default function docs(options: Record<string, unknown> = {}): Plugin {
       }
       const gaps = documentationGaps(ctx)
       for (const g of gaps) ctx.out(`  ✗ undocumented: ${g}`)
-      const current = existsSync(file) && readFileSync(file, "utf8") === text
+      const current = existsSync(file) && holds(file, text)
       if (!current) ctx.out(`  ✗ ${path} is out of date with the manifests — naima docs --write ${path}`)
       if (gaps.length || !current) return 1
       ctx.out(`${path} is current, and everything loaded is documented`)

@@ -152,6 +152,12 @@ export interface MetricKind {
   readsExit?: boolean
 }
 
+/** The systems a metric may be taken on, as Node names them. */
+const PLATFORMS: Record<string, string> = { windows: "win32", linux: "linux", macos: "darwin" }
+
+/** Whether a metric is taken on this system: one that names no platform is taken on every one. */
+const takenHere = (m: MetricConfig): boolean => m.platform === undefined || PLATFORMS[m.platform] === process.platform
+
 export interface MetricConfig {
   says?: string
   /** What the metric measures and how to read it, in a few plain sentences: the UI's metrics screen shows it above the chart, and naima metrics lists it. */
@@ -164,6 +170,8 @@ export interface MetricConfig {
   silence?: string
   /** With `file`: how long to wait for the file, and for it to be of the tip's commit when it names one: the suite that writes it may still be running. `<n>s`, `<n>m` or `<n>h`. */
   awaits?: string
+  /** Taken only on this system, "windows", "linux" or "macos": elsewhere a run leaves it out and says so, and its absence from a record fails no gate. */
+  platform?: string
   /** A command run first, whose exit must be 0: the test run a coverage report reads. */
   prepare?: string[]
   /** Instead of run: a code measure, taken in process. */
@@ -431,6 +439,9 @@ export function readMetrics(options: Record<string, unknown>): Record<string, Me
     if (raw["prepare"] !== undefined) checkCommand(at, "prepare", raw["prepare"])
     if (raw["awaits"] !== undefined && (raw["file"] === undefined || parseSilence(raw["awaits"]) === null)) {
       throw new Error(`${at}: awaits is how long a file may be waited for, "10m", and only a file has one`)
+    }
+    if (raw["platform"] !== undefined && !(typeof raw["platform"] === "string" && Object.hasOwn(PLATFORMS, raw["platform"]))) {
+      throw new Error(`${at}: platform is the one system it is taken on: ${Object.keys(PLATFORMS).join(", ")}`)
     }
     if (raw["silence"] !== undefined && parseSilence(raw["silence"]) === null) {
       throw new Error(`${at}: silence is how long the command may print nothing: "30m", "2h"`)
@@ -1804,8 +1815,11 @@ const metricsCommand: Command = {
       return 0
     }
     if (sub === "run") {
-      const wanted = named()
-      if (!wanted.length) throw new Error(`no metrics declared — plugins.metrics.options.metrics in ${ctx.trackerDir}/${DATA_FILE}`)
+      const asked = named()
+      if (!asked.length) throw new Error(`no metrics declared — plugins.metrics.options.metrics in ${ctx.trackerDir}/${DATA_FILE}`)
+      for (const m of asked.filter((m) => !takenHere(m))) ctx.out(`  · ${m.name}: not taken here, only on ${m.platform}`)
+      const wanted = asked.filter(takenHere)
+      if (!wanted.length) throw new Error("none of these metrics is taken on this system")
       const dirty = (git(ctx, "status", "--porcelain", "--", ".", `:(exclude)${ctx.trackerDir}`) ?? "") !== ""
       const progress = progressFor((l) => ctx.err(l))
       const rerun = str(p, "force")
@@ -2198,6 +2212,7 @@ const metricsGate: Gate = {
     const reasons = ms.flatMap((m) => {
       const v = last.values[m.name]
       if (v?.holds === true) return []
+      if (!v && m.platform !== undefined) return []
       if (!v) return [`${m.name}: not in the record of ${head?.slice(0, 12)}`]
       if (v.value === null) return [`${m.name}: no number`]
       return [`${m.name}: ${fmt(v.value, m.unit)}, ${judge(m, v.value).why}`]
