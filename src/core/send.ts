@@ -270,14 +270,15 @@ function lockedProgram(
   program: string,
   where: { product: string; productFrom: string; source: string; sourceFrom: string },
   q: (w: string) => string,
+  g = "git",
 ): string {
-  const own = `git -C ${q(program)} checkout -q -f --detach refs/naima/host-program`
+  const own = `${g} -C ${q(program)} checkout -q -f --detach refs/naima/host-program`
   if (!lock || !/^[0-9a-f]{40}$/.test(lock)) return `${own} || git version`
   const locked = `+${lock}:refs/remotes/origin/naima-locked`
-  const fetch = (from: string) => `git -C ${q(program)} fetch -q --force ${q(from)} ${q(locked)}`
+  const fetch = (from: string) => `${g} -C ${q(program)} fetch -q --force ${q(from)} ${q(locked)}`
   // allowAnySHA1InWant: a commit is asked for by its hash, which a repository answers only when it is set (as for the product's checkout).
-  const allow = (repo: string) => `(git -C ${q(repo)} config uploadpack.allowAnySHA1InWant true || git version)`
-  return `${allow(where.product)} && ${allow(where.source)} && ((${fetch(where.productFrom)} || ${fetch(where.sourceFrom)}) && git -C ${
+  const allow = (repo: string) => `(${g} -C ${q(repo)} config uploadpack.allowAnySHA1InWant true || git version)`
+  return `${allow(where.product)} && ${allow(where.source)} && ((${fetch(where.productFrom)} || ${fetch(where.sourceFrom)}) && ${g} -C ${
     q(program)
   } checkout -q -f --detach ${lock} && echo the program is at the commit the lock names, ${
     lock.slice(0, 12)
@@ -303,37 +304,41 @@ export function hostTreeLine(
   // The host's program clone, as the program's own folder reaches it: out of the program, the tracker folder and the checkout.
   const programSource = opts.trackerDir ? `${"../".repeat(opts.trackerDir.split("/").length + 2)}${base}/${opts.trackerDir}/naima` : ""
   const noHooks = "-c core.hooksPath=naima-no-hooks"
+  // On Windows git stops at 260 characters of a path unless core.longpaths is on, and a tracker's attachment folders go deeper: every
+  // git step that writes the checkouts says so (a -c reaches the submodule's own git too), and the checkout's config keeps it.
+  const g = windows ? "git -c core.longpaths=true" : "git"
   const steps = [
-    `git init -q ${q(tree)}`,
-    `git -C ${q(tree)} fetch -q --no-tags ${q(there)} +${opts.ref ?? checkpointRef(tip)}:refs/naima/tip${
+    `${g} init -q ${q(tree)}`,
+    ...(windows ? [`git -C ${q(tree)} config core.longpaths true`] : []),
+    `${g} -C ${q(tree)} fetch -q --no-tags ${q(there)} +${opts.ref ?? checkpointRef(tip)}:refs/naima/tip${
       withTrunk ? ` +${checkpointTrunkRef(tip)}:refs/naima/trunk` : ""
     }`,
     // The checkpoint's own moves of its checkout's refs: no hook of the project runs for them (a launcher run there sets core.hooksPath,
     // and the trunk guard would read the sent trunk as a trunk moved by hand, or fail to start the host's program), whatever it left.
-    `git -C ${q(tree)} ${noHooks} checkout -q -f --detach refs/naima/tip`,
-    ...(withTrunk ? [`git -C ${q(tree)} ${noHooks} branch -q -f main refs/naima/trunk`] : []),
+    `${g} -C ${q(tree)} ${noHooks} checkout -q -f --detach refs/naima/tip`,
+    ...(withTrunk ? [`${g} -C ${q(tree)} ${noHooks} branch -q -f main refs/naima/trunk`] : []),
     // The product's checkout on the host serves the commit the tip's pointer names, which only a ref of Naima's holds there.
-    `(git -C ${q(`${there}/naima`)} config uploadpack.allowAnySHA1InWant true || git version)`,
-    `git -C ${q(tree)} config submodule.naima.url ${q(`${there}/naima`)}`,
-    `git -C ${q(tree)} -c protocol.file.allow=always submodule update --init -q`,
+    `(${g} -C ${q(`${there}/naima`)} config uploadpack.allowAnySHA1InWant true || git version)`,
+    `${g} -C ${q(tree)} config submodule.naima.url ${q(`${there}/naima`)}`,
+    `${g} -C ${q(tree)} -c protocol.file.allow=always submodule update --init -q`,
     // The product's version tags, which a checkout made before they were sent lacks (the site's badge names the newest one).
-    `(git -C ${q(`${tree}/naima`)} fetch -q --force ${q(`../../${base}/naima`)} ${q("+refs/tags/*:refs/tags/*")} || git version)`,
+    `(${g} -C ${q(`${tree}/naima`)} fetch -q --force ${q(`../../${base}/naima`)} ${q("+refs/tags/*:refs/tags/*")} || git version)`,
     // The program clone is at the commit the lock names, taken from the product's checkout the tip just made (which holds it
     // whenever the tip's pointer descends from it) or else from the host's program clone; the host's own program, at whatever
     // commit it is, only when neither has it, and the run says which it took. A project with no tracker program there has nothing to take.
     ...(program
       ? [
-        `(git init -q ${q(program)} && git -C ${q(program)} fetch -q --force ${q(programSource)} ${
+        `(${g} init -q ${q(program)} && ${g} -C ${q(program)} fetch -q --force ${q(programSource)} ${
           q("+refs/remotes/origin/*:refs/remotes/origin/*")
-        } && git -C ${q(program)} fetch -q --force ${q(programSource)} +HEAD:refs/naima/host-program && ${
-          opts.source ? `git -C ${q(program)} config remote.origin.url ${q(opts.source)} && ` : ""
+        } && ${g} -C ${q(program)} fetch -q --force ${q(programSource)} +HEAD:refs/naima/host-program && ${
+          opts.source ? `${g} -C ${q(program)} config remote.origin.url ${q(opts.source)} && ` : ""
         }${
           lockedProgram(opts.lock, program, {
             product: `${tree}/naima`,
             productFrom: `${"../".repeat((opts.trackerDir ?? "").split("/").length + 1)}naima`,
             source: `${there}/${opts.trackerDir ?? ""}/naima`,
             sourceFrom: programSource,
-          }, q)
+          }, q, g)
         })`,
       ]
       : []),
