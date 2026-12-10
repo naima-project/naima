@@ -153,5 +153,20 @@ $Deno = Find-Deno
 if (-not $Deno) { $Deno = Install-Deno }
 if (-not (Test-Path -LiteralPath (Join-Path $Program 'naima.ts'))) { Restore-Program }
 $env:PATH = (Split-Path -Parent $Deno) + [System.IO.Path]::PathSeparator + $env:PATH
+if ($PSVersionTable.PSVersion -lt [version]'7.3') {
+  # Windows PowerShell 5.1 hands a program its arguments without escaping the quotes inside them (a cmd line such as
+  # set "X=" & ver reaches Naima as set X= & ver, and cmd then sets X to a space), so the command line is quoted here.
+  function Quote-Argument([string]$a) {
+    if ($a -ne '' -and $a -notmatch '[\s"]') { return $a }
+    '"' + (($a -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+  }
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $Deno
+  $psi.UseShellExecute = $false
+  $psi.Arguments = (@('run', '-A', (Join-Path $Program 'naima.ts')) + @($args) | ForEach-Object { Quote-Argument $_ }) -join ' '
+  $proc = [System.Diagnostics.Process]::Start($psi)
+  $proc.WaitForExit()
+  exit $proc.ExitCode
+}
 & $Deno run -A (Join-Path $Program 'naima.ts') @args
 exit $LASTEXITCODE
