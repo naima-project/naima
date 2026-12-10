@@ -335,12 +335,18 @@ export function hostTreeLine(
         } && ${g} -C ${q(program)} fetch -q --force ${q(programSource)} +HEAD:refs/naima/host-program && ${
           opts.source ? `${g} -C ${q(program)} config remote.origin.url ${q(opts.source)} && ` : ""
         }${
-          lockedProgram(opts.lock, program, {
-            product: `${tree}/naima`,
-            productFrom: `${"../".repeat((opts.trackerDir ?? "").split("/").length + 1)}naima`,
-            source: `${there}/${opts.trackerDir ?? ""}/naima`,
-            sourceFrom: programSource,
-          }, q, g)
+          lockedProgram(
+            opts.lock,
+            program,
+            {
+              product: `${tree}/naima`,
+              productFrom: `${"../".repeat((opts.trackerDir ?? "").split("/").length + 1)}naima`,
+              source: `${there}/${opts.trackerDir ?? ""}/naima`,
+              sourceFrom: programSource,
+            },
+            q,
+            g,
+          )
         })`,
       ]
       : []),
