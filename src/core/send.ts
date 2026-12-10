@@ -258,7 +258,9 @@ export const HOST_LAUNCHER_ENV = ["NAIMA_DATA", "NAIMA_LAUNCHED", "NAIMA_LAUNCHE
 
 /** The step of a host's command line that clears HOST_LAUNCHER_ENV, succeeding whether they were set or not (cmd's `set "X="` fails on an unset X). */
 export function clearLauncherEnv(windows: boolean): string {
-  return windows ? `(${HOST_LAUNCHER_ENV.map((k) => `set "${k}="`).join(" & ")} & ver >nul)` : `unset ${HOST_LAUNCHER_ENV.join(" ")}`
+  // `set X=&` with no quote and no space before the `&`: the form that means the same after a launcher dropped the quotes
+  // (a quoted `set "X="` became `set X= &`, which sets X to one space).
+  return windows ? `(${HOST_LAUNCHER_ENV.map((k) => `set ${k}=`).join("& ")}& ver >nul)` : `unset ${HOST_LAUNCHER_ENV.join(" ")}`
 }
 
 /**
