@@ -27,6 +27,7 @@ import {
   planActive,
   planOf,
   type PlanPointName,
+  projectHosts,
   readCheckpoints,
   rendered,
   type SummarySection,
@@ -195,6 +196,13 @@ export async function startDue(
     .map((p) => ({ plan: p, point: duePoint(p) }))
     .find((x) => x.point)
   const free = idleVerdict(ctx, places, runs, opts.load ?? systemLoad, opts.paused)
+  // Not on a machine that cannot run the plan: no start where a host the checks need is not declared.
+  const missing = undeclaredHosts(ctx, places)
+  if (missing.length && (due?.point || !opts.gate)) {
+    return due?.point || backgroundDue(ctx, ctx.now(), opts.landingsSince ?? ((t) => landingsSince(ctx, t))).due
+      ? [`a check is due, not started: no host ${missing.map((m) => `"${m}"`).join(", ")} is declared on this machine, so it cannot run here`]
+      : []
+  }
   if (due?.point) {
     if (!free.idle) return [`${due.point.point} checkpoint of ${due.plan.gate} is due and waits: ${free.why}`]
     said.push(await launch(ctx, due.plan.gate, due.point.point))
@@ -210,6 +218,23 @@ export async function startDue(
     said.push(await launch(ctx, undefined, "background"))
   }
   return said
+}
+
+/**
+ * The hosts this project's checks run on (its checkpoint runs and its verify host) that this machine does not declare, in
+ * naima.json or in its private hosts. A checkout that only serves the runs sent to it (a host's) declares none of them, so a
+ * planned check started there could only fail, and would write its failure into that checkout's tracker.
+ */
+export function undeclaredHosts(ctx: Context, places: readonly string[]): string[] {
+  const named = places.filter((x) => x !== "here")
+  if (!named.length) return []
+  let declared: Map<string, unknown>
+  try {
+    declared = projectHosts(ctx.config.plugins["long-work"]?.options ?? {})
+  } catch {
+    return [] // a hosts file that cannot be read is reported where it is read, and starts nothing new here
+  }
+  return named.filter((x) => !declared.has(x))
 }
 
 /** The landings on the tip since a commit (all of them, before any): the commits naima land made, by their subject. */
