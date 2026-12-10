@@ -5,7 +5,7 @@
 import { dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 import { firstParty } from "./builtins.ts"
-import { EXIT_FILE, recordExit, runCli } from "./core/internal.ts"
+import { EXIT_FILE, endNow, recordExit, runCli } from "./core/internal.ts"
 
 /** The Naima that is running: the directory above src/. */
 const programRoot = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -28,3 +28,4 @@ process.exitCode = await runCli(process.argv.slice(2), {
 })
 // The work is done: the launcher ends a process whose exit, from here, does not end (Deno on Windows, at times).
 recordExit(exitFile, Number(process.exitCode))
+if (exitFile) await endNow(Number(process.exitCode))

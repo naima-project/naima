@@ -33,6 +33,23 @@ export function recordExit(file: string | undefined, code: number): void {
   }
 }
 
+/**
+ * End this process now with `code`, once what it wrote to standard output and standard error has been handed over:
+ * the exit is explicit, not left to the runtime's own wind-down, which on Windows at times does not end.
+ */
+export async function endNow(code: number): Promise<never> {
+  for (const stream of [process.stdout, process.stderr]) {
+    await new Promise<void>((done) => {
+      try {
+        stream.write("", () => done())
+      } catch {
+        done()
+      }
+    })
+  }
+  process.exit(code)
+}
+
 /** The code a program recorded in `file`, or null while it has written none. */
 export function recordedExit(file: string): number | null {
   try {

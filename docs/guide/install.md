@@ -130,7 +130,7 @@ comma is refused with one line naming it. `naima docs --write` run through the l
 regenerates its reference with the development build (`deno task docs`).
 
 The launcher waits for the program and exits with its code. On Windows, Deno sometimes keeps a thread busy after the output is complete. If the process is
-still there 10 seconds after the program wrote its code, the launcher ends it and prints
+still there 10 seconds after the program wrote its code, the launcher ends it and returns that code. With `NAIMA_DEBUG=1` it also prints
 `naima: the program had finished, exit code <n>, but its process did not end within 10 s: ended it`.
 
 **What this does not protect.** The permissions stop a bug or a compromised dependency from reaching beyond `naima-tracker/` and `git`. They can't stop a
