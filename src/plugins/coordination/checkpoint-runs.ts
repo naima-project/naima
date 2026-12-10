@@ -5,6 +5,7 @@
 import {
   type CheckpointRecord,
   type CheckpointRun,
+  checkpointRuns,
   type CheckpointRunSpec,
   checkpointTrunkRef,
   type Context,
@@ -86,6 +87,36 @@ async function start(
   return r.code === 0 ? base : { ...base, state: "failed", why: clean(ctx, `could not start: ${lastLine(r.lines)}`) }
 }
 
+/** Start one configured suite: the tip sent to its host first; its record, started or failed at once. */
+async function startSuite(
+  ctx: Context,
+  tip: string,
+  s: CheckpointRunSpec,
+  shared: boolean,
+  send: (ctx: Context, host: string, tip: string) => string | undefined,
+): Promise<CheckpointRun> {
+  if (s.host) {
+    const sent = send(ctx, s.host, tip)
+    if (sent) {
+      return {
+        run: `checkpoint-${tip.slice(0, 12)}-${s.name}`,
+        name: s.name,
+        kind: "suite",
+        what: s.command,
+        host: s.host,
+        state: "failed",
+        why: clean(ctx, sent),
+      }
+    }
+  }
+  return await start(ctx, tip, s.name, "suite", s.command, s.host, [
+    s.host ? hostLine(ctx, s.host, tip, s.command, shared ? { name: s.name } : {}) : lowPriority(s.command),
+  ], {
+    budget: s.budget ?? SUITE.budget,
+    stale: SUITE.stale,
+  })
+}
+
 /**
  * Start every run of a checkpoint on `tip`: each configured suite, then one verification of every property not current.
  * A suite on a host gets the tip sent there first (the host's checkout is moved to it, a plain git push of a ref).
@@ -104,29 +135,21 @@ export async function startRuns(
   for (const s of suites) {
     const shared = s.host !== undefined && hostsUsed.has(s.host)
     if (s.host) hostsUsed.add(s.host)
-    if (s.host) {
-      const sent = send(ctx, s.host, tip)
-      if (sent) {
-        runs.push({
-          run: `checkpoint-${tip.slice(0, 12)}-${s.name}`,
-          name: s.name,
-          kind: "suite",
-          what: s.command,
-          host: s.host,
-          state: "failed",
-          why: clean(ctx, sent),
-        })
-        continue
-      }
+    // A suite that must run alone waits for the other runs on its host, when there are any: settle starts it once they are over.
+    if (s.alone && s.host && (suites.some((o) => o !== s && o.host === s.host) || (opts.metrics && verifyOn === s.host))) {
+      runs.push({
+        run: `checkpoint-${tip.slice(0, 12)}-${s.name}`,
+        name: s.name,
+        kind: "suite",
+        what: s.command,
+        host: s.host,
+        state: "running",
+        waiting: true,
+        why: `waits for the other runs on ${s.host}`,
+      })
+      continue
     }
-    runs.push(
-      await start(ctx, tip, s.name, "suite", s.command, s.host, [
-        s.host ? hostLine(ctx, s.host, tip, s.command, shared ? { name: s.name } : {}) : lowPriority(s.command),
-      ], {
-        budget: s.budget ?? SUITE.budget,
-        stale: SUITE.stale,
-      }),
-    )
+    runs.push(await startSuite(ctx, tip, s, shared, send))
   }
   const stale = opts.verify === false ? [] : await notCurrentProperties(ctx)
   if (stale.length) {
@@ -284,14 +307,18 @@ export function fileBug(ctx: Context, r: CheckpointRun, tip: string): string | u
  * Read every running run of the record, and settle it when none is left: passed when the landing checks and every run
  * passed, else failed; each failed run files or updates a bug. Returns the record as it stands.
  */
-export async function settle(ctx: Context, record: CheckpointRecord): Promise<CheckpointRecord> {
+export async function settle(
+  ctx: Context,
+  record: CheckpointRecord,
+  send: (ctx: Context, host: string, tip: string) => string | undefined = sendTip,
+): Promise<CheckpointRecord> {
   if (!record.pending) return record
   // The check plan may have stopped it meanwhile, and written why: that record stands.
   const current = readCheckpoints(ctx).find((r) => r.id === record.id)
   if (current?.yielded) return current
   const runs: CheckpointRun[] = []
   for (const r of record.runs ?? []) {
-    if (r.state !== "running") {
+    if (r.waiting || r.state !== "running") {
       runs.push(r)
       continue
     }
@@ -299,6 +326,13 @@ export async function settle(ctx: Context, record: CheckpointRecord): Promise<Ch
     // The metrics were measured on the host: the record they made comes back through the run's last lines.
     const why = r.kind === "metrics" && now.state === "passed" ? keepMetricsRecord(ctx, record.tip, tail ?? []) : undefined
     runs.push(why ? { ...r, state: "failed", why } : { ...r, ...now })
+  }
+  // A suite that runs alone starts when no other run on its host is going, read just now.
+  for (const [i, r] of runs.entries()) {
+    if (!r.waiting || runs.some((o) => o !== r && o.host === r.host && o.state === "running" && !o.waiting)) continue
+    const spec = checkpointRuns(ctx).find((x) => x.name === r.name)
+    const { waiting: _waiting, why: _why, ...rest } = r
+    runs[i] = spec ? await startSuite(ctx, record.tip, spec, true, send) : { ...rest, state: "failed", why: `its suite ${r.name} is no longer configured` }
   }
   const open = runs.some((r) => r.state === "running")
   if (open) return updateCheckpoint(ctx, record.id, { runs })

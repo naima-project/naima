@@ -98,6 +98,8 @@ export interface CheckpointRunSpec {
   budget?: string
   /** The paths (prefixes) whose change it can be affected by: a release reruns it only when one changed; none means any change. */
   paths?: string[]
+  /** Starts only when every other run of the checkpoint on its host is over, so it measures on an idle host (a suite that times the UI). */
+  alone?: boolean
 }
 
 /**
@@ -127,6 +129,7 @@ export function checkpointRuns(ctx: Context): CheckpointRunSpec[] {
       ...(o.host ? { host: String(o.host) } : {}),
       ...(o.budget ? { budget: String(o.budget) } : {}),
       ...(paths.length ? { paths } : {}),
+      ...(o.alone === true ? { alone: true } : {}),
     })
   }
   return out
@@ -162,6 +165,8 @@ export interface CheckpointRun {
   bug?: string
   /** The record of the same commit this result was taken from: nothing was run again. */
   reused?: string
+  /** Set while the run has not started: a suite marked `alone` waits until the other runs on its host are over. */
+  waiting?: boolean
 }
 
 /** A landing check's result in a checkpoint: passed or failed, on the record's commit, or taken from an earlier record of it. */
