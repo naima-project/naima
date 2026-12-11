@@ -914,7 +914,9 @@ export async function launch(args: string[], cwd: string, resume?: Omit<UiSwitch
     listen(true)
     const { code, stuck } = await programExit(child, exitFile)
     // A stuck exit that was handled (the work is done, the code is right) is no output of the program: said only when debugging.
-    if (stuck && Deno.env.get("NAIMA_DEBUG") === "1") console.error(`naima: the program had finished, exit code ${code}, but its process did not end within ${EXIT_GRACE_MS / 1000} s: ended it`)
+    if (stuck && Deno.env.get("NAIMA_DEBUG") === "1") {
+      console.error(`naima: the program had finished, exit code ${code}, but its process did not end within ${EXIT_GRACE_MS / 1000} s: ended it`)
+    }
     if (switchFile) {
       const next = code === UI_SWITCH ? switchTarget(readSwitch(switchFile), known ?? []) : null
       try {
