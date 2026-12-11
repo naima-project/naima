@@ -16,8 +16,9 @@
 // says so where a public clone, which has no tracker, can read it.
 
 import { EXPLAINED_DIR } from "./explain.ts"
-import { chmodSync, existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { chmodSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs"
+import { homedir } from "node:os"
+import { dirname, isAbsolute, join, resolve } from "node:path"
 import { posixRelative } from "./config.ts"
 import { gitOrNull, gitReason, mustGit, nativePath, ownIdentity, runGit, toplevel, trunk } from "./git.ts"
 import { DATA_DIR, DATA_FILE, TRACKER_DIR } from "./layout.ts"
@@ -176,13 +177,47 @@ export function writeHooksAttributes(data: string): boolean {
  */
 export const CHAIN_FILE = "chained-hooks-path"
 
-/** The folder the project's own hooks are in, as recorded by `pointHooksPath`; null when none is. */
-export function chainedHooksPath(data: string): string | null {
+/**
+ * The folder the project's own hooks are in, as recorded by `pointHooksPath`; null when none is. Given the project's
+ * `root`, a record that names the data directory's own hooks folder counts as none: chaining it would make every hook
+ * run itself.
+ */
+export function chainedHooksPath(data: string, root?: string): string | null {
+  let chained: string | null
   try {
-    return readFileSync(join(data, HOOKS_DIR, CHAIN_FILE), "utf8").trim() || null
+    chained = readFileSync(join(data, HOOKS_DIR, CHAIN_FILE), "utf8").trim() || null
   } catch {
     return null
   }
+  if (chained && root !== undefined && sameFolder(hooksFolder(root, chained), join(data, HOOKS_DIR))) return null
+  return chained
+}
+
+/** The folder a core.hooksPath setting names, as git reads it: from `root` when relative, `~/` from the home folder; links followed. */
+export function hooksFolder(root: string, set: string): string {
+  const path = set === "~" || set.startsWith("~/") ? join(homedir(), set.slice(1)) : resolve(root, set)
+  return realOf(path)
+}
+
+/** Whether two paths name the same folder, links followed (and case ignored where the file system is Windows'). */
+function sameFolder(a: string, b: string): boolean {
+  const ra = realOf(a).replace(/[\\/]+$/, "")
+  const rb = realOf(b).replace(/[\\/]+$/, "")
+  return process.platform === "win32" ? ra.toLowerCase() === rb.toLowerCase() : ra === rb
+}
+
+/** Whether core.hooksPath `set` names the data directory's own hooks folder, written any way (absolute, relative, `~/`). */
+export const namesOwnHooks = (root: string, data: string, set: string): boolean => sameFolder(hooksFolder(root, set), join(data, HOOKS_DIR))
+
+/**
+ * Remove a chain record that names the data directory's own hooks folder: an older Naima set core.hooksPath to that
+ * folder by absolute path, and a later one recorded it as the folder to chain, so each hook ran itself forever. Given
+ * the project's root; whether one was removed.
+ */
+export function healSelfChain(root: string, data: string): boolean {
+  if (chainedHooksPath(data) === null || chainedHooksPath(data, root) !== null) return false
+  rmSync(join(data, HOOKS_DIR, CHAIN_FILE), { force: true })
+  return true
 }
 
 /**
@@ -195,9 +230,13 @@ export const chainedHookLines = (name: string, stdin: boolean): string[] => [
   `chained="$(cat "$(dirname "$0")/${CHAIN_FILE}" 2>/dev/null)"`,
   'if [ -n "$chained" ]; then',
   '  case "$chained" in /*) ;; *) chained="$(git rev-parse --show-toplevel)/$chained" ;; esac',
-  `  if [ -x "$chained/${name}" ]; then ${stdin ? `printf '%s\\n' "$input" | ` : ""}"$chained/${name}" "$@" || exit $?; fi`,
+  SKIP_OWN_FOLDER,
+  `  if [ -n "$chained" ] && [ -x "$chained/${name}" ]; then ${stdin ? `printf '%s\\n' "$input" | ` : ""}"$chained/${name}" "$@" || exit $?; fi`,
   "fi",
 ]
+
+/** The stub's guard: a chained folder that is the hook's own folder is skipped, or the hook would run itself forever. */
+const SKIP_OWN_FOLDER = '  [ "$(cd "$chained" 2>/dev/null && pwd -P)" != "$(cd "$(dirname "$0")" && pwd -P)" ] || chained='
 
 /**
  * Write the trailer hook into the data directory and point core.hooksPath of
@@ -262,12 +301,26 @@ export function naimaHooks(data: string): string[] {
 export function pointHooksPath(root: string, data: string, opts: { quietWhenSet?: boolean } = {}): string[] {
   const path = `${relativePosix(root, data)}/${HOOKS_DIR}`
   const set = gitOrNull(root, "config", "--get", "core.hooksPath")
-  if (set === path) return []
-  if (gitOrNull(root, "config", "--get", HOOKS_OFF_KEY) === "off") return []
-  if (set && opts.quietWhenSet) return []
+  // A record that chains this same folder, left by beta.6, made every hook run itself: removed on every run, so such a clone heals.
+  const healed = healSelfChain(root, data) ? [`removed ${path}/${CHAIN_FILE}, which named this same folder and made every hook run itself — commit it`] : []
+  if (set === path) return healed
+  if (gitOrNull(root, "config", "--get", HOOKS_OFF_KEY) === "off") return healed
+  // The same folder written another way (an older Naima's absolute path): rewritten as Naima writes it, and nothing chained.
+  if (set && namesOwnHooks(root, data, set)) {
+    const r = runGit(root, ["config", "core.hooksPath", path])
+    return r.ok ? healed : [...healed, `core.hooksPath could not be set to ${path}: ${gitReason(r)}`]
+  }
+  if (set && opts.quietWhenSet) return healed
+  const chain = set ? chainFolder(root, set) : null
+  // The chain file is committed: a folder outside the project, which only an absolute or home path could name, is not recorded.
+  if (set && chain === null) {
+    return [
+      ...healed,
+      `core.hooksPath is ${set}, outside the project: left as it is, since recording it would put a path of this machine in a committed file — the project's hooks are not run here`,
+    ]
+  }
   // Every hook of the clone's own directory keeps running: a stub of each name Naima does not write calls it.
   writeDelegates(data)
-  const chain = set ? chainFolder(root, set) : null
   if (chain !== null && chainedHooksPath(data) !== chain) {
     writeFileAtomic(join(data, HOOKS_DIR, CHAIN_FILE), `${chain}\n`)
   }
@@ -275,6 +328,7 @@ export function pointHooksPath(root: string, data: string, opts: { quietWhenSet?
   if (!r.ok) return [`core.hooksPath could not be set to ${path}: ${gitReason(r)}`]
   const own = naimaHooks(data).filter((n) => !isDelegate(data, n))
   return [
+    ...healed,
     `core.hooksPath ${set ? `was ${set}, and ` : ""}is ${path} now, for this clone and every worktree of it: git runs the project's hooks (${
       own.join(", ") || "none yet"
     }), and every hook of the clone's own${
@@ -283,8 +337,16 @@ export function pointHooksPath(root: string, data: string, opts: { quietWhenSet?
   ]
 }
 
-/** `set` as the chain file records it: from the project's root, as git reads a relative core.hooksPath; `~` is not followed. */
-const chainFolder = (_root: string, set: string): string => set.replace(/\/+$/, "")
+/**
+ * `set` as the committed chain file records it: from the project's root, as git reads a relative core.hooksPath. An
+ * absolute or `~/` setting is recorded from the root when it names a folder inside the project; null when it does not.
+ */
+function chainFolder(root: string, set: string): string | null {
+  const trimmed = set.replace(/[\\/]+$/, "")
+  if (!isAbsolute(trimmed) && trimmed !== "~" && !trimmed.startsWith("~/")) return trimmed
+  const rel = relativePosix(root, hooksFolder(root, trimmed))
+  return rel === ".." || rel.startsWith("../") || isAbsolute(rel) ? null : rel
+}
 
 /** The submodules checked out in `root`, by path from it. */
 export function checkedOutSubmodules(root: string): string[] {
@@ -348,7 +410,8 @@ export const delegateHook = (name: string): string =>
     `chained="$(cat "$(dirname "$0")/${CHAIN_FILE}" 2>/dev/null)"`,
     'if [ -n "$chained" ]; then',
     '  case "$chained" in /*) ;; *) chained="$(git rev-parse --show-toplevel)/$chained" ;; esac',
-    `  chained="$chained/${name}"`,
+    SKIP_OWN_FOLDER,
+    `  [ -z "$chained" ] || chained="$chained/${name}"`,
     '  [ -x "$chained" ] || chained=',
     "fi",
     '[ -n "$own$chained" ] || exit 0',
@@ -374,7 +437,8 @@ const isDelegate = (data: string, name: string): boolean => {
  * reference-transaction hook there is one Naima wrote, not the stub that only delegates to the clone's own.
  */
 export function trunkGuardRuns(root: string, data: string): boolean {
-  if (gitOrNull(root, "config", "--get", "core.hooksPath") !== `${relativePosix(root, data)}/${HOOKS_DIR}`) return false
+  const set = gitOrNull(root, "config", "--get", "core.hooksPath")
+  if (!set || !namesOwnHooks(root, data, set)) return false
   return naimaHooks(data).includes("reference-transaction") && !isDelegate(data, "reference-transaction")
 }
 

@@ -278,6 +278,7 @@ export {
   HOOKS_OFF_KEY,
   installTrailerHooks,
   naimaHooks,
+  namesOwnHooks,
   ORDERED_BY,
   pairedBranch,
   pairTracker,

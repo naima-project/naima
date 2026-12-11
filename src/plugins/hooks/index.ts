@@ -37,6 +37,7 @@ import {
   label,
   linked,
   type Meta,
+  namesOwnHooks,
   parse,
   type Plugin,
   type PluginOptions,
@@ -364,9 +365,11 @@ const hookFile = (ctx: Context): string => join(ctx.trackerRoot, HOOKS_DIR, PRE_
 /** Whether a hook file is there and not the stub that only runs the clone's own hook: what install wrote, or a hand edit of it. */
 const ours = (file: string): boolean => existsSync(file) && !readFileSync(file, "utf8").includes(DELEGATE_MARK)
 const hooksPath = (ctx: Context): string => fromRoot(ctx, join(ctx.trackerRoot, HOOKS_DIR))
+/** core.hooksPath as set, or Naima's own path when the setting names that same folder another way (an older Naima's absolute path). */
 const currentHooksPath = (ctx: Context): string | null => {
   const r = runGit(ctx.root, ["config", "--get", "core.hooksPath"])
-  return r.ok && r.out.trim() ? r.out.trim() : null
+  const set = r.ok && r.out.trim() ? r.out.trim() : null
+  return set && namesOwnHooks(ctx.root, ctx.trackerRoot, set) ? hooksPath(ctx) : set
 }
 
 function install(ctx: Context, opts: HooksOptions, force: boolean): number {
@@ -400,7 +403,7 @@ function uninstall(ctx: Context): number {
     return 0
   }
   // The folder the project's own hooks were in when Naima's was set: given back, so that none stops running.
-  const chained = chainedHooksPath(ctx.trackerRoot)
+  const chained = chainedHooksPath(ctx.trackerRoot, ctx.root)
   const r = chained ? runGit(ctx.root, ["config", "core.hooksPath", chained]) : runGit(ctx.root, ["config", "--unset", "core.hooksPath"])
   if (!r.ok) throw new Error(`git config core.hooksPath: ${gitReason(r)}`)
   // Remembered for this clone, so that a launched run does not point it back.
