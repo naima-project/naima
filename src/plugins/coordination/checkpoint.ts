@@ -90,24 +90,33 @@ const WAIT_SLICE = "1m"
 const WAIT_ALL_MS = 6 * 3_600_000
 
 /**
- * Wait for every run of the record that is still going, then settle it. The runs are read again every slice, so that a
+ * Wait for every run of the record that has started and is still going, then settle it, which starts an alone suite once its
+ * host is free; the wait goes on on that suite, until the record is settled. The runs are read again every slice, so that a
  * run silent past its window (settle fails it) ends the checkpoint's wait for it at once, and not after the runs
  * waited on before it.
  */
-async function waitFor(ctx: Context, id: string): Promise<CheckpointRecord> {
+export async function waitFor(
+  ctx: Context,
+  id: string,
+  send?: (ctx: Context, host: string, tip: string) => string | undefined,
+): Promise<CheckpointRecord> {
   const wait = ctx.registry.commands.get("wait")
   let record = readCheckpoints(ctx).find((r) => r.id === id)!
   const until = Date.now() + WAIT_ALL_MS
   while (record.pending && wait && Date.now() < until) {
     const began = Date.now()
-    for (const r of (record.runs ?? []).filter((r) => r.state === "running")) {
+    const notStarted = (record.runs ?? []).filter((r) => r.waiting).length
+    // A suite marked alone that has not started is not a run to wait on (naima wait has none by that name): settle starts it once its host is free.
+    for (const r of (record.runs ?? []).filter((r) => r.state === "running" && !r.waiting)) {
       await wait.run([r.run, "--timeout", WAIT_SLICE, "--tail", "1"], contextIn(ctx, ctx.root, { out: () => {}, err: () => {}, now: ctx.now }))
     }
-    record = await settle(ctx, record)
+    record = await settle(ctx, record, send)
     // A wait that returned at once with the runs still going cannot wait for them: leave the record as it stands.
-    if (record.pending && Date.now() - began < 1000) break
+    // A suite that has just started is a run to wait on in the next round, however fast this one was.
+    const started = notStarted > (record.runs ?? []).filter((r) => r.waiting).length
+    if (record.pending && !started && Date.now() - began < 1000) break
   }
-  return record.pending ? await settle(ctx, record) : record
+  return record.pending ? await settle(ctx, record, send) : record
 }
 
 /**
