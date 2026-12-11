@@ -23,6 +23,15 @@ export const EXIT_FILE = "NAIMA_EXIT_FILE"
 /** How long a program that has written its exit code is given to end before the launcher ends it. */
 export const EXIT_GRACE_MS = 10_000
 
+/**
+ * The grace for a program started with `env`. While coverage is being collected (Deno's DENO_COVERAGE_DIR, Node's
+ * NODE_V8_COVERAGE) the runtime writes its coverage record as the process ends, which on a loaded machine takes longer
+ * than the grace; ending it then leaves an empty or partial record, so it is never ended for being slow: no limit.
+ */
+export function exitGrace(env: Record<string, string | undefined> = process.env): number {
+  return env["DENO_COVERAGE_DIR"] || env["NODE_V8_COVERAGE"] ? Infinity : EXIT_GRACE_MS
+}
+
 /** Record `code` where the launcher named (EXIT_FILE), when it named a file: never fails the run. */
 export function recordExit(file: string | undefined, code: number): void {
   if (!file) return
@@ -68,7 +77,7 @@ export function recordedExit(file: string): number | null {
 export async function programExit(
   child: { status: Promise<{ code: number }>; kill(signal?: "SIGKILL"): void },
   file: string | null,
-  graceMs = EXIT_GRACE_MS,
+  graceMs = exitGrace(),
   pollMs = 250,
 ): Promise<{ code: number; stuck: boolean }> {
   if (!file) return { code: (await child.status).code, stuck: false }
