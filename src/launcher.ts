@@ -760,6 +760,10 @@ export function worktreeData(cwd: string, own: string): string | undefined {
  * token of the run before, handed to this one alone (core/projects.ts, UI_SWITCH).
  */
 export async function launch(args: string[], cwd: string, resume?: Omit<UiSwitch, "root">): Promise<number> {
+  // A launcher variable that is blank is unset: a cmd line whose quotes a launcher dropped left NAIMA_DATA as one space.
+  for (const k of ["NAIMA_DATA", "NAIMA_LAUNCHED", "NAIMA_LAUNCHER_SET", "NAIMA_TICK_DIR"]) {
+    if ((Deno.env.get(k) ?? "x").trim() === "") Deno.env.delete(k)
+  }
   let parsed: ReturnType<typeof globalOptions>
   try {
     parsed = globalOptions(args)

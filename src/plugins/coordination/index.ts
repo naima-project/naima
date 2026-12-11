@@ -1693,7 +1693,7 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
       {
         name: "checkpointRuns",
         says:
-          'the commands a checkpoint runs in the background through naima run, such as the project\'s suite: a list of commands, or of { "command": "...", "host": "<declared host>", "name": "...", "budget": "2h", "paths": ["src/"] } (a command with a host runs in that host\'s checkout, moved to the checkpoint\'s tip first; every one runs at low priority, under nice where the shell has it; paths are what it can be affected by, so that a release check reruns it only when one changed); naima checkpoint --status reads them, and a failing one blocks the gate and files or updates a bug; a result of the same commit is reused, never run again',
+          'the commands a checkpoint runs in the background through naima run, such as the project\'s suite: a list of commands, or of { "command": "...", "host": "<declared host>", "name": "...", "budget": "2h", "paths": ["src/"], "alone": true } (a command with a host runs in that host\'s checkout, moved to the checkpoint\'s tip first; every one runs at low priority, under nice where the shell has it; paths are what it can be affected by, so that a release check reruns it only when one changed); naima checkpoint --status reads them, and a failing one blocks the gate and files or updates a bug; alone starts the suite only when every other run on its host is over, so that a suite that times the UI measures on an idle host; a result of the same commit is reused, never run again',
         default: "[]",
       },
       {
