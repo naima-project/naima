@@ -5,7 +5,7 @@
 // supervisor's heartbeat, never from a search of the process table.
 // Shared by the commands and the supervisor; of the core, only the API.
 
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from "node:fs"
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 import { estimate, type ProgressEstimate, type ProgressSample, readProgressLine, showDuration, stageTotal } from "../../core/api.ts"
 
@@ -196,7 +196,23 @@ export function ensureRunsDir(tracker: string): string {
 export function writeJsonAtomic(file: string, value: unknown): void {
   const tmp = `${file}.${process.pid}.tmp`
   writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n")
-  renameSync(tmp, file)
+  // On Windows a rename over a file another process is reading at that moment is refused (EPERM, EACCES, EBUSY), as often as
+  // every other try while a reader polls: the supervisor rewrites its status each beat and a waiting `naima run` polls it. Retried
+  // for a few seconds; one that still fails is thrown, with the temporary file removed.
+  const until = Date.now() + 5_000
+  for (let wait = 1;; wait = Math.min(wait * 2, 50)) {
+    try {
+      renameSync(tmp, file)
+      return
+    } catch (e) {
+      const code = (e as { code?: string }).code
+      if (process.platform !== "win32" || (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY") || Date.now() > until) {
+        rmSync(tmp, { force: true })
+        throw e
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait)
+    }
+  }
 }
 
 const readJson = <T>(file: string): T | null => {
