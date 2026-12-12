@@ -41,6 +41,7 @@ import {
   rendered,
   RETIRED,
   runChecks,
+  runGit,
   setFields,
   setFieldValue,
   str,
@@ -390,11 +391,28 @@ const humanSaysWhy: Check = {
 const commitsAreReal: Check = {
   name: "commits-are-real",
   says: "every hash an item's commits field names is a commit git has; one of another repository, <repository>@<hash>, is checked by closed-names-its-commits",
-  run: (ctx) =>
-    ctx.repo.items.flatMap((i): Finding[] => {
-      const bad = (fieldValue(i, COMMITS) ?? []).filter((h) => h !== LEGACY_COMMIT && !parseForeign(h) && !commitExists(ctx.root, h))
+  run: (ctx) => {
+    const named = ctx.repo.items.map((i) => ({ i, hashes: (fieldValue(i, COMMITS) ?? []).filter((h) => h !== LEGACY_COMMIT && !parseForeign(h)) }))
+    const exist = commitsExist(ctx.root, named.flatMap((n) => n.hashes))
+    return named.flatMap(({ i, hashes }): Finding[] => {
+      const bad = hashes.filter((h) => !exist.get(h))
       return bad.length ? [{ level: "problem", message: `${label(i)}: commits names ${bad.join(", ")}, which git does not have`, item: i }] : []
-    }),
+    })
+  },
+}
+
+/** Which of the named hashes are commits git has, through one `git cat-file --batch-check` instead of a process each. */
+function commitsExist(root: string, hashes: string[]): Map<string, boolean> {
+  const unique = [...new Set(hashes)]
+  const found = new Map<string, boolean>()
+  const plain = unique.filter((h) => /^[^\s]+$/.test(h))
+  for (const h of unique) if (!plain.includes(h)) found.set(h, false)
+  if (!plain.length) return found
+  const r = runGit(root, ["cat-file", "--batch-check=%(objectname)"], { input: plain.map((h) => `${h}^{commit}`).join("\n") + "\n" })
+  const lines = r.ok ? r.out.split("\n") : null
+  // If git could not answer the batch, each hash is asked on its own as before.
+  plain.forEach((h, n) => found.set(h, lines ? /^[0-9a-f]{40,64}$/.test(lines[n]?.trim() ?? "") : commitExists(root, h)))
+  return found
 }
 
 /** A test that verifies a bug, open or archived: it proves the fix only if it was seen failing first. */

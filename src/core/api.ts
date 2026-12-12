@@ -246,6 +246,7 @@ export {
   textsAt,
   toplevel,
   trunk,
+  withTextsAt,
   type Worktree,
   worktrees,
 } from "./git.ts"

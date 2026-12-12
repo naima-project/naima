@@ -81,6 +81,7 @@ import {
   usageError,
   WAIVERS,
   windowsArg,
+  withTextsAt,
   worktrees,
 } from "../../core/api.ts"
 import { changeNoteTrailers, NO_CHANGE_NOTE } from "./changes.ts"
@@ -2005,6 +2006,45 @@ function treesOf(root: string, commits: string[]): Map<string, string> {
   return new Map(commits.map((c, i) => [c, lines[i]?.trim() ?? ""]))
 }
 
+/** While the trunk is read: the lines each direct commit deleted from each file it changed, by commit and path, from one `git log --numstat`. */
+let trunkDeleted: Map<string, Map<string, string>> | null = null
+
+/** While the trunk is read: the files a merge on the first-parent line changed against its first parent, from one `git log -m`, read when first asked. */
+let trunkMerged: ((sha: string) => string[] | undefined) | null = null
+
+/** The files each merge on the trunk's first-parent line after `from` changed against its first parent, in one `git log --first-parent -m`. */
+function mergedFiles(root: string, main: string, from: string): Map<string, string[]> {
+  const out =
+    gitOrNull(root, "log", "--first-parent", "-m", "--merges", "--no-renames", "--name-only", "-z", "--format=%x1e%H", `${from}..refs/heads/${main}`) ?? ""
+  const merges = new Map<string, string[]>()
+  for (const record of out.split("\x1e").filter(Boolean)) {
+    const [head = "", ...rest] = record.split("\0")
+    // With -z the hash is ended by a newline or by the first NUL: what follows the newline, if any, is the first file's name.
+    const names = [head.includes("\n") ? head.slice(head.indexOf("\n") + 1) : "", ...rest].map((t) => t.replace(/^\n/, "")).filter(Boolean)
+    merges.set(head.split("\n")[0]?.trim() ?? "", names)
+  }
+  return merges
+}
+
+/** The lines each commit made on the trunk after `from`, merges left out, deleted from each file, in one `git log --numstat`. */
+function directDeleted(root: string, main: string, from: string): Map<string, Map<string, string>> {
+  const out = gitOrNull(root, "log", "--first-parent", "--no-merges", "--no-renames", "--numstat", "-z", "--format=%x1e%H", `${from}..refs/heads/${main}`) ?? ""
+  const commits = new Map<string, Map<string, string>>()
+  for (const record of out.split("\x1e").filter(Boolean)) {
+    const [head = "", ...rest] = record.split("\0")
+    // The first token holds the hash, a newline and the first file's counts; the others hold one file's counts each.
+    const lines = [head.includes("\n") ? head.slice(head.indexOf("\n") + 1) : "", ...rest].map((t) => t.replace(/^\n/, "")).filter((t) => t.includes("\t"))
+    commits.set(
+      head.split("\n")[0]?.trim() ?? "",
+      new Map(lines.map((l) => {
+        const [, deleted = "", ...path] = l.split("\t")
+        return [path.join("\t"), deleted] as const
+      })),
+    )
+  }
+  return commits
+}
+
 /** Each commit made on the trunk after `from`, merges left out, with the status and path of every file it changed, in one `git log`. */
 function directChanges(root: string, main: string, from: string): Map<string, { status: string; path: string }[]> {
   const out =
@@ -2046,6 +2086,8 @@ export function onlyAddsTrackerData(ctx: Context, sha: string, files: { status: 
     readmes.push(path)
   }
   if (!readmes.length) return true
+  const known = trunkDeleted?.get(sha)
+  if (known) return readmes.every((path) => known.get(path) === "0")
   const r = runGit(ctx.trackerGit, ["diff", "--numstat", "-z", `${sha}^`, sha, "--", ...readmes])
   if (!r.ok) return false
   const counts = r.out.split("\0").filter((l) => l.trim()).map((l) => l.replace(/^\n/, "").split("\t"))
@@ -2109,9 +2151,9 @@ function onlyFilledChanged(ctx: Context, sha: string, path: string): boolean {
 
 /** The JSON object at `path` in revision `rev` of the tracker, or null. */
 function readJsonAt(ctx: Context, rev: string, path: string): Record<string, unknown> | null {
-  const r = runGit(ctx.trackerGit, ["show", `${rev}:${path}`])
+  const text = textsAt(ctx.trackerGit, [`${rev}:${path}`])[0]
   try {
-    return r.ok ? (JSON.parse(r.out) as Record<string, unknown>) : null
+    return text != null ? (JSON.parse(text) as Record<string, unknown>) : null
   } catch {
     return null
   }
@@ -2120,9 +2162,9 @@ function readJsonAt(ctx: Context, rev: string, path: string): Record<string, unk
 /** Whether the commit changed nothing in the item file at `path` but its status. */
 function onlyStatusChanged(ctx: Context, sha: string, path: string): boolean {
   const read = (rev: string): Record<string, unknown> | null => {
-    const r = runGit(ctx.trackerGit, ["show", `${rev}:${path}`])
+    const text = textsAt(ctx.trackerGit, [`${rev}:${path}`])[0]
     try {
-      return r.ok ? (JSON.parse(r.out) as Record<string, unknown>) : null
+      return text != null ? (JSON.parse(text) as Record<string, unknown>) : null
     } catch {
       return null
     }
@@ -2152,16 +2194,50 @@ function closedItem(ctx: Context, value: string) {
 const byHand = (main: string, c: FirstParent): string =>
   `${main} took ${c.sha.slice(0, 12)} "${c.subject}" by hand, past the trunk guard, with the reason: ${c.reason}`
 
+/**
+ * Whether a commit is an ancestor of another (or the same), answered from one `git rev-list --parents` of the trunk
+ * read the first time it is asked, not from one `git merge-base --is-ancestor` process per merge. A commit the
+ * trunk does not reach is asked of git itself.
+ */
+function ancestry(repo: string, main: string): (ancestor: string, of: string) => boolean {
+  let parents: Map<string, string[]> | null = null
+  return (ancestor, of) => {
+    if (ancestor === of) return true
+    if (!parents) {
+      parents = new Map()
+      const out = gitOrNull(repo, "rev-list", "--parents", `refs/heads/${main}`) ?? ""
+      for (const line of out.split("\n")) {
+        const [sha, ...ps] = line.trim().split(" ")
+        if (sha) parents.set(sha, ps)
+      }
+    }
+    if (!parents.has(ancestor) || !parents.has(of)) return runGit(repo, ["merge-base", "--is-ancestor", ancestor, of]).ok
+    const seen = new Set([of])
+    const todo = [of]
+    for (let sha = todo.pop(); sha !== undefined; sha = todo.pop()) {
+      for (const p of parents.get(sha) ?? []) {
+        if (p === ancestor) return true
+        if (!seen.has(p)) {
+          seen.add(p)
+          todo.push(p)
+        }
+      }
+    }
+    return false
+  }
+}
+
 /** Why a first-parent commit is not a marker; empty when it is one. */
-function notAMarker(ctx: Context, c: FirstParent, trees: Map<string, string>): string[] {
+function notAMarker(ctx: Context, c: FirstParent, trees: Map<string, string>, contains: (a: string, b: string) => boolean): string[] {
   if (c.parents.length !== 2) return []
   const [first = "", second = ""] = c.parents
   const why: string[] = []
-  if (!runGit(ctx.trackerGit, ["merge-base", "--is-ancestor", first, second]).ok) why.push("a merge not up to date: the branch did not contain the trunk")
+  if (!contains(first, second)) why.push("a merge not up to date: the branch did not contain the trunk")
   if (trees.get(second) !== c.tree) why.push("its tree is not the branch tip's")
   if (c.trackerOnly) {
     // A tracker-only marker may close nothing; what it changed must be tracker data, read from the merge itself.
-    const changed = (gitOrNull(ctx.trackerGit, "diff", "--name-only", "--no-renames", "-z", first, c.sha) ?? "").split("\0").filter(Boolean)
+    const changed = trunkMerged?.(c.sha) ??
+      (gitOrNull(ctx.trackerGit, "diff", "--name-only", "--no-renames", "-z", first, c.sha) ?? "").split("\0").filter(Boolean)
     const outside = outsideTracker(ctx, changed)
     if (outside.length) why.push(`its ${TRACKER_ONLY}: trailer says it changes only tracker data, yet it changes ${outside.slice(0, 3).join(", ")}`)
   } else if (!c.closes.length && !c.meets.length) why.push(`it has no ${CLOSES}: trailer naming the item it closes`)
@@ -2249,9 +2325,10 @@ function trunkFindings(ctx: Context, guarded: Guarded | null): Finding[] {
     const line = firstParentLine(repo, main)
     const merges = line.filter((c) => c.parents.length === 2)
     const trees = treesOf(repo, merges.map((c) => c.parents[1] ?? ""))
+    const contains = ancestry(repo, main)
     const firstMarker = line.findIndex((c) =>
       c.parents.length === 2 && (c.closes.length > 0 || !!c.trackerOnly || c.meets.length > 0) && trees.get(c.parents[1] ?? "") === c.tree &&
-      runGit(repo, ["merge-base", "--is-ancestor", c.parents[0] ?? "", c.parents[1] ?? ""]).ok
+      contains(c.parents[0] ?? "", c.parents[1] ?? "")
     )
     // From the first marker, or from the commit that put the guard on the trunk when that is earlier.
     const guardStart = guarded ? guarded.from(ctx, repo, line) : -1
@@ -2260,6 +2337,40 @@ function trunkFindings(ctx: Context, guarded: Guarded | null): Finding[] {
     const start = [firstMarker, guardStart, firstCli].filter((i) => i !== -1).reduce((a, b) => Math.min(a, b), Infinity)
     if (start === Infinity) return []
     const direct = directChanges(repo, main, line[start]?.sha ?? "")
+    // What the loop below reads of each commit made on the trunk is read here, in a fixed number of git processes.
+    const data = ctx.trackerPrefix ? `${ctx.trackerPrefix}/` : ""
+    const wanted = [...direct].flatMap(([sha, files]) =>
+      files.filter((f) => f.status === "M" && (f.path.endsWith(`/${META}`) || f.path === `${data}${DATA_FILE}`)).flatMap((
+        f,
+      ) => [`${sha}^:${f.path}`, `${sha}:${f.path}`])
+    )
+    return withTextsAt(repo, wanted, () => {
+      const from = line[start]?.sha ?? ""
+      trunkDeleted = directDeleted(repo, main, from)
+      let merged: Map<string, string[]> | null = null
+      trunkMerged = (sha) => (merged ??= mergedFiles(repo, main, from)).get(sha)
+      try {
+        return trunkLoop(ctx, guarded, main, line, start, direct, trees, contains, firstCli)
+      } finally {
+        trunkDeleted = null
+        trunkMerged = null
+      }
+    })
+  }
+}
+
+function trunkLoop(
+  ctx: Context,
+  guarded: Guarded | null,
+  main: string,
+  line: readonly FirstParent[],
+  start: number,
+  direct: Map<string, { status: string; path: string }[]>,
+  trees: Map<string, string>,
+  contains: (a: string, b: string) => boolean,
+  firstCli: number,
+): Finding[] {
+  {
     const waive = (sha: string) => `, or accept it once: naima waive landings-are-markers ${sha} --reason "<why>" --as <who>`
     const out: Finding[] = []
     /** A tracker marker of a branch that changed no tracker file: one parent, no change, Closes: and Code: trailers. */
@@ -2299,7 +2410,7 @@ function trunkFindings(ctx: Context, guarded: Guarded | null): Finding[] {
         })
         continue
       }
-      const why = notAMarker(ctx, c, trees)
+      const why = notAMarker(ctx, c, trees, contains)
       if (why.length && c.reason) out.push({ level: "note", subject: c.sha, message: byHand(main, c) + waive(c.sha) })
       else if (why.length) {
         out.push({

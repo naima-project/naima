@@ -62,6 +62,7 @@ import {
   SIBLING_FILE,
   str,
   type SummarySection,
+  textsAt,
   TRACKER_DIR,
   TRACKER_TRAILER,
   trunk,
@@ -532,9 +533,9 @@ export function setsOptions(ctx: Context, sha: string, files: { status: string; 
   const cli = (gitOrNull(ctx.trackerGit, "log", "-1", `--format=%(trailers:key=${CLI_TRAILER},valueonly)`, sha) ?? "").trim()
   if (cli !== "plugin") return false
   const read = (rev: string): Record<string, unknown> | null => {
-    const r = runGit(ctx.trackerGit, ["show", `${rev}:${config}`])
+    const text = textsAt(ctx.trackerGit, [`${rev}:${config}`])[0]
     try {
-      const v: unknown = r.ok ? JSON.parse(r.out) : null
+      const v: unknown = text != null ? JSON.parse(text) : null
       return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null
     } catch {
       return null
@@ -576,9 +577,9 @@ export function switchesGuard(ctx: Context, sha: string, files: { status: string
   const hooks = [GUARD_HOOK, PUSH_HOOK].map((h) => `${data}${HOOKS_DIR}/${h}`)
   if (!files.every((f) => f.path === config || hooks.includes(f.path))) return false
   const read = (rev: string): Record<string, unknown> | null => {
-    const r = runGit(ctx.trackerGit, ["show", `${rev}:${config}`])
+    const text = textsAt(ctx.trackerGit, [`${rev}:${config}`])[0]
     try {
-      return r.ok ? (JSON.parse(r.out) as Record<string, unknown>) : null
+      return text != null ? (JSON.parse(text) as Record<string, unknown>) : null
     } catch {
       return null
     }

@@ -901,5 +901,31 @@ export function stagedChanges(root: string): StagedChange[] {
  * git has no such file. One process for any number of them.
  */
 export function textsAt(root: string, names: string[]): (string | null)[] {
-  return objects(root, names).map((o) => (o?.type === "blob" ? o.data.toString("utf8") : null))
+  const kept = prefetched?.root === root ? prefetched.texts : null
+  const missing = kept ? names.filter((n) => !kept.has(n)) : names
+  const fetched = missing.length ? readTexts(root, missing) : []
+  const read = new Map(missing.map((n, i) => [n, fetched[i] ?? null] as const))
+  return names.map((n) => (kept?.has(n) ? kept.get(n)! : read.get(n) ?? null))
+}
+
+const readTexts = (root: string, names: string[]): (string | null)[] => objects(root, names).map((o) => (o?.type === "blob" ? o.data.toString("utf8") : null))
+
+let prefetched: { root: string; texts: Map<string, string | null> } | null = null
+
+/**
+ * Runs `work` with the text of every file `rev:path` in `names` already read, through one process: `textsAt` answers
+ * those from memory, and any other name from git as before. Only for names that stay what they are, a commit's files.
+ */
+export function withTextsAt<T>(root: string, names: string[], work: () => T): T {
+  const before = prefetched
+  const texts = new Map<string, string | null>()
+  const unique = [...new Set(names)]
+  const read = readTexts(root, unique)
+  unique.forEach((n, i) => texts.set(n, read[i] ?? null))
+  prefetched = { root, texts }
+  try {
+    return work()
+  } finally {
+    prefetched = before
+  }
 }
