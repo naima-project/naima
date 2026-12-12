@@ -323,7 +323,10 @@ export async function supervise(dir: string, graceMs: number = DEFAULTS.graceMs)
       patch.sizeBytes = size
       patch.peakBytes = Math.max(status.peakBytes ?? 0, size)
     }
-    write(patch)
+    // A beat that could not be written is the next beat's to write: it never ends the supervisor, which would leave the run unsupervised.
+    try {
+      write(patch)
+    } catch { /* the next beat writes it */ }
     if (below && !reason && Date.now() - seenAt >= SEEN_EVERY_MS) {
       below.see()
       seenAt = Date.now()
