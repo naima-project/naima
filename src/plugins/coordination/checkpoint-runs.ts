@@ -67,7 +67,10 @@ async function ask(ctx: Context, command: string, args: string[]): Promise<{ cod
   }
 }
 
-const lastLine = (lines: string[]): string => lines.filter(Boolean).pop() ?? "nothing said"
+/** The last line of a log that says something of the run: not blank, and not a NAIMA-MESSAGE notice the program printed. */
+const saying = (lines: readonly string[]): string | undefined => lines.filter((l) => l.trim() && !l.startsWith("NAIMA-MESSAGE ")).pop()
+
+const lastLine = (lines: string[]): string => saying(lines) ?? "nothing said"
 
 /** Start one run through `naima run`; its record, started or failed at once. */
 async function start(
@@ -255,7 +258,7 @@ async function state(ctx: Context, run: string): Promise<{ state: CheckpointRun[
   } catch {
     return { state: "failed", why: `its run could not be read: ${lastLine(r.lines)}` }
   }
-  const last = (v.tail ?? []).filter(Boolean).pop()
+  const last = saying(v.tail ?? [])
   // A run silent past its --stale window is dead for the checkpoint: it fails at once, and says what it was last doing,
   // instead of the checkpoint waiting out the run's whole time budget. The run itself is left for naima run stop.
   if (!v.over && v.state === "stuck") {
