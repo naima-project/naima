@@ -194,6 +194,9 @@ const json = (v: unknown): Json => JSON.parse(JSON.stringify(v ?? null)) as Json
  */
 export const SHARE_MS = 10_000
 
+/** How long the items one live view read are given to the next live view as they are, instead of being read again. */
+export const REPO_FRESH_MS = 1000
+
 /** Naima's bridge commands on the project `ctx` is about. */
 export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
   // The bridge lives as long as the page: a read never waits on a host over ssh (bugs/failed-tests-cold-load-waits-hosts-over).
@@ -201,6 +204,8 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
   const atCache = new AtCache()
   let runs = 0
   let mapReads = 0
+  // When the live context's items were last asked to be read again (-Infinity: the next live view reads them).
+  let repoReadAt = -Infinity
   // The live reads under way or answered, by what they read: one answer for every ask until it is SHARE_MS old, the
   // project changes (the changes feed saw it) or an action runs; a read that fails is not kept.
   const shared = new Map<string, { at: number; answer: Promise<unknown> }>()
@@ -392,6 +397,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     }
     if (changed.size) rememberTrunkWrite(ctx.root, ctx.trackerRoot, on.data, [...changed])
     shared.clear()
+    repoReadAt = -Infinity
     stamped = null
     const c: Change = { kinds: ["items"], head: headCommit(ctx.root) || null, at: ctx.now().toISOString() }
     for (const l of listeners) l(c)
@@ -400,7 +406,13 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
   /** The context of the moment `at` names, the live one, read again, when absent. */
   const momentOf = (at: string | null): Context => {
     if (at === null) {
-      ctx.reload()
+      // The items are read again for each live view, but reads asked within REPO_FRESH_MS of one that read them share it: a screen
+      // opening asks several views at once, and each reading the tracker's thousands of files again cost it a third of its time on Windows.
+      const now = performance.now()
+      if (now - repoReadAt >= REPO_FRESH_MS) {
+        ctx.reload()
+        repoReadAt = now
+      }
       return ctx
     }
     return atCache.get(ctx, commitOf(ctx, at))
@@ -764,6 +776,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     },
     action: async (args) => {
       shared.clear()
+      repoReadAt = -Infinity
       stamped = null
       const argv = actionArgv(String(args["name"]), args["args"] ?? [])
       if (typeof argv === "string") throw new Error(argv)
@@ -921,6 +934,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       if (revalidating.size) announce([])
       const watch = watchProject(ctx, (c) => {
         shared.clear()
+        repoReadAt = -Infinity
         stamped = null
         emit(json(c))
       }, opts.watch ?? {})

@@ -45,13 +45,22 @@ export function loadRepo(
       const where = `${type.dir}/${slug}`
       const path = join(dir, META)
       const known = preread?.get(path)
-      if (known === undefined && !existsSync(path)) {
-        unreadable.push({ level: "problem", message: `${where}: no ${META}` })
-        continue
-      }
       let meta: unknown
       try {
-        meta = JSON.parse(known ?? readFileSync(path, "utf8"))
+        // One read, not a look then a read: on Windows each call into the file system costs, and a tracker has thousands of items.
+        let text = known
+        if (text === undefined) {
+          try {
+            text = readFileSync(path, "utf8")
+          } catch (e) {
+            if ((e as { code?: unknown }).code === "ENOENT" || !existsSync(path)) {
+              unreadable.push({ level: "problem", message: `${where}: no ${META}` })
+              continue
+            }
+            throw e
+          }
+        }
+        meta = JSON.parse(text)
         if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error("not an object")
       } catch (e) {
         unreadable.push({ level: "problem", message: `${where}: ${META} is not a JSON object (${message(e)})` })

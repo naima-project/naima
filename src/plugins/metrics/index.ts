@@ -1195,10 +1195,16 @@ export function timelineOf(ctx: Context, metrics: MetricDef[], at?: string): Tim
 
 /** The trunk's commits, oldest first, and how any commit is placed on it: what every value-against-time graph's x axis counts. */
 function trunkOf(ctx: Context) {
-  const trunk = lines(git(ctx, "log", "--first-parent", "--reverse", "--format=%H %cI", "HEAD")).map((l) => {
-    const [commit = "", date = ""] = l.split(" ")
-    return { commit, date, t: Date.parse(date) }
+  // One git log for both: every reachable commit with its parents, newest first; the trunk is the chain of first parents from the
+  // newest (what `--first-parent` walks), a process the less, which on Windows costs some 35 ms or more.
+  const all = lines(git(ctx, "log", "--format=%H %cI %P", "HEAD")).map((l) => {
+    const [commit = "", date = "", first = ""] = l.split(" ")
+    return { commit, date, first }
   })
+  const byCommit = new Map(all.map((c) => [c.commit, c]))
+  const chain: { commit: string; date: string; t: number }[] = []
+  for (let c = all[0]; c; c = c.first ? byCommit.get(c.first) : undefined) chain.push({ commit: c.commit, date: c.date, t: Date.parse(c.date) })
+  const trunk = chain.reverse()
   const index = new Map(trunk.map((c, i) => [c.commit, i]))
   // The last trunk commit at or before a time: where a commit off the trunk stands.
   const posAt = (t: number): number => {
@@ -1210,12 +1216,7 @@ function trunkOf(ctx: Context) {
     }
     return r
   }
-  const reach = new Map(
-    lines(git(ctx, "log", "--format=%H %cI", "HEAD")).map((l) => {
-      const [commit = "", date = ""] = l.split(" ")
-      return [commit, date] as const
-    }),
-  )
+  const reach = new Map(all.map((c) => [c.commit, c.date] as const))
   const place = (commit: string, date: string): Placed => ({ commit, date, pos: index.get(commit) ?? posAt(Date.parse(date)) })
   const days: [number, string][] = []
   trunk.forEach((c, i) => {
