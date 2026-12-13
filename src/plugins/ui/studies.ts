@@ -5,7 +5,7 @@
 // files, the specification they are checked on, and the commands that build the study and run its program.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
-import { dirname, isAbsolute, join, relative, resolve } from "node:path"
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { gitPath, projectFiles } from "../../core/api.ts"
 import { defaultStudies, firstGroup, instanceSizes, typescriptOf } from "./models.ts"
 
@@ -234,6 +234,10 @@ function studyOf(root: string, file: string, text: string): Study | null {
           const group = firstGroup(toml)
           const inst = group?.instance ? read(join(dir, "model", "instances", `${group.instance}.mcrl2`)) : null
           if (inst) study.sizes = instanceSizes(inst)
+        } else if (isWhole(text)) {
+          // A whole specification with no stepper of its own is stepped on its space, explored by mCRL2, as a plain
+          // model is; its block still gives its words, its build and its sources.
+          study.system = basename(file)
         } else study.problems.push("no stepper is declared")
       }
       continue
@@ -439,6 +443,9 @@ export function applyWords(study: Study, root: string, block: Record<string, str
 }
 
 /** A well-formed block with no stepper: it words the default study of the model it names or sits in, and declares none. */
+/** Whether an mCRL2 text is a whole specification: it has an `init`. */
+export const isWhole = (text: string): boolean => text.split(/\r?\n/).some((l) => /^\s*init\b/.test(l.replace(/%.*$/, "")))
+
 export function wordsOnly(_file: string, text: string): boolean {
   const block = blockValues(text)
   if (block === null || block["stepper"] !== undefined) return false

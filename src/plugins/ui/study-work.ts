@@ -90,7 +90,8 @@ export function studyFiles(root: string, study: Study): string[] {
         continue
       }
       if (st.isDirectory()) {
-        if (!SKIPPED.has(name) && depth < 4) walk(full, depth + 1)
+        // A subfolder that declares a study of its own holds that study's files, not this one's.
+        if (!SKIPPED.has(name) && depth < 4 && !declaresStudy(full)) walk(full, depth + 1)
       } else if (EDITED.has(extname(name)) && !LOCKS.has(name) && st.size <= MAX_BYTES && !isGenerated(full)) {
         out.push(slash(relative(folder, full)))
       }
@@ -104,6 +105,15 @@ export function studyFiles(root: string, study: Study): string[] {
     } catch { /* a source not there: nothing to edit */ }
   }
   return out.sort((a, b) => rank(a, study, folder, root) - rank(b, study, folder, root) || a.localeCompare(b))
+}
+
+/** Whether a folder holds a model with a `%@ui` block of its own, that is, a study apart. */
+function declaresStudy(dir: string): boolean {
+  try {
+    return readdirSync(dir).some((n) => n.toLowerCase().endsWith(".mcrl2") && /^%@ui\s+begin\s*$/m.test(readFileSync(join(dir, n), "utf8")))
+  } catch {
+    return false
+  }
 }
 
 /** The absolute path of a study's file the editor may open or write, or why not. */

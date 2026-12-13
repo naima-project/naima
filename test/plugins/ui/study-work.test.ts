@@ -150,3 +150,34 @@ Deno.test("a block with a build and sources but no stepper is a declared study: 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+Deno.test("a whole specification with an observer, a view, sources and a build but no stepper is stepped by mCRL2 with no problem, and a nested study's files stay its own", () => {
+  const root = mkdtempSync(join(tmpdir(), "study-work-"))
+  try {
+    const dir = join(root, "model", "s")
+    mkdirSync(join(dir, "inner", "properties"), { recursive: true })
+    writeFileSync(
+      join(dir, "s.mcrl2"),
+      "%@ui begin\n% title S\n% observer o.html\n% view v.html\n% sources x.f2f\n% build sh b.sh\n%@ui end\nact a;\ninit a;\n",
+    )
+    for (const f of ["x.f2f", "b.sh", "o.html", "v.html"]) writeFileSync(join(dir, f), "\n")
+    writeFileSync(join(dir, "inner", "inner.mcrl2"), "%@ui begin\n% title Inner\n% build sh b.sh\n%@ui end\nact b;\ninit b;\n")
+    writeFileSync(join(dir, "inner", "properties", "p.mcf"), "true\n")
+    const s = declaredStudies(root).find((d) => d.file === "model/s/s.mcrl2")
+    assert(s, "the study is not declared")
+    assertEquals(s.problems, [])
+    assertEquals(s.stepper, null)
+    assertEquals(s.typescript, null)
+    assertEquals(s.system, "s.mcrl2")
+    assertEquals(s.observer, "o.html")
+    assertEquals(s.view, "v.html")
+    assertEquals(s.sources, ["x.f2f"])
+    const files = studyFiles(root, s)
+    assert(files.includes("x.f2f"), files.join(", "))
+    assert(!files.some((f) => f.startsWith("inner/")), files.join(", "))
+    const line = jobLine("generate", s, { root, windows: false, codegen: null } as unknown as JobContext)
+    assertEquals(typeof line, "string", JSON.stringify(line))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

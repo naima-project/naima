@@ -7,7 +7,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { gitPath, projectFiles } from "../../core/api.ts"
-import { applyWords, blockValues, stateNotesOf, type Study, studyId, wordsOnly } from "./studies.ts"
+import { applyWords, blockValues, isWhole, stateNotesOf, type Study, studyId, wordsOnly } from "./studies.ts"
+export { isWhole }
 
 const read = (p: string): string | null => {
   try {
@@ -34,7 +35,6 @@ const mcfIn = (dir: string, from: string): string[] => {
 }
 
 /** A whole specification: one with an init outside comments. */
-export const isWhole = (text: string): boolean => text.split(/\r?\n/).some((l) => /^\s*init\b/.test(l.replace(/%.*$/, "")))
 
 /** The first sentence of a text's leading comment lines (`%` in mCRL2, `#` in TOML), without the marker. */
 export function headingOf(text: string, marker: "%" | "#"): string {
