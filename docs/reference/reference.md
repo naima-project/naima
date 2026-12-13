@@ -1444,13 +1444,14 @@ Run one landing check on a commit's files, in a checkout of that commit made for
 **Progress**: A line to $NAIMA_RUN_PROGRESS at each stage: the checkout of the commit, then the check.
 
 ```sh
-naima landing-check <commit> --from <commit> --check <name>
+naima landing-check <commit> --from <commit> --check <name> [--full]
 ```
 
 | Option | Default | What it does |
 |---|---|---|
 | `--from` |  | the commit the landing starts from, the trunk or the line before it: the files changed are those between it and the commit |
 | `--check` |  | the landing check to run, by the name its plugin gives it |
+| `--full` |  | read every file of the commit as changed, as a checkpoint runs a heavy check in full, instead of those between --from and the commit |
 
 Examples:
 
