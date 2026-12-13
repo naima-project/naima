@@ -1,12 +1,12 @@
 # Long work
 
-Follow this page for any command you expect to take more than a few minutes, or to run on another machine. The rules behind it are on the rules page:
+Follow this page for any command you expect to take more than 1 minute (60 seconds), or to run on another machine. The rules behind it are on the rules page:
 [long work goes through naima run and naima wait](../guide/rules.md#long-work-goes-through-naima-run-and-naima-wait), and
 [long work reports its progress](../guide/rules.md#long-work-reports-its-progress-or-says-why-it-cannot-and-what-it-reports-instead).
 
 1. **Start** the run with a name and a time budget you can justify. If it writes stores or temporary data, also say what it creates and give it a disk budget:
    `naima run <name> --budget-time <d> [--budget-disk <size> --creates <path>...] [--host <h>] -- <command>`. The command writes its progress to
-   `$NAIMA_RUN_PROGRESS` at least every few seconds, as one JSON line such as `{"stage":"bench","done":3,"total":40,"unit":"cases"}`
+   `$NAIMA_RUN_PROGRESS`, its first line within 10 seconds of the start (a check made once, not an interval), as one JSON line such as `{"stage":"bench","done":3,"total":40,"unit":"cases"}`
    ([the format](../guide/long-work.md#say-how-far-it-is)). A Naima command does this on its own. If the tool really has no way to report progress, start it
    with `--stale <d> --no-progress "<why>"` instead: `--stale` says how long silence is normal for it, and `naima run` refuses `--no-progress` without it. A
    host whose ssh server runs cmd, as the one that comes with Windows does, is declared with `"shell": "cmd"`

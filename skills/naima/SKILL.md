@@ -188,7 +188,7 @@ both. On a line and its branches Naima writes only an item's own work (its fixed
 Before asking the owner anything, run `naima decisions <words>`: a settled decision answers it, and the owner's answer to a new question is recorded as one
 ([asking the human](../../docs/agents/asking-the-human.md)).
 
-A command that will outlast a few minutes, or run on another machine, goes through `naima run <name> --budget-time <d> -- <command>` and
+A command that will last more than 1 minute (60 seconds), or run on another machine, goes through `naima run <name> --budget-time <d> -- <command>` and
 `naima wait
 <name> --timeout <d>`, never a hand-written wait loop and never the command itself in the foreground under a tool timeout over 60 seconds (the hook refuses it, and `naima check` fails on it): `naima run` returns once the command
 is alive, and a short `naima wait`, repeated, says within seconds that a run has not started or shows no progress ([long work](../../docs/agents/long-work.md)).

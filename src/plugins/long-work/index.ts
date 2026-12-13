@@ -714,7 +714,7 @@ async function waitFor(ctx: Context, hosts: Map<string, Host>, cmd: Command, arg
   }
   sayNoProgress(v)
   // A stuck run ends the wait: Naima found it silent, and what to do with it is the agent's decision. So does a run
-  // still not started after a few seconds: nobody waits a whole timeout on a command that never ran.
+  // still not started after 10 seconds: nobody waits a whole timeout on a command that never ran.
   while (!v.over && v.state !== "stuck" && !notStarted(v) && Date.now() + every <= until) {
     await delay(every)
     v = look(0)
@@ -753,7 +753,7 @@ async function waitFor(ctx: Context, hosts: Map<string, Host>, cmd: Command, arg
   return v.state === "succeeded" ? EXIT.OK : EXIT.FAILED
 }
 
-/** Whether a run that should report progress has run past the first few seconds without one progress line. */
+/** Whether a run that should report progress has run past the first 10 seconds without one progress line. */
 export const showsNoProgress = (v: RunView): boolean =>
   !v.over && v.state !== "starting" && v.state !== "unknown" && v.noProgress === undefined && !v.progress && v.elapsedMs >= DEFAULTS.firstProgressMs
 

@@ -211,7 +211,7 @@ Acknowledged as "Simple mode on". **Convention**.
 ### Fast mode
 
 The owner is answered first, and the work a question starts runs after the answer, never before it. Tests and checks run at the end of a phase, not after every
-edit, and isolated experiments run in parallel. Anything that takes more than a few seconds runs in the background while the conversation goes on, and the next
+edit, and isolated experiments run in parallel. Anything that takes more than 10 seconds runs in the background while the conversation goes on, and the next
 question is asked straight away. An agent waits in the foreground only when the next thing it has to say depends on the result, and then it says what is running
 and how long it takes. No wait is blind: each one checks progress at short intervals (new commits, changed files, the process still alive), and spare capacity
 goes to the next piece of work.
@@ -427,7 +427,7 @@ reason and an item, and the list of exceptions only shrinks. `naima attach` also
 
 ### Long work goes through naima run and naima wait
 
-A command that is expected to take more than a few minutes, or that runs on another machine, is started with `naima run` and a time budget, waited on with
+A command that is expected to take more than 1 minute (60 seconds), or that runs on another machine, is started with `naima run` and a time budget, waited on with
 `naima wait`, and cleaned up with `naima run clean`. When it writes stores or temporary data, it also gets a disk budget on what it declares it creates.
 Hand-written wait loops (`while` or `until` with `sleep`) and any process lookup by pattern (`pgrep -f`, `pkill -f`) are forbidden. So is a long foreground
 command: a shell call is never given a tool timeout over 60 seconds unless the command is `naima run` or `naima wait`.
@@ -442,7 +442,8 @@ has hooks (`naima update` adds it), and the check `foreground-timeouts` fails on
 
 ### Long work reports its progress, or says why it cannot and what it reports instead
 
-Work that can last more than a few seconds reports its progress at least every few seconds. It says how much of the total is done, or which stage it is in with
+Work that can last more than 10 seconds shows its first progress within 10 seconds of starting, a check made once at the start and not an interval, and keeps it
+moving: a run whose progress has not advanced for 60 seconds is reported as not advancing. It says how much of the total is done, or which stage it is in with
 a count, and it estimates the time left whenever the total is known. Where that really is impossible, as with a tool that has no progress interface, the work
 says so and gives the reason, and it reports what it can instead: the elapsed time, the stage, and the tool's own log lines. A run started with `naima run`
 writes its progress to `$NAIMA_RUN_PROGRESS`, or is started with `--stale <duration> --no-progress "<reason>"`, the window saying how long its silence is
@@ -692,9 +693,9 @@ Why: with a single writer nothing is contended, so a lock would only add state t
 
 ### Workers post their current step
 
-A worker says what it is doing while it works, not only when it finishes. At every change of step, and at least every few minutes during long work, it runs
+A worker says what it is doing while it works, not only when it finishes. At every change of step, and at least every 15 minutes (the coordination option `silentAfter`) during long work, it runs
 `naima claim --step "<what I am doing now>"`, and it runs long commands through `naima run` so that their progress shows too. The coordinator reads
-`naima claims` at least every few minutes while workers run, and says what each one is doing when the owner asks. A claim with no step and no commit newer than
+`naima claims` at every turn and at least every 15 minutes (`silentAfter`) while workers run, and says what each one is doing when the owner asks. A claim with no step and no commit newer than
 the coordination plugin's `silentAfter` option (15 minutes by default) is marked "silent for N min — possibly stuck". The coordinator checks that worker's run
 and worktree, then reports it as possibly stuck.
 
