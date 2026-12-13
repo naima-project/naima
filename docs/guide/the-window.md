@@ -182,7 +182,7 @@ Home is one board with little text, about what matters now. It fits the window a
 stage (details).
 
 **The top.** It shows the day, or "As it was on" a past day with "Back to today". Beside the day, quiet words open the other pages: Models, UI (when the project
-declares it), Bugs, Tests, Health and History. Then comes the goal nearest its expected date that still has work left. It is a ring with how much is done, the goal's
+declares it), Bugs, Tests, Metrics and History. Then comes the goal nearest its expected date that still has work left. It is a ring with how much is done, the goal's
 title, and one line such as "Expected 2 January · 85% sure by 17 January". A green dot stands for each agent at work. Under them are three numbers: the items left to
 do, the items the agents hold, and how many items closed a day lately. A click on the number left to do opens What's left in the stage.
 
@@ -268,13 +268,14 @@ button shows every item left.
 
 ### The calm pages
 
-Bugs, Tests, Health and History open from the stage's index on Home and keep their own addresses (`#bugs`, `#failed_tests`, `#metrics`, `#diary`). Each opens with a ring and one sentence on how things stand.
-Only what waits for you is orange. The list under it is the same list as everywhere else.
+Bugs, Tests, Metrics and History have a fixed tab each in the header, beside Home, on every page, with the tab of the page shown marked. They open from the stage's index on Home too, and keep their own
+addresses (`#bugs`, `#failed_tests`, `#metrics`, `#diary`). An agent shows one by name, for example `show` with the screen `metrics`. Bugs, Tests and History open with a ring and one sentence on how things stand.
+Only what waits for you is orange. The list under them is the same list as everywhere else.
 
 - Bugs lists every bug by where it stands: what needs you, what to fix now, next, not sorted yet and later, then what is fixed and waiting to land or proven.
 - Tests lists the tests and properties that fail, and folds those that pass again this week. A test opened beside the list says since when it fails and when it last passed.
 - History is the diary: what was decided and what changed the project, a day to a group. A choice under the sentence shows only what was decided with you, only what was finished, or everything.
-- Health is the metrics page, described next.
+- Metrics is the metrics page, described next.
 
 ### Formal models and UI design
 
@@ -287,16 +288,16 @@ UI design shows how the app is built: the UI stance and the commit it is pinned 
 
 ### Metrics
 
-Health shows the project's [metrics](metrics-and-budgets.md) at the moment the window shows. Two buttons choose how: every metric large, or one at a time.
+Metrics shows the project's [metrics](metrics-and-budgets.md) at the moment the window shows, on one page. At the top is the health, one number and one sentence on whether the project is getting healthier since the
+first day the charts show, and under it how old the numbers are. Then come the key numbers as cards, each with its value, its change, the date of its record and its sparkline. Live, a card shows the newest
+record and its change since the one before. At a commit of the past it shows the value then, and says "recorded at this commit" or, when that commit has no record, "no record at this commit, nearest:" with the
+date of the last record before it.
 
-Every metric large shows each metric, grouped by what it measures, with its value now and how it moved ("Last change +23 tests on 27 Oct"), its bound ("budget 6 s, met"), and its chart on its own unit.
-A faint band marks where the bound is not met, and a dashed line shows the trend, green when it goes the metric's good way. The charts share one time axis. Clicking a point selects its commit,
-so the whole window shows that moment, and opens the record of the run that measured it: the value, whether it kept its bound, when it was recorded and how it was taken.
-
-The ring has an arc for the metrics getting better, one for those getting worse and one for the steady ones. Its sentence says whether the project is getting healthier since the first day the charts show.
-Under it are the key numbers. Live, a number shows the newest record and its change since the one before. At a commit of the past it shows the value then, and says "recorded at this commit" or, when
-that commit has no record, "no record at this commit, nearest:" with the date of the last record before it. Picking a metric from the list shows it in the large chart with what it means and how it is
-measured. The range picks every commit or the last 500 or 100.
+Under the cards is one large chart, with the list of every metric beside it, grouped by which way each moved since the start of the range: getting worse first, then getting better, then steady. Each row shows
+its value and change and a small chart. A card or a row picks its metric for the large chart. The chart is on the metric's own unit, with a faint band where its bound is not met and a dashed line for the trend,
+green when it goes the metric's good way. Clicking a point selects its commit, so the whole window shows that moment, and opens the record of the run that measured it under the chart: the value, whether it kept
+its bound, when it was recorded and how it was taken. "How it is measured" under the chart says what the metric means, how it is taken, its bound and its further reading. The range picks every commit or the last
+500 or 100.
 
 A metric becomes a key number with `"card": true` in its declaration, or with a place among them, `"card": 2`. It goes under a heading of the list with `"group"`. When no metric is marked, the first six
 with records are shown. The screen names a metric by its `"label"`, or else by its declared name written as words. The screen also says how many of the newest commits have no record, with the
