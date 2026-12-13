@@ -45,8 +45,9 @@ export function isGenerated(path: string): boolean {
   }
 }
 
-/** The order the editor lists files in: the model first, then the study's own file, the other mCRL2 files, then the rest. */
+/** The order the editor lists files in: the sources the study declares, the model, the study's own file, the other mCRL2 files, then the rest. */
 function rank(rel: string, study: Study, folder: string, root: string): number {
+  if (study.sources.includes(rel)) return -1
   const abs = resolve(folder, rel)
   if (study.model && abs === resolve(root, study.model)) return 0
   if (abs === resolve(root, study.file)) return 1
@@ -55,8 +56,9 @@ function rank(rel: string, study: Study, folder: string, root: string): number {
 }
 
 /**
- * The files of a study a person may edit in the tab, relative to its declaring file's folder, in the editor's order. A file
- * that says in its first lines that it is generated is never one of them (isGenerated).
+ * The files of a study a person may edit in the tab, relative to its declaring file's folder, in the editor's order: the
+ * sources it declares (`% sources`), whatever their kind, and the files of the kinds the editor opens. A file that says in
+ * its first lines that it is generated is never one of them (isGenerated).
  */
 export function studyFiles(root: string, study: Study): string[] {
   const folder = join(root, dirname(study.file))
@@ -95,6 +97,12 @@ export function studyFiles(root: string, study: Study): string[] {
     }
   }
   walk(folder, 0)
+  for (const rel of study.sources) {
+    const full = join(folder, rel)
+    try {
+      if (!out.includes(rel) && statSync(full).isFile() && statSync(full).size <= MAX_BYTES && !isGenerated(full)) out.push(rel)
+    } catch { /* a source not there: nothing to edit */ }
+  }
   return out.sort((a, b) => rank(a, study, folder, root) - rank(b, study, folder, root) || a.localeCompare(b))
 }
 

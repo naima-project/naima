@@ -103,7 +103,7 @@ step the model refuses is said in the bar. The format, with an example, is in th
 
 Three cards wait in the **Layout** menu: **The model's files**, **Properties** and **Code**.
 
-- **The model's files** lists the study's files: the mCRL2 specification, its own file, the other mCRL2 files, `codegen.toml`, the property formulas and the Rust code.
+- **The model's files** lists the study's files: the sources its `% sources` line names, the mCRL2 specification, its own file, the other mCRL2 files, `codegen.toml`, the property formulas and the Rust code.
   Pick one to edit it with highlighting. Press **Save** (Ctrl-S, or Cmd-S on a Mac) and the tab reads the study again. **Revert** goes back to the saved file. Files that
   tools write (generated code, builds, saved paths, and any file whose first lines say it is generated and not to be edited) are not listed.
 - **Properties** shows each property as a sentence, then its formula. The sentence is the `says` of the property item that names the file, or else the comment

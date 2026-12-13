@@ -56,6 +56,11 @@ export interface Study {
   system: string | null
   /** Whether the declaring file's folder holds a naima-codegen project (`codegen.toml`): Generate runs naima-codegen there. */
   codegen: boolean
+  /**
+   * The files a person edits that the build generates the rest from (`% sources`), relative to the declaring file's folder: the
+   * editor lists them whatever their kind. Empty when not declared.
+   */
+  sources: string[]
   /** The command that builds the study after a generation, and the one that runs its program, for this platform; null when not declared. */
   build: string | null
   run: string | null
@@ -88,6 +93,7 @@ const KEYS = [
   "paths",
   "properties",
   "system",
+  "sources",
   "build",
   "build-windows",
   "run",
@@ -152,6 +158,7 @@ function studyOf(root: string, file: string, text: string): Study | null {
     properties: [],
     system: null,
     codegen: false,
+    sources: [],
     build: null,
     run: null,
     model: null,
@@ -277,6 +284,11 @@ function studyOf(root: string, file: string, text: string): Study | null {
     } else study.system = gitPath(relative(dir, full))
   }
   study.codegen = isFile(join(dir, "codegen.toml"))
+  for (const rel of (values["sources"] ?? "").split(/\s+/).filter(Boolean)) {
+    const full = inside(dir, rel)
+    if (full === null) study.problems.push(`the source ${rel} is outside the declaring file's folder`)
+    else study.sources.push(gitPath(relative(dir, full)))
+  }
   const windows = process.platform === "win32"
   for (const key of ["build", "run"] as const) {
     const v = (windows ? values[`${key}-windows`] : undefined) ?? values[key]
