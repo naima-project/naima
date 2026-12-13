@@ -1444,7 +1444,7 @@ Run one landing check on a commit's files, in a checkout of that commit made for
 **Progress**: A line to $NAIMA_RUN_PROGRESS at each stage: the checkout of the commit, then the check.
 
 ```sh
-naima landing-check <commit> --from <commit> --check <name>
+naima landing-check <commit> --from <commit> --check <name> [--full]
 ```
 
 | Option | Default | What it does |
