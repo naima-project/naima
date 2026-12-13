@@ -2504,8 +2504,32 @@ function commitOptionsOnTrunk(place: Place, args: string[], io: IO): void {
  * Run a command of the entry point's own that may write the tracker (init, update, rollback, plugin) and, when the
  * tracker is a repository of its own, commit what it wrote there, as every other command's writes are.
  */
-/** The commands whose tracker writes on the trunk Naima commits itself when the tracker shares the code's repository: what changes an item that exists. */
-const TRUNK_COMMITTED = new Set(["set", "close", "note", "describe", "retire", "attach"])
+/**
+ * The commands whose tracker writes on the trunk Naima commits itself when the tracker shares the code's repository:
+ * what files, changes or links an item, records a decision, a meeting, a goal's settings or a diary entry. Each leaves
+ * nothing for a hand commit, which the trunk guard would refuse as more than an addition, and an item it files can be
+ * opened at once (naima open cuts its branch from the trunk's commit).
+ */
+export const TRUNK_COMMITTED: ReadonlySet<string> = new Set([
+  "set",
+  "close",
+  "note",
+  "describe",
+  "retire",
+  "attach",
+  "new",
+  "decide",
+  "meeting",
+  "gate",
+  "event",
+  "link",
+  "unlink",
+  "spec",
+  "triage",
+  "priority",
+  "confirm",
+  "epic",
+])
 
 /** Commit, with the command's trailer, the files under the data directory `prefix` whose state differs from `before`; null when done or nothing changed, else why not. */
 function commitTrunkWrites(git: string, prefix: string, command: string, before: ReadonlyMap<string, string>): string | null {
