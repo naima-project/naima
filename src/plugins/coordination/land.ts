@@ -199,7 +199,7 @@ const changedFiles = (root: string, from: string, to: string): string[] =>
   (gitOrNull(root, "diff", "--name-only", "--no-renames", "-z", from, to) ?? "").split("\0").filter(Boolean)
 
 /** Every file of a commit, from the project root: what a full run of a landing check reads as changed. */
-const filesAt = (root: string, tip: string): string[] => (gitOrNull(root, "ls-tree", "-r", "--name-only", "-z", tip) ?? "").split("\0").filter(Boolean)
+const wholeTree = (root: string, tip: string): string[] => (gitOrNull(root, "ls-tree", "-r", "--name-only", "-z", tip) ?? "").split("\0").filter(Boolean)
 
 /** What one landing check found: what fails (`refused`), what is not current (`notCurrent`), and what could not be asked (`said`). */
 interface Found {
@@ -1536,7 +1536,7 @@ export const landingCheckCommand: Command = {
         branch: rev,
         from: base,
         to: tip,
-        changed: bool(p, "full") ? filesAt(ctx.root, tip) : changedFiles(ctx.root, base, tip),
+        changed: bool(p, "full") ? wholeTree(ctx.root, tip) : changedFiles(ctx.root, base, tip),
         ...(bool(p, "full") ? { full: true } : {}),
       })
       progress.overall(2, 2, "stages")
