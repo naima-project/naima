@@ -294,6 +294,10 @@
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     /* Where the box is too narrow for the tools of its narrowest cards (a phone, text at 200%), it scrolls. */
     overflow: auto;
+    /* The one background behind the cards, a step off the page's: the gutters are it, and a card reads as a surface on
+       it in a light theme too, where a raised surface is the page's own white. */
+    background: var(--color-surface-sunken);
+    border-radius: var(--radius-lg);
   }
   .top {
     display: flex;
@@ -334,7 +338,7 @@
     transition: none;
   }
 
-  /* ---- a card: one flat surface on the page's background, no border and no shadow */
+  /* ---- a card: one flat surface on the mosaic's background, no border and no shadow */
   .card {
     position: relative;
     flex: 1 1 auto;
@@ -376,6 +380,14 @@
     min-block-size: var(--size-target);
     padding: var(--space-xs) var(--space-sm) var(--space-none) var(--space-md);
   }
+  /* The title leads, on the same left edge as the card's contents; the grip that moves the card comes after it, shown on
+     hover and focus. */
+  .handle :global(.draggable) {
+    flex-direction: row;
+  }
+  .handle :global(.handle) {
+    order: 2;
+  }
   /* The title gives way first: it wraps onto more lines, and the card's tools always stay inside it. */
   .handle {
     flex: 0 1 auto;
@@ -408,7 +420,8 @@
     display: block;
     overflow-wrap: anywhere;
     font-size: var(--font-size-sm);
-    color: var(--color-text-muted);
+    font-weight: var(--font-weight-strong);
+    color: var(--color-text);
   }
   .own {
     flex: 1 1 0;

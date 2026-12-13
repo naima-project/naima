@@ -1,1 +1,0 @@
-import{Dt as e,Ot as t,m as n,v as r}from"./runtime-Bi5JbOE1.js";import{_i as i,wr as a}from"./core-CjQjzEec.js";function o(o,s){t(s,!1);let c=i();n(()=>a(c)),r(),e()}export{o as default};

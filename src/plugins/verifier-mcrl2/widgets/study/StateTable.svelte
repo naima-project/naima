@@ -143,7 +143,7 @@
     min-block-size: var(--size-target);
     padding: var(--space-none) var(--space-sm);
     font: inherit;
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
     color: var(--color-text-muted);
     background: none;
     border: var(--border-width-thin) solid transparent;
@@ -191,7 +191,7 @@
     margin: 0;
     padding: var(--space-sm) var(--space-none) var(--space-xs);
     font-family: var(--font-family-mono);
-    font-size: var(--font-size-2xs);
+    font-size: var(--font-size-xs);
     letter-spacing: var(--font-letter-spacing-label);
     text-transform: uppercase;
     color: var(--color-text-muted);
@@ -242,17 +242,18 @@
   }
   .id {
     font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-strong);
     color: var(--color-text);
   }
   .sort {
     font-family: var(--font-family-mono);
-    font-size: var(--font-size-2xs);
+    font-size: var(--font-size-xs);
     color: var(--color-text-muted);
   }
   .note {
     flex-basis: 100%;
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
     line-height: var(--font-line-height-normal);
     color: var(--color-text-muted);
   }
@@ -264,7 +265,7 @@
     gap: var(--space-none) var(--space-sm);
     min-inline-size: 0;
     font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
     color: var(--color-text);
     overflow-wrap: anywhere;
   }

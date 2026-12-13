@@ -78,14 +78,14 @@
   const isAhead = (n: GraphNode) => (n.cls ?? "").split(" ").includes("ahead");
   const isCurrent = (n: GraphNode) => (n.cls ?? "").split(" ").includes("current");
   /** In a path, the widest label on a step: the layers are that far apart, so no label covers another. */
-  const edgeWidth = $derived(Math.max(0, ...edges.filter((e) => !(e.cls ?? "").includes("ahead")).map((e) => (e.label ? e.label.length * 6.6 : 0))));
+  const edgeWidth = $derived(Math.max(0, ...edges.filter((e) => !(e.cls ?? "").includes("ahead")).map((e) => (e.label ? e.label.length * 7.8 : 0))));
   /** The widest caption, in the drawing's units. */
-  const subWidth = $derived(Math.max(0, ...nodes.map((n) => (n.sub ? Math.max(...n.sub.split("\n").map((l) => l.length)) * 6.2 : 0))));
+  const subWidth = $derived(Math.max(0, ...nodes.map((n) => (n.sub ? Math.max(...n.sub.split("\n").map((l) => l.length)) * 7.8 : 0))));
   const size = (n: GraphNode) =>
     n.kind === "initial"
       ? { width: 18, height: 18 }
       : uml
-      ? { width: Math.max(64, 18 + n.label.length * 8), height: 36 }
+      ? { width: Math.max(72, 24 + n.label.length * 8.2), height: 36 }
       : path
       ? isCurrent(n) ? { width: 26, height: 26 } : { width: 16, height: 16 }
       : { width: 34, height: 34 };
@@ -102,7 +102,7 @@
   const laid = $derived(
     layout(
       nodes.map((n) => ({ id: n.id, ...size(n), shape: n.kind === "initial" || !uml ? ("circle" as const) : ("rounded" as const) })),
-      edges.map((e) => ({ id: e.id, from: e.from, to: e.to, labelWidth: e.label ? Math.min(150, e.label.length * 6.5) : 0, labelHeight: e.label ? 14 : 0 })),
+      edges.map((e) => ({ id: e.id, from: e.from, to: e.to, labelWidth: e.label ? Math.min(170, e.label.length * 7.4) : 0, labelHeight: e.label ? 18 : 0 })),
       {
         direction: dir,
         incremental: stable,
@@ -132,11 +132,11 @@
   /** Edge labels' and fanned words' widths, in the drawing's units. */
   const labelW = (id: string) => {
     const e = edges.find((x) => x.id === id);
-    return e?.label ? e.label.length * (path ? 6.6 : 6) : 0;
+    return e?.label ? e.label.length * (path ? 7.8 : 7.2) : 0;
   };
   const fanW = (id: string) => {
     const n = byId.get(id);
-    return n ? (n.label.length + (n.sub?.length ?? 0)) * 6.6 + 12 : 0;
+    return n ? (n.label.length + (n.sub?.length ?? 0)) * 7.8 + 12 : 0;
   };
   const routed = $derived(
     route(laid, dir, {
@@ -437,7 +437,7 @@
     gap: var(--space-none);
     max-inline-size: 100%;
     padding: var(--space-none) var(--space-xs);
-    font-size: var(--font-size-2xs);
+    font-size: var(--font-size-sm);
     color: var(--color-text-muted);
     background: var(--color-surface-raised);
     border-radius: var(--radius-md);
@@ -569,7 +569,10 @@
     fill: none;
   }
   .edge.faded {
-    opacity: 0.38;
+    opacity: 0.6;
+  }
+  .edge.faded .elabel {
+    fill: var(--color-text-muted);
   }
   .edge.faded .line {
     stroke-dasharray: 5 4;
@@ -579,10 +582,10 @@
     stroke-linecap: round;
   }
   .edge.ahead {
-    opacity: 0.55;
+    opacity: 0.8;
   }
   .elabel {
-    font-size: calc(var(--font-size-2xs) / var(--text-scale, 1));
+    font-size: calc(var(--font-size-sm) / var(--text-scale, 1));
     fill: var(--color-text-muted);
     paint-order: stroke;
     stroke: var(--color-surface-raised);
@@ -621,11 +624,11 @@
     fill: var(--color-text);
   }
   .nlabel {
-    font-size: calc(var(--font-size-xs) / var(--text-scale, 1));
+    font-size: calc(var(--font-size-sm) / var(--text-scale, 1));
     fill: var(--color-text);
   }
   .nsub {
-    font-size: calc(var(--font-size-2xs) / var(--text-scale, 1));
+    font-size: calc(var(--font-size-xs) / var(--text-scale, 1));
     fill: var(--color-text-muted);
   }
   .node:hover .shape,
@@ -640,7 +643,7 @@
     fill: var(--color-on-accent);
   }
   .node.faded {
-    opacity: 0.38;
+    opacity: 0.6;
   }
   .node.faded.pinned {
     opacity: 1;
@@ -678,6 +681,10 @@
   }
   .node.fail .shape {
     stroke: var(--color-danger);
+    stroke-width: 2.2;
+  }
+  .node.fail .nlabel {
+    fill: var(--color-danger);
   }
   .node.picked .shape {
     stroke: var(--color-accent);
@@ -713,7 +720,7 @@
   }
   .aarg {
     font-family: var(--font-family-mono);
-    font-size: calc(var(--font-size-2xs) / var(--text-scale, 1));
+    font-size: calc(var(--font-size-sm) / var(--text-scale, 1));
   }
   .node:hover .maybe,
   .node:focus .maybe {
@@ -730,7 +737,7 @@
   }
   .pname {
     font-family: var(--font-family-mono);
-    font-size: calc(var(--font-size-2xs) / var(--text-scale, 1));
+    font-size: calc(var(--font-size-sm) / var(--text-scale, 1));
     fill: var(--color-text-muted);
   }
   .elabel.big {

@@ -306,13 +306,13 @@
     outline: var(--border-width-focus) solid var(--color-focus);
   }
   .why {
-    font-size: var(--font-size-2xs);
+    font-size: var(--font-size-sm);
     color: var(--color-text-muted);
   }
   .group {
     padding: var(--space-xs) var(--space-md) var(--space-none) var(--space-sm);
     padding-inline-start: calc(var(--space-sm) * 2 + var(--font-size-md));
-    font-size: var(--font-size-2xs);
+    font-size: var(--font-size-sm);
     color: var(--color-text-muted);
   }
   .rule {

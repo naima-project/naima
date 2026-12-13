@@ -25,11 +25,12 @@
   const X0 = 40;
   /** The drawing's own height, the line at its middle and the steps ahead spread over it; the box centres it, and a
    * card lower than the drawing scrolls it. */
-  const H = 214;
+  const H = 168;
   const Y = H / 2 + 6;
   const xOf = (k: number) => X0 + k * dx;
   const xNow = $derived(xOf(position));
-  const fade = (k: number) => (pinned.has(k) ? 1 : Math.max(0.22, 1 - (position - k) * 0.09));
+  /** How far the past fades: its dots only, never its words, and never below what a shape needs to be seen. */
+  const fade = (k: number) => (pinned.has(k) ? 1 : Math.max(0.55, 1 - (position - k) * 0.06));
   const drawn = $derived(ahead.slice(0, show));
   const yAhead = (i: number, n: number) => Y + (i - (n - 1) / 2) * Math.min(30, (H - 40) / Math.max(1, n));
   const W = $derived(Math.max(xOf(past.length), xNow + 1.6 * dx) + 260);
@@ -48,7 +49,7 @@
 
 <div class="timeline">
   <div class="controls" role="toolbar" aria-label="{label}: zoom">
-    <span class="where">step {position} of {past.length}</span>
+    <span class="where">Step {position} of {past.length}</span>
     <span class="sep"></span>
     <button aria-label="Closer together" onclick={() => (dx = Math.max(40, dx / 1.25))}>−</button>
     <button aria-label="Further apart" onclick={() => (dx = Math.min(260, dx * 1.25))}>+</button>
@@ -57,7 +58,7 @@
     <svg style:width="calc({W}px * var(--text-scale, 1))" style:height="calc({H}px * var(--text-scale, 1))" viewBox="0 0 {W} {H}" role="group" aria-label={label}>
       <line class="track" x1={xOf(0)} x2={xOf(past.length)} y1={Y} y2={Y} />
       {#each past as p, i (i)}
-        <g class="past" class:after={i >= position} style:opacity={i < position ? fade(i) : 0.3}>
+        <g class="past" class:after={i >= position}>
           <text class="label" x={(xOf(i) + xOf(i + 1)) / 2} y={i % 2 === 0 ? Y - 14 : Y + 26} text-anchor="middle">{short(p.name)}<title>{p.title}</title></text>
           {#if p.real}<rect class="real" x={xOf(i + 1) - 12} y={Y - 30} width="24" height="3" />{/if}
         </g>
@@ -67,7 +68,7 @@
           <g
             class="state"
             class:pinned={pinned.has(k)}
-            style:opacity={k < position ? fade(k) : 0.35}
+            style:opacity={k < position ? fade(k) : 0.6}
             role="button"
             tabindex="0"
             aria-label="go to step {k}"
@@ -112,8 +113,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-xs);
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-2xs);
+    font-size: var(--font-size-sm);
     color: var(--color-text-muted);
   }
   .controls button {
@@ -152,7 +152,7 @@
     font-family: var(--font-family-body);
   }
   .track {
-    stroke: var(--color-text-muted);
+    stroke: var(--color-border-strong);
     stroke-width: 1.2;
   }
   .state {
@@ -192,7 +192,6 @@
   }
   /* With more contrast asked for, nothing fades. */
   @media (prefers-contrast: more) {
-    .past,
     .state {
       opacity: 1 !important;
     }
@@ -234,13 +233,14 @@
     font-size: calc(var(--font-size-sm) / var(--text-scale, 1));
     fill: var(--color-text);
   }
-  .ahead-label {
+  /* A step ahead is something to do: its word is the page's ink, and the page's accent when it is under the pointer. */
+  .past.after .label {
     fill: var(--color-text-muted);
   }
   .arg,
   .more {
     font-family: var(--font-family-mono);
-    font-size: calc(var(--font-size-2xs) / var(--text-scale, 1));
+    font-size: calc(var(--font-size-sm) / var(--text-scale, 1));
     fill: var(--color-text-muted);
   }
   .real {

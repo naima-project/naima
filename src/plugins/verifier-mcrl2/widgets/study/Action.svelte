@@ -69,7 +69,7 @@
   }
   .action.sm {
     min-block-size: var(--size-target);
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
   }
   /* The words wrap when there is no room, never cut; their box leaves room under them for the hairline. */
   .label {
