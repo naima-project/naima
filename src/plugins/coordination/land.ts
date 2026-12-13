@@ -101,6 +101,11 @@ export interface Landing {
   changed: string[]
   /** The ids of the items it closes, when it lands on the trunk; a line's landing closes every item fixed on it. */
   closes?: string[]
+  /**
+   * A checkpoint's landing: a heavy check run for it reads every file of the tip as changed, not only those changed since the last passing
+   * checkpoint, so that it runs in full and never reports "nothing found" for having had nothing to look at.
+   */
+  full?: boolean
 }
 
 /**
@@ -192,6 +197,9 @@ export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 /** Every file between two commits, from the project root. */
 const changedFiles = (root: string, from: string, to: string): string[] =>
   (gitOrNull(root, "diff", "--name-only", "--no-renames", "-z", from, to) ?? "").split("\0").filter(Boolean)
+
+/** Every file of a commit, from the project root: what a full run of a landing check reads as changed. */
+const filesAt = (root: string, tip: string): string[] => (gitOrNull(root, "ls-tree", "-r", "--name-only", "-z", tip) ?? "").split("\0").filter(Boolean)
 
 /** What one landing check found: what fails (`refused`), what is not current (`notCurrent`), and what could not be asked (`said`). */
 interface Found {
@@ -343,7 +351,7 @@ async function heavyCheck(ctx: Context, name: string, landing: Landing, at: Cont
   }
   const lines: string[] = []
   const quiet = contextIn(ctx, ctx.root, { out: (l = "") => void lines.push(l), err: () => {}, now: ctx.now })
-  const checkArgs = (rev: string): string[] => ["landing-check", rev, "--from", landing.from, "--check", name]
+  const checkArgs = (rev: string): string[] => ["landing-check", rev, "--from", landing.from, "--check", name, ...(landing.full ? ["--full"] : [])]
   // On a host, one command line for its shell; here, the program and its arguments, with no shell between them.
   const command = host ? [heavyHostLine(ctx, host, landing.to, runName, name, checkArgs)] : [...naimaHere(ctx.trackerRoot), ...checkArgs(landing.to)]
   const clean = async (): Promise<void> => {
@@ -1502,10 +1510,11 @@ export const landingCheckCommand: Command = {
   options: [
     { name: "--from", says: "the commit the landing starts from, the trunk or the line before it: the files changed are those between it and the commit" },
     { name: "--check", says: "the landing check to run, by the name its plugin gives it" },
+    { name: "--full", says: "read every file of the commit as changed, as a checkpoint runs a heavy check in full, instead of those between --from and the commit" },
   ],
   examples: ["landing-check refs/naima/landing/landing-ui-stance-checks-0123abcd4567 --from 89ab0123cdef --check ui-stance-checks"],
   async run(args, ctx) {
-    const p = parse(args, { from: { type: "string" }, check: { type: "string" } })
+    const p = parse(args, { from: { type: "string" }, check: { type: "string" }, full: { type: "boolean" } })
     const [rev, ...rest] = p.positionals
     const from = str(p, "from")
     const name = str(p, "check")
@@ -1527,7 +1536,8 @@ export const landingCheckCommand: Command = {
         branch: rev,
         from: base,
         to: tip,
-        changed: changedFiles(ctx.root, base, tip),
+        changed: bool(p, "full") ? filesAt(ctx.root, tip) : changedFiles(ctx.root, base, tip),
+        ...(bool(p, "full") ? { full: true } : {}),
       })
       progress.overall(2, 2, "stages")
       ctx.out(`${LANDING_CHECK_LINE}${JSON.stringify(found)}`)
