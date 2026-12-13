@@ -441,7 +441,10 @@ export function applyWords(study: Study, root: string, block: Record<string, str
 /** A well-formed block with no stepper: it words the default study of the model it names or sits in, and declares none. */
 export function wordsOnly(_file: string, text: string): boolean {
   const block = blockValues(text)
-  return block !== null && block["stepper"] === undefined
+  if (block === null || block["stepper"] !== undefined) return false
+  // A block that says how the study is made (a build, its Windows form) or which files it is made from (sources) is a
+  // study the person generates and edits, stepper or not: only a block with none of these is words alone.
+  return ["build", "build-windows", "sources"].every((k) => block[k] === undefined)
 }
 
 /** The studies a `%@ui` block declares, in the order of their files. */
