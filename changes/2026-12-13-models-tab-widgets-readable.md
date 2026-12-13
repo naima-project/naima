@@ -1,6 +1,6 @@
 ---
 title: The Models tab's widgets are legible and tell colours apart
-kind: improvement
+kind: behaviour-change
 affects:
   - usage
 ---
