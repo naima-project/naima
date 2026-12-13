@@ -229,7 +229,7 @@ export const checkpointCommand: Command = {
       }`,
     )
     const { refused, notCurrent } = toRun.length
-      ? await landingChecks(ctx, { branch: currentBranch(ctx.root) ?? "HEAD", from, to: tip, changed }, ctx, toRun)
+      ? await landingChecks(ctx, { branch: currentBranch(ctx.root) ?? "HEAD", from, to: tip, changed, full: true }, ctx, toRun)
       : { refused: [] as string[], notCurrent: [] as string[] }
     const findings = [...refused, ...notCurrent.map((l) => `${l} — not current`)]
     const results: CheckResult[] = [

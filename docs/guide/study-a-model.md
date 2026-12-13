@@ -103,9 +103,9 @@ step the model refuses is said in the bar. The format, with an example, is in th
 
 Three cards wait in the **Layout** menu: **The model's files**, **Properties** and **Code**.
 
-- **The model's files** lists the study's files: the mCRL2 specification, its own file, the other mCRL2 files, `codegen.toml`, the property formulas and the Rust code.
+- **The model's files** lists the study's files: the sources its `% sources` line names, the mCRL2 specification, its own file, the other mCRL2 files, `codegen.toml`, the property formulas and the Rust code.
   Pick one to edit it with highlighting. Press **Save** (Ctrl-S, or Cmd-S on a Mac) and the tab reads the study again. **Revert** goes back to the saved file. Files that
-  tools write (generated code, builds, saved paths) are not listed.
+  tools write (generated code, builds, saved paths, and any file whose first lines say it is generated and not to be edited) are not listed.
 - **Properties** shows each property as a sentence, then its formula. The sentence is the `says` of the property item that names the file, or else the comment
   at the top of the file; a property with neither is flagged in red. In the formula, actions and values are underlined: point at an action to light its steps in the
   path and in the model's views, and at a value to see which part of the state holds it now.
@@ -126,7 +126,8 @@ Three cards wait in the **Layout** menu: **The model's files**, **Properties** a
   generated so far), done, stopped or failed, with **Stop** beside it while it runs; an edit makes its verdict stale and a save runs it again if it was
   running. The row says the verdict with the state it was asked from, and whether you still stand there. **Symbolic** makes these checks use mCRL2's symbolic
   solver, for models whose states are too many to explore one by one.
-- **Code** has **Generate Rust**, which runs naima-codegen on the study and then its build command, and **Run the program**, which shows what the program prints as it
+- **Code** has **Generate Rust**, which runs naima-codegen on the study and then its build command (only the build, on a study with no `codegen.toml` that
+  declares one, which each check then runs first too), and **Run the program**, which shows what the program prints as it
   prints it. **Stop** ends a job that runs too long.
 
 Checks, generations and runs work on the files as saved, one at a time. While the editor holds changes or a job runs, they wait, and their buttons say so. The tab's own
