@@ -210,6 +210,16 @@ export function defaultStudies(root: string, program: string | undefined, declar
         s.says_lines.push(...(words.g === s.model ? [] : saysIn(words.g, words.t!)))
         applyWords(s, root, blockValues(words.t!), words.t!)
       }
+      // The notes the study's other files write (the words file, beside the code) are merged in, a note replacing one of the same name.
+      for (const g of [...beside, ...files.filter((f) => f.endsWith(".mcrl2") && f !== s.model && gitPath(dirname(f)) === `${dir}/model`)]) {
+        const t = read(join(root, g))
+        if (t === null) continue
+        for (const n of stateNotesOf(t)) {
+          const at = s.state_notes.findIndex((x) => x.name === n.name)
+          if (at < 0) s.state_notes.push(n)
+          else if (n.note) s.state_notes[at] = n
+        }
+      }
     }
     const group = firstGroup(toml)
     if (group) {
