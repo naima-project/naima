@@ -1451,6 +1451,7 @@ naima landing-check <commit> --from <commit> --check <name>
 |---|---|---|
 | `--from` |  | the commit the landing starts from, the trunk or the line before it: the files changed are those between it and the commit |
 | `--check` |  | the landing check to run, by the name its plugin gives it |
+| `--full` |  | read every file of the commit as changed, as a checkpoint runs a heavy check in full, instead of those between --from and the commit |
 
 Examples:
 
