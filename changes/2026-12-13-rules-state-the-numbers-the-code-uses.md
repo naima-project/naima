@@ -1,6 +1,6 @@
 ---
 title: The rules state the numbers the code uses
-kind: improvement
+kind: behaviour-change
 affects:
   - usage
 ---
