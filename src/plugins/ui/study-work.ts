@@ -237,8 +237,7 @@ export function jobLine(job: Job, study: Study, ctx: JobContext, property?: stri
     if (!study.codegen) {
       if (study.build) return inFolder(study.build)
       return {
-        refused:
-          "the study has nothing to generate: its folder holds no codegen.toml for naima-codegen, and it declares no build (% build in its %@ui block)",
+        refused: "the study has nothing to generate: its folder holds no codegen.toml for naima-codegen, and it declares no build (% build in its %@ui block)",
       }
     }
     if (!generate) return { refused: CODEGEN_MISSING }
