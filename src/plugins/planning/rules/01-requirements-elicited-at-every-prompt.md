@@ -9,7 +9,7 @@ verifiedBy: requirements-proven
 ---
 
 At every prompt of the owner, an agent checks whether what was said adds a requirement or changes one, and when it does, files it in the same turn as part of
-the report flow, after answering the owner and never before, in the background where it can: a new one with `naima new requirements "<what must hold>"`, a
+the report flow, after the answer (talking-to-the-owner), in the background where it can: a new one with `naima new requirements "<what must hold>"`, a
 changed one by revising its page, and a change to exactly how something behaves as the next version of its specification (`naima spec revise`). A vague wish is
 restated as something a test can decide, and the agent settles how it will be checked or measured: a test, a property of a model, or, for anything measurable (a
 time, a size, a count, a rate), a metric with a budget. The agent proposes the check and asks the owner only for what is theirs to give, such as the number a

@@ -210,7 +210,7 @@ Acknowledged as "Simple mode on". **Convention**.
 
 ### Fast mode
 
-The owner is answered first, and the work a question starts runs after the answer, never before it. Tests and checks run at the end of a phase, not after every
+The owner is answered first, as above. Tests and checks run at the end of a phase, not after every
 edit, and isolated experiments run in parallel. Anything that takes more than 10 seconds runs in the background while the conversation goes on, and the next
 question is asked straight away. An agent waits in the foreground only when the next thing it has to say depends on the result, and then it says what is running
 and how long it takes. No wait is blind: each one checks progress at short intervals (new commits, changed files, the process still alive), and spare capacity
@@ -244,7 +244,7 @@ Acknowledged as "Irreversible actions mode on". **Convention**.
 
 ### Capture, with judgment
 
-Once the owner has settled a request, a report, a decision or a deferral, the agent files it in the same turn, after answering the owner and never before, in
+Once the owner has settled a request, a report, a decision or a deferral, the agent files it in the same turn, after the answer, in
 the background where it can, in its own words rather than the chat's, after searching for a duplicate to link instead, and triages it on the spot. While the
 owner is thinking aloud or asking in principle, the agent discusses and files nothing, and when that exchange has settled it asks once whether to file it. "I
 already told you" means a report was lost, so the agent answers, then files it and says it was missing.
@@ -298,11 +298,11 @@ Why: a second status document always drifts from the trackers. Active for everyo
 
 ### Report a problem in Naima upstream only when it is real
 
-An agent reports a problem to Naima's public repository only when it is real: a defect of Naima it has reproduced, or a capability Naima lacks that blocks the
+An agent in a project other than Naima itself reports a problem to Naima's public repository only when it is real: a defect of Naima it has reproduced, or a capability Naima lacks that blocks the
 project's work. A cosmetic issue, a guess, or a failure seen once and not again stays out. Before reporting, the agent follows the
 [contributing page](../CONTRIBUTING.md): it searches the existing issues, keeps one issue per problem and comments on a matching one rather than opening a
 second, shows the owner the exact redacted text and sends it only on their yes. Otherwise, and whenever the owner says no, the problem is only noted in the
-project's own tracker.
+project's own tracker. A problem in Naima's own repository, from the project that is Naima itself, follows the outside-issues path instead.
 
 Acknowledged as "Upstream reports mode on". **Convention**.
 
