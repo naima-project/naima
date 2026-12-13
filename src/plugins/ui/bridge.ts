@@ -25,10 +25,11 @@
 //   study-formulas {id}            the study's properties (study-formulas.ts): each formula's text, its sentence (the
 //                                  property item's says, else the file's opening comment) and glosses, and the
 //                                  enumerated sorts of its specification, which the tab's per-state evaluator ranges over
-//   study-save {id, file, text}    writes it (study-work.ts): never a generated file, a build or a saved path
+//   study-save {id, file, text}    writes it (study-work.ts): never a generated file (one that says so in its first lines), a build or a saved path
 //   study-job {id, job, property?} starts a job of the Models tab's workbench under `naima run` (study-work.ts): check
 //                                  (naima model-check on the study's properties, or on `property`), generate
-//                                  (naima-codegen, then the study's build) or run (its program); answers the run's name,
+//                                  (naima-codegen, then the study's build, or the build alone with no codegen.toml) or run
+//                                  (its program); answers the run's name,
 //                                  which `run` reads with the end of its log
 //   study-check-from {id, property, from?, solver?}
 //                                  starts mCRL2's check of one property from a state (`from`, a state's values as a
