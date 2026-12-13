@@ -1,2 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./start-Kx6fGiSo.js","./runtime-Bi5JbOE1.js","./core-CjMtz5KX.js","./rolldown-runtime-DK3Fl9T5.js","./core-BHXORHEG.css","./registry-D_eJJviO.js","./start-B6rgRyga.css"])))=>i.map(i=>d[i]);
-import{jr as e,r as t}from"./core-CjMtz5KX.js";for(let e of[`localStorage`,`sessionStorage`])Object.defineProperty(globalThis,e,{value:t(),configurable:!0});e(()=>import(`./start-Kx6fGiSo.js`),__vite__mapDeps([0,1,2,3,4,5,6]),import.meta.url);
