@@ -1,5 +1,0 @@
-<<<<<<<< HEAD:ui/dist/assets/preview-Bg0RxVtM.js
-import{q as e}from"./runtime-Bi5JbOE1.js";import{C as t,Qr as n,a as r,c as i,i as a,vi as o}from"./core-D9n_sniU.js";var s=fetch(new URL(new URL(`fixture-Dl9Tx5Yo.json`,import.meta.url).href,``+import.meta.url)).then(e=>e.json()),{handlers:c}=r({views:()=>s,metro:async()=>await(await fetch(new URL(new URL(`metro-fixture-Dh3jsh-x.json`,import.meta.url).href,``+import.meta.url))).json()});e(i,{target:document.getElementById(`app`),context:o(t(n(c,a)))});
-========
-import{q as e}from"./runtime-Bi5JbOE1.js";import{C as t,Qr as n,a as r,c as i,i as a,vi as o}from"./core-jyVsPfDm.js";var s=fetch(new URL(new URL(`fixture-Dl9Tx5Yo.json`,import.meta.url).href,``+import.meta.url)).then(e=>e.json()),{handlers:c}=r({views:()=>s,metro:async()=>await(await fetch(new URL(new URL(`metro-fixture-Dh3jsh-x.json`,import.meta.url).href,``+import.meta.url))).json()});e(i,{target:document.getElementById(`app`),context:o(t(n(c,a)))});
->>>>>>>> b0484d39670c7d4a15d8fd7e7ba049e2cdc9fa0b:ui/dist/assets/preview-lI8vxkcW.js
