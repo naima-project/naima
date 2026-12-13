@@ -40,13 +40,15 @@
      * any pointer reports the horizontal travel since the last report, in CSS px, instead of scrolling the box. The
      * owner gives the keys and the wheel that move it as far, and sets touch-action: none on what the drag starts on. */
     onpan?: (dx: number) => void;
-    /** A pan starts (the pointer travelled past the slop), and ends (released, or a pinch began). */
-    onpanstart?: () => void;
+    /** A pan starts (the pointer travelled past the slop), with the x in client px where the press was, and ends
+     * (released, or a pinch began). */
+    onpanstart?: (x: number) => void;
     onpanend?: () => void;
     /** Two pointers pinch the box: their distance before over after a move, and their middle's x in client px. */
     onpinch?: (ratio: number, x: number) => void;
     /** With `onpan`, a drag's vertical travel too, as a timeline in a music editor zooms: the travel since the last report
-     * in CSS px (up negative) and the pointer's x in client px, reported before the horizontal travel of the same move. */
+     * in CSS px (up negative) and the pointer's x in client px, reported before the horizontal travel of the same move
+     * (the press's own x is told by onpanstart). */
     onzoomdrag?: (dy: number, x: number) => void;
     children: Snippet;
   }
@@ -146,7 +148,7 @@
     if (!panning) {
       panning = true;
       box.setPointerCapture(event.pointerId);
-      if (onpan) onpanstart?.();
+      if (onpan) onpanstart?.(from.x);
     }
     if (onpan) {
       if (onzoomdrag && event.clientY !== lastY) onzoomdrag(event.clientY - lastY, event.clientX);
