@@ -1,0 +1,1 @@
+import{q as e}from"./runtime-Bi5JbOE1.js";import{C as t,Zr as n,c as r,o as i,s as a,vi as o,x as s}from"./core-BKWe72-L.js";i(),location.hash===`#explorer`&&history.replaceState(history.state,``,`#ui_models`),s(location.hash);var c=document.getElementById(`app`);e(r,{target:c,props:{address:!0},context:o(t())}),a({bridge:n({server:`bridge`})});
