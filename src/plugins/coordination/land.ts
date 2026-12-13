@@ -1510,7 +1510,10 @@ export const landingCheckCommand: Command = {
   options: [
     { name: "--from", says: "the commit the landing starts from, the trunk or the line before it: the files changed are those between it and the commit" },
     { name: "--check", says: "the landing check to run, by the name its plugin gives it" },
-    { name: "--full", says: "read every file of the commit as changed, as a checkpoint runs a heavy check in full, instead of those between --from and the commit" },
+    {
+      name: "--full",
+      says: "read every file of the commit as changed, as a checkpoint runs a heavy check in full, instead of those between --from and the commit",
+    },
   ],
   examples: ["landing-check refs/naima/landing/landing-ui-stance-checks-0123abcd4567 --from 89ab0123cdef --check ui-stance-checks"],
   async run(args, ctx) {
