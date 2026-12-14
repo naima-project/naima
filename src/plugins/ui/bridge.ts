@@ -42,7 +42,8 @@
 //                                  the people, the checkouts and the stops' names
 //   action {name, args}            one naima command of a short list, started through `naima run`: answers its run;
 //                                  record-metrics records the metrics (naima metrics run --record), name-stop names a
-//                                  commit of the map (naima name-stop)
+//                                  commit of the map (naima name-stop), verify runs the verifier of the properties items
+//                                  named (naima verify), a property's Run its checks
 //   run {name, tail?}              that run as `naima run status --json` shows it, with the end of its log (`tail` lines,
 //                                  50 by default, at most 500)
 //   show {screen|view|item|commit|line}  asks every UI open on the project to show that place (show.ts), as the

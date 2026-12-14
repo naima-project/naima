@@ -68,6 +68,14 @@ export const ACTIONS: readonly { name: string; words: string[]; says: string; bu
     progress: true,
     noArgs: true,
   },
+  {
+    name: "verify",
+    words: ["verify"],
+    says:
+      "run the verifier of each properties item named and attach its run, which sets its verdict: a property's Run its checks (naima verify <property>...)",
+    budget: "2h",
+    progress: true,
+  },
 ]
 
 /** An action by its name. */
@@ -91,6 +99,10 @@ export function actionArgv(name: string, args: unknown): string[] | string {
   const one = (n: number, what: string): string | null =>
     args.length === n && plain && (args as string[]).every((a) => a.trim()) ? null : `${action.name} takes ${what}`
   if (action.name === "start") return one(1, "the item") ?? ["start", args[0] as string]
+  // Run its checks names the properties items to verify, never a flag: --force, --host and --all are not the UI's.
+  if (action.name === "verify") {
+    return args.length > 0 && plain && (args as string[]).every((a) => a.trim()) ? ["verify", ...(args as string[])] : "verify takes the properties to verify"
+  }
   if (action.name === "move-gate") {
     return one(2, "the item and the gate") ??
       (/^[\w.-]+$/.test(args[1] as string) ? ["set", args[0] as string, `gate=${args[1]}`] : "move-gate takes a gate's name")
