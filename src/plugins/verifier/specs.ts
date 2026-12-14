@@ -494,7 +494,7 @@ export const specsModelsView = (type: string) => ({
   },
 })
 
-/** The Properties view of the Specs place. */
+/** The properties with their formulas and runs: the model-checking detail a property's page in Work › Properties reads. */
 export const specsPropertiesView = (type: string) => ({
   name: "specs-properties",
   title: "Properties",

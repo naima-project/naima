@@ -283,7 +283,10 @@ Only what waits for you is orange. The list under them is the same list as every
   method. "Verified by" filters the cards and releases by one method, and the address keeps the choice (`#properties?method=mcrl2`). A
   property opens as a page in the centre, as a bug does: its verdict by each method with the checks under each, and Run its checks, which
   runs `naima verify` on the checks Naima can run, shows its progress, and reads the verdicts again when it ends. A check that needs hands
-  (a test a person runs) is named, never run.
+  (a test a person runs) is named, never run. A check that model checking runs shows its formula part by part, with what
+  each part means, the model it is checked on, its last run and any counterexample recorded, which plays on the model's
+  drawing in Specs, Models. A property is what the project wants to know, and a formula is one way of checking it, so
+  Specs has no Properties tab of its own.
 
 ### Formal models and UI design
 
