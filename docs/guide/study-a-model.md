@@ -65,8 +65,9 @@ declaration.
 
 ## Using the tab
 
-- Open `naima ui`, then **Models**, beside the date on Home or in the menu of Home's list. Pick a study. A one-line note at the top says where to start, with a **?**
-  for more.
+- Open `naima ui`, then **Models**, beside the date on Home or in the menu of Home's list. Pick a study. A one-line note at the top says where to start, with an
+  **(i)** for more. Each card says at most one short line in its body: the (i) in its header explains what the card is for
+  and how to use it.
 - The study fills the window with cards and the page never scrolls. Drag the gap between two cards to give one more room. Drag a card by its title onto another card:
   onto its middle to swap them, onto an edge to place it beside. A card's handle, maximise and close show when the pointer or keyboard focus is on it. A closed card
   waits in the **Layout** menu above the mosaic, which reopens it and resets the layout. Maximise shows a card over the whole mosaic, and Escape restores it. The
