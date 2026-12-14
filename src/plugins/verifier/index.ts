@@ -2158,7 +2158,14 @@ export default function verifier(): Plugin {
       gates: [allHold],
       "landing-reports": [propertiesCurrent],
       summary: [codegenSection, missingSection],
-      "ui-views": [propertyRunsView(TYPE), propertyHistoryView, verificationRunsView(TYPE), specsModelsView(TYPE), specsPropertiesView(TYPE), claimedPropertiesView],
+      "ui-views": [
+        propertyRunsView(TYPE),
+        propertyHistoryView,
+        verificationRunsView(TYPE),
+        specsModelsView(TYPE),
+        specsPropertiesView(TYPE),
+        claimedPropertiesView,
+      ],
     },
     // Its gate is there when a gates plugin is, its landing report when the coordination plugin is, its views when the ui plugin is:
     // without them, nothing lists either.

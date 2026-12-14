@@ -58,12 +58,10 @@ export interface ClaimedProperties {
   dropped: number
 }
 
-const verdictOf = (ctx: Context, i: Item): Verdict =>
-  hasFlag(ctx, i, "refutes") ? "fails" : hasFlag(ctx, i, "proves") ? "holds" : "unverified"
+const verdictOf = (ctx: Context, i: Item): Verdict => hasFlag(ctx, i, "refutes") ? "fails" : hasFlag(ctx, i, "proves") ? "holds" : "unverified"
 
 /** A check that verifies nothing any more: ended (or retired) without proving or refuting. */
-const gone = (ctx: Context, i: Item): boolean =>
-  hasFlag(ctx, i, RETIRED) || (statusDef(ctx, i)?.category === "done" && verdictOf(ctx, i) === "unverified")
+const gone = (ctx: Context, i: Item): boolean => hasFlag(ctx, i, RETIRED) || (statusDef(ctx, i)?.category === "done" && verdictOf(ctx, i) === "unverified")
 
 const gateOf = (i: Item): string | undefined => {
   const g = i.meta["gate"]
@@ -162,7 +160,10 @@ export const claimedPropertiesView = {
   render(_params: Record<string, string[]>, ctx: Context) {
     const d = claimedProperties(ctx)
     const html = d.properties.length
-      ? `<table><tbody>${d.properties.map((p) => `<tr><td>${esc(p.title)}</td><td>${p.checks.map((c) => esc(`${c.method}: ${c.verdict}`)).join(", ") || "no check"}</td></tr>`).join("")}</tbody></table>`
+      ? `<table><tbody>${
+        d.properties.map((p) => `<tr><td>${esc(p.title)}</td><td>${p.checks.map((c) => esc(`${c.method}: ${c.verdict}`)).join(", ") || "no check"}</td></tr>`)
+          .join("")
+      }</tbody></table>`
       : "<p>No property is claimed yet.</p>"
     return { data: d, html }
   },

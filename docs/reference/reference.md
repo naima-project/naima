@@ -3444,6 +3444,7 @@ Refinements: a link between two models: the lower one refines the upper by a rel
 | `verification-runs` | Verification runs | every run recorded on a property, newest first: the model and property file, when, on which commit and how long when recorded, the states, the verdict, and whether its inputs changed since; the new UI's Specs place reads it |
 | `specs-models` | Models | the models the properties are checked on: their files, what each is for, the sizes their runs recorded, and the refinements the generator sets up; with file=<path>, one file's text |
 | `specs-properties` | Properties | every property with its formula, its model and its last run: the verdict, the state space's size, and the counterexample when one was recorded |
+| `claimed-properties` | Claimed properties | every property the project claims — a requirement with the checks that verify it, or a test or property item that verifies no requirement — each check with its method (the verifier it names, else its type, so a method a plugin adds is listed with no change), its verdict, the day of its last run and whether naima verify runs it again; and every method there is, a verifier no property uses yet included; the new UI's Properties screen reads it |
 
 ## tools
 

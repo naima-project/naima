@@ -71,8 +71,7 @@ export const ACTIONS: readonly { name: string; words: string[]; says: string; bu
   {
     name: "verify",
     words: ["verify"],
-    says:
-      "run the verifier of each properties item named and attach its run, which sets its verdict: a property's Run its checks (naima verify <property>...)",
+    says: "run the verifier of each properties item named and attach its run, which sets its verdict: a property's Run its checks (naima verify <property>...)",
     budget: "2h",
     progress: true,
   },
