@@ -245,7 +245,7 @@ The frame receives Naima's design tokens as CSS custom properties, such as `--co
 and `--font-family-body`. They follow the light and dark themes.
 
 The tab's own widgets are a library your view can import as `@naima/study/…`: `Mosaic.svelte` (cards tiling the window; a view declared in parts needs no layout of its
-own), `Graph.svelte` (a graph laid out by itself), `Timeline.svelte` and `Sequence.svelte` (a UML sequence diagram). They are the UI stance's widgets, shipped at
+own), `Graph.svelte` (a graph laid out by itself), `Timeline.svelte` and `Sequence.svelte` (a UML sequence diagram), and `Info.svelte`, the explanation behind an (i) button. They are the UI stance's widgets, shipped at
 `naima-tracker/naima/src/plugins/verifier-mcrl2/widgets/study/` in your project. The build finds them through the `@naima/study` alias in `view/vite.config.ts`, which also injects the styles into `view.js` and shares one copy of `svelte`. The example lives
 inside Naima, so its alias points four folders up; in your project, point it at the Naima you use.
 
@@ -256,8 +256,10 @@ inside Naima, so its alias points four folders up; in your project, point it at 
 A view is read by someone who does not know the model. Each part says in plain words what it is and what is happening now, so the person is never left guessing whether
 something is stuck. Follow these rules whoever writes the view.
 
-1. Open every part with two or three sentences on what it shows and what the person does with it, in the model's own vocabulary and not in mCRL2's. The tab folds it to
-   two lines, and a click opens it.
+1. Open every part with at most one short line, in the model's own vocabulary and not in mCRL2's. Put what the part shows and what the person does with it behind an
+   `Info` beside the part's title: `<Info label="About the hubs">…</Info>`, imported as `import Info from "@naima/study/Info.svelte"`. It is a small (i) button
+   that shows its text under it and hides it again, with a click, Enter or Space; Escape or a press outside hides it. It takes the frame's theme variables, so it
+   follows light and dark.
 2. Under it, say what is happening now, computed from the state, one line per thing that matters: what is waiting, on whom, and what the person can do. When the model
    waits for the person, name the steps that move it on. When nothing can happen, say why.
 3. Explain every status the part draws, the first time it can appear and in the legend. In the scheduler, "in the store?" is a question the store has not answered yet,
