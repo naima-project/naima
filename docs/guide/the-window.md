@@ -276,6 +276,14 @@ Only what waits for you is orange. The list under them is the same list as every
 - Tests lists the tests and properties that fail, and folds those that pass again this week. A test opened beside the list says since when it fails and when it last passed.
 - History is the diary: what was decided and what changed the project, a day to a group. A choice under the sentence shows only what was decided with you, only what was finished, or everything.
 - Metrics is the metrics page, described next.
+- Properties, the fourth tab under Work beside Bugs, Features and Failed tests (`#properties`), answers what the project claims and what
+  proves it. Holding stands on its own card; Failing and Not yet verified share a panel. A property holds when every check of it holds,
+  fails when one fails, and is not yet verified otherwise; a check is a test or a properties item that verifies it, and its method is the
+  verifier that runs it, or its type. Each release has a card, the most failing first; a row shows its verdict and a small mark for each
+  method. "Verified by" filters the cards and releases by one method, and the address keeps the choice (`#properties?method=mcrl2`). A
+  property opens as a page in the centre, as a bug does: its verdict by each method with the checks under each, and Run its checks, which
+  runs `naima verify` on the checks Naima can run, shows its progress, and reads the verdicts again when it ends. A check that needs hands
+  (a test a person runs) is named, never run.
 
 ### Formal models and UI design
 
