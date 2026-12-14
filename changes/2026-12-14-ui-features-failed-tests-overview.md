@@ -15,5 +15,6 @@ others. The rest is one click away.
 
 A feature or a test opens as a page in the centre column, as a bug does: a breadcrumb back to the screen and its release, its state, what it
 says, its history and its details, with J and K for the next and previous item, Escape or the breadcrumb back to the overview where it was
-left, and the item in the address. A feature's page offers Start now, Move to a release, Comment and Withdraw; a test's page offers Run it,
-Move to a release and Comment. The `items` view now says who runs a test (`runBy`).
+left, and the item in the address. A feature's page offers Start now, Move to a release, Comment and Withdraw; a test's page offers Run it
+(or, on a test the owner runs, Passed and Failed), Move to a release, Comment and Withdraw. A failing property stands on the release its
+item names. The `items` view now says who runs a test (`runBy`).

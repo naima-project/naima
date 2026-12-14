@@ -534,7 +534,7 @@ const closeCommand = (repositories: readonly string[]): Command => ({
     {
       name: "--wont-fix",
       says:
-        "close it as won't fix, with --reason: the item stays where it is, in its type's status for work deliberately not done (a bug's wontfix, a todo's or a requirement's dropped, a feature's withdrawn), and the reason is added to its page as a note by the person who ordered it",
+        "close it as won't fix, with --reason: the item stays where it is, in its type's status for work deliberately not done (a bug's wontfix, a todo's or a requirement's dropped, a feature's or a test's withdrawn), and the reason is added to its page as a note by the person who ordered it",
     },
     {
       name: "--force",
@@ -938,7 +938,7 @@ export default function trackers(options: Record<string, unknown> = {}): Plugin 
           partial: { category: "open", says: "performed in part" },
           failed: { category: "open", refutes: true, says: "performed, and what it proves does not hold" },
           passed: { category: "done", proves: true, says: "performed, and it holds; the page carries the measurement" },
-          withdrawn: { category: "done", says: "no longer applies: what it would prove was reversed; the page says by what" },
+          withdrawn: { category: "done", flags: [DECLINED], says: "no longer applies: what it would prove was reversed or is no longer wanted; the page says why" },
         },
         initialStatus: "open",
         template: gesture,
