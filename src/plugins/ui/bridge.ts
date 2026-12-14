@@ -19,7 +19,8 @@
 //   ui-construction                the UI construction the project's stance-ui.json declares (construction.ts): { construction:
 //                                  { stance, mood, tokens, widgets, checks } | null }, read from the files, nothing run
 //   study {id}                     one study, with its stepper's bytes (`stepper`, base64) and the addresses of its frames
-//                                  (`frames`: the host page, the observer and the view, the last two null when absent)
+//                                  (`frames`: the host page, the observer and the view, the last two null when absent, and
+//                                  `stamp`, the latest modification time of those two files, which a build changes)
 //                                  and the files a person may edit in the tab (`files`), the model first
 //   study-file {id, file}          the text of one of those files
 //   study-formulas {id}            the study's properties (study-formulas.ts): each formula's text, its sentence (the
@@ -74,7 +75,7 @@
 //
 // Every command reads the files when it is called, so the UI is live.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { Buffer } from "node:buffer"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import {
@@ -567,6 +568,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       const id = text(args["id"])
       const study = findStudies(ctx.root, ctx.program, ctx.trackerRoot).find((s) => s.id === id)
       if (!study) throw new Error(`no study ${String(args["id"])}`)
+      const stamp = framesStamp(join(ctx.root, dirname(study.file)), [study.observer, study.view])
       if (study.kind !== "declared" || (study.stepper === null && study.problems.length === 0)) {
         // A default study, or a declared one with no stepper of its own (it only adds its words): stepped through its
         // generated code in a sandboxed frame, or on its space explored here.
@@ -592,6 +594,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
             code: code ? opts.fileUrl(`study-code-${study.id}`, code) : null,
             card,
             cardBuilt: tab?.card ? existsSync(join(ctx.root, tab.card.page)) : false,
+            stamp,
           },
           saved: savedPaths(ctx.root, study) as unknown as Json,
           files: studyFiles(ctx.root, study),
@@ -604,7 +607,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       return json({
         ...study,
         stepper,
-        frames: { host: opts.fileUrl("naima-study", "host.html"), observer: frame(study.observer), view: frame(study.view) },
+        frames: { host: opts.fileUrl("naima-study", "host.html"), observer: frame(study.observer), view: frame(study.view), stamp },
         saved: savedPaths(ctx.root, study) as unknown as Json,
         files: studyFiles(ctx.root, study),
       })
@@ -958,4 +961,22 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       opts.pool?.close()
     },
   }
+}
+
+/**
+ * The stamp of a study's frames: the latest modification time, in whole milliseconds, of its observer and view files, null
+ * when it has neither. A build that writes them again changes it, and the tab frames them anew (develop/models-tab.md §15).
+ */
+export function framesStamp(dir: string, files: readonly (string | null)[]): number | null {
+  let stamp: number | null = null
+  for (const rel of files) {
+    if (rel === null) continue
+    try {
+      const t = Math.floor(statSync(join(dir, rel)).mtimeMs)
+      if (stamp === null || t > stamp) stamp = t
+    } catch {
+      // A file the build has not written yet has no time.
+    }
+  }
+  return stamp
 }
