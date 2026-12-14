@@ -21,6 +21,11 @@ export const ACTIONS: readonly { name: string; words: string[]; says: string; bu
     says: "put an item on one goal or release, off the others: args are the item and the gate (naima set <item> gate=<gate>)",
   },
   {
+    name: "set-priority",
+    words: ["set"],
+    says: "set how urgent an item is: args are the item and the priority, now, next, later or parked (naima set <item> priority=<priority>)",
+  },
+  {
     name: "confirm",
     words: ["confirm"],
     says: 'approve a proposed requirement: args are the requirement and the yes, restated (naima confirm <requirement> --words "<yes>")',
@@ -70,6 +75,9 @@ export const ACTIONS: readonly { name: string; words: string[]; says: string; bu
   },
 ]
 
+/** The priorities an item's urgency is set to (the triage plugin's field priority), most urgent first. */
+export const PRIORITIES: readonly string[] = ["now", "next", "later", "parked"]
+
 /** An action by its name. */
 export const actionOf = (name: string) => ACTIONS.find((a) => a.name === name)
 
@@ -94,6 +102,10 @@ export function actionArgv(name: string, args: unknown): string[] | string {
   if (action.name === "move-gate") {
     return one(2, "the item and the gate") ??
       (/^[\w.-]+$/.test(args[1] as string) ? ["set", args[0] as string, `gate=${args[1]}`] : "move-gate takes a gate's name")
+  }
+  if (action.name === "set-priority") {
+    return one(2, "the item and the priority") ??
+      (PRIORITIES.includes(args[1] as string) ? ["set", args[0] as string, `priority=${args[1]}`] : `set-priority takes one of ${PRIORITIES.join(", ")}`)
   }
   if (action.name === "confirm") return one(2, "the requirement and the yes") ?? ["confirm", args[0] as string, "--words", args[1] as string]
   if (action.name === "wont-fix") return one(2, "the item and the reason") ?? ["close", args[0] as string, "--wont-fix", "--reason", args[1] as string]
@@ -160,6 +172,7 @@ export const TRUNK_ACTIONS: ReadonlySet<string> = new Set([
   "note",
   "start",
   "move-gate",
+  "set-priority",
   "confirm",
   "wont-fix",
   "plan-propose",
