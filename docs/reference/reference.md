@@ -4864,3 +4864,4 @@ naima stance-ui toolchain
 | `ui-testing-matrix` | Every check runs in the same matrix of windows, pointers, themes and text sizes, written in one place | everyone | must | `ui-reflow` | `ui-reflow` |  |
 | `ui-user-preferences` | The interface follows the user's settings: motion, contrast, colour scheme, forced colours and transparency | everyone | must | `ui-preferences` | `ui-preferences` |  |
 | `ui-viewport-and-device` | The page fits the device's real window: dynamic viewport units, safe areas, both orientations, the keyboard | everyone | must | `ui-viewport` | `ui-viewport` |  |
+| `ui-views-state-their-questions` | Every view states the question or questions it answers, at its top and at the top of each of its parts, and shows what answers them | agents | must |  | `agent` |  |
