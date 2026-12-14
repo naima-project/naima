@@ -1,0 +1,1 @@
+import{Ir as e,Lr as t}from"./core-CYHysh-x.js";function n(n){return t()||e.includes(n)}export{n as t};
