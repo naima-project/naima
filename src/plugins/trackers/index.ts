@@ -775,6 +775,8 @@ export interface ItemRow {
   askedBy: string | null
   /** The branch it was filed on, as its origin says, or null. */
   line: string | null
+  /** Who runs it, for a test (its field runBy: human, agent or build), or null. */
+  runBy: string | null
 }
 
 /** A string field of an item's origin, or null. */
@@ -810,6 +812,7 @@ export function itemRows(ctx: Context, type: string): ItemRow[] {
       proofs: linked(ctx, i, "verified-by").map((p) => ({ ref: label(p), type: p.type, title: p.meta.title, status: p.meta.status })),
       askedBy: originOf(i, "askedBy"),
       line: originOf(i, "branch"),
+      runBy: typeof i.meta["runBy"] === "string" && i.meta["runBy"] ? i.meta["runBy"] : null,
     }))
     .sort((a, b) => (a.created ?? "").localeCompare(b.created ?? "") || a.ref.localeCompare(b.ref))
 }
@@ -821,7 +824,7 @@ const itemsUiView = {
   name: "items",
   title: "Items",
   says:
-    "every item of a type, open and closed, oldest first, each with its status, where it stands (unfixed, fixed, resolved, closed), its dates, gate, priority, impact, proofs, who asked for it and the branch it was filed on: `?type=` picks the type (bugs); the bugs and features screens of naima ui read it",
+    "every item of a type, open and closed, oldest first, each with its status, where it stands (unfixed, fixed, resolved, closed), its dates, gate, priority, impact, proofs, who asked for it, the branch it was filed on and, for a test, who runs it: `?type=` picks the type (bugs); the bugs and features screens of naima ui read it",
   screen: true,
   render(params: Record<string, string[]>, ctx: Context) {
     const type = params["type"]?.[0] ?? "bugs"
