@@ -938,7 +938,11 @@ export default function trackers(options: Record<string, unknown> = {}): Plugin 
           partial: { category: "open", says: "performed in part" },
           failed: { category: "open", refutes: true, says: "performed, and what it proves does not hold" },
           passed: { category: "done", proves: true, says: "performed, and it holds; the page carries the measurement" },
-          withdrawn: { category: "done", flags: [DECLINED], says: "no longer applies: what it would prove was reversed or is no longer wanted; the page says why" },
+          withdrawn: {
+            category: "done",
+            flags: [DECLINED],
+            says: "no longer applies: what it would prove was reversed or is no longer wanted; the page says why",
+          },
         },
         initialStatus: "open",
         template: gesture,
