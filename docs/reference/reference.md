@@ -1058,7 +1058,7 @@ naima close <item> --wont-fix --reason "<why>"
 
 | Option | Default | What it does |
 |---|---|---|
-| `--wont-fix` |  | close it as won't fix, with --reason: the item stays where it is, in its type's status for work deliberately not done (a bug's wontfix, a todo's or a requirement's dropped, a feature's withdrawn), and the reason is added to its page as a note by the person who ordered it |
+| `--wont-fix` |  | close it as won't fix, with --reason: the item stays where it is, in its type's status for work deliberately not done (a bug's wontfix, a todo's or a requirement's dropped, a feature's or a test's withdrawn), and the reason is added to its page as a note by the person who ordered it |
 | `--force` |  | close it although a write hook refuses — for the one who owns the evidence, say an item this branch claims whose proof someone else performed |
 | `--reason` |  | close a todo whose work is a judgement with no code — kind review or decision, its status done or dropped — without a proof: what was settled and where it is written, kept in closedBecause and listed by naima check as closed-without-proof |
 
@@ -1159,7 +1159,7 @@ Tests: a gesture that proves something, and its result. Items live in `naima-tra
 | `partial` | open |  | performed in part |
 | `failed` | open | refutes | performed, and what it proves does not hold |
 | `passed` | done | proves | performed, and it holds; the page carries the measurement |
-| `withdrawn` | done |  | no longer applies: what it would prove was reversed; the page says by what |
+| `withdrawn` | done | declined | no longer applies: what it would prove was reversed or is no longer wanted; the page says why |
 
 ### type: closed
 
@@ -1236,7 +1236,7 @@ Traits: `fixable`, `archive`.
 
 | View | Title | What it shows |
 |---|---|---|
-| `items` | Items | every item of a type, open and closed, oldest first, each with its status, where it stands (unfixed, fixed, resolved, closed), its dates, gate, priority, impact, proofs, who asked for it and the branch it was filed on: `?type=` picks the type (bugs); the bugs and features screens of naima ui read it |
+| `items` | Items | every item of a type, open and closed, oldest first, each with its status, where it stands (unfixed, fixed, resolved, closed), its dates, gate, priority, impact, proofs, who asked for it, the branch it was filed on and, for a test, who runs it: `?type=` picks the type (bugs); the bugs and features screens of naima ui read it |
 
 ## coordination
 

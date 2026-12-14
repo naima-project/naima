@@ -534,7 +534,7 @@ const closeCommand = (repositories: readonly string[]): Command => ({
     {
       name: "--wont-fix",
       says:
-        "close it as won't fix, with --reason: the item stays where it is, in its type's status for work deliberately not done (a bug's wontfix, a todo's or a requirement's dropped, a feature's withdrawn), and the reason is added to its page as a note by the person who ordered it",
+        "close it as won't fix, with --reason: the item stays where it is, in its type's status for work deliberately not done (a bug's wontfix, a todo's or a requirement's dropped, a feature's or a test's withdrawn), and the reason is added to its page as a note by the person who ordered it",
     },
     {
       name: "--force",
@@ -775,6 +775,8 @@ export interface ItemRow {
   askedBy: string | null
   /** The branch it was filed on, as its origin says, or null. */
   line: string | null
+  /** Who runs it, for a test (its field runBy: human, agent or build), or null. */
+  runBy: string | null
 }
 
 /** A string field of an item's origin, or null. */
@@ -810,6 +812,7 @@ export function itemRows(ctx: Context, type: string): ItemRow[] {
       proofs: linked(ctx, i, "verified-by").map((p) => ({ ref: label(p), type: p.type, title: p.meta.title, status: p.meta.status })),
       askedBy: originOf(i, "askedBy"),
       line: originOf(i, "branch"),
+      runBy: typeof i.meta["runBy"] === "string" && i.meta["runBy"] ? i.meta["runBy"] : null,
     }))
     .sort((a, b) => (a.created ?? "").localeCompare(b.created ?? "") || a.ref.localeCompare(b.ref))
 }
@@ -821,7 +824,7 @@ const itemsUiView = {
   name: "items",
   title: "Items",
   says:
-    "every item of a type, open and closed, oldest first, each with its status, where it stands (unfixed, fixed, resolved, closed), its dates, gate, priority, impact, proofs, who asked for it and the branch it was filed on: `?type=` picks the type (bugs); the bugs and features screens of naima ui read it",
+    "every item of a type, open and closed, oldest first, each with its status, where it stands (unfixed, fixed, resolved, closed), its dates, gate, priority, impact, proofs, who asked for it, the branch it was filed on and, for a test, who runs it: `?type=` picks the type (bugs); the bugs and features screens of naima ui read it",
   screen: true,
   render(params: Record<string, string[]>, ctx: Context) {
     const type = params["type"]?.[0] ?? "bugs"
@@ -935,7 +938,11 @@ export default function trackers(options: Record<string, unknown> = {}): Plugin 
           partial: { category: "open", says: "performed in part" },
           failed: { category: "open", refutes: true, says: "performed, and what it proves does not hold" },
           passed: { category: "done", proves: true, says: "performed, and it holds; the page carries the measurement" },
-          withdrawn: { category: "done", says: "no longer applies: what it would prove was reversed; the page says by what" },
+          withdrawn: {
+            category: "done",
+            flags: [DECLINED],
+            says: "no longer applies: what it would prove was reversed or is no longer wanted; the page says why",
+          },
         },
         initialStatus: "open",
         template: gesture,
