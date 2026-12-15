@@ -127,6 +127,7 @@ const blank = (file: string, kind: "codegen" | "plain"): Study => ({
   situations: [],
   diagrams: "",
   parts: [],
+  preview: null,
   paths: "paths",
   properties: [],
   system: null,

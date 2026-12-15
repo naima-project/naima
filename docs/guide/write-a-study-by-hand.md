@@ -169,12 +169,15 @@ The declaration sits in comments in an mCRL2 file next to the model, so it trave
 
 Each line between the markers is `% <key> <value>`.
 
-- `title` and `says` are what the tab's list of studies shows.
+- `title` and `says` are what the study's card in the Models tab shows.
 - `model` names the model, only to show it.
 - `stepper` is the module of step 4. It is required.
 - `observer` and `view` are the modules of steps 6 and 7. Without them the tab still shows the state, the steps and the path.
 - `config` gives the stepper's configuration as `name=value` pairs separated by spaces, such as `w=2 r=4`. Missing ones take the stepper's defaults. The lock has none.
 - `diagrams` names the standard diagrams the view draws (step 8).
+- `preview` is the picture of the study's card in the Models tab: one of the view's `parts` by its id, such as `% preview chor`, which the view draws
+  at the model's first state, or a picture file in the study's folder (`.svg`, `.png`, `.jpg` or `.webp`), such as `% preview preview.svg`. Without it the card
+  draws the first states Naima explored, as a small graph. A value that names neither is a problem of the study.
 - `properties` is a folder of `.mcf` files, each a modal mu-calculus formula, and `paths` the folder where counterexamples and recorded paths are saved.
 - `system` is the mCRL2 specification the properties are checked on. For a naima-codegen model it is one of the systems it generates, which the tab generates again before
   each check, so the check sees the model as you saved it.
@@ -284,7 +287,7 @@ means, and can have a view. Put a `%@ui` block in its `.mcrl2` file (or in the `
   `%@state` and `%@situation` lines too.
 - `intro` is two or three sentences shown as the study's opening line. A person closes it, and it comes back from the row above the cards. The key may be repeated, and the
   lines join.
-- `observer`, `view`, `parts` and `diagrams` as in steps 5 and 6, with paths relative to the model file's folder. The observer folds the steps the default study takes. Each
+- `observer`, `view`, `parts`, `preview` and `diagrams` as in steps 5 and 6, with paths relative to the model file's folder. The observer folds the steps the default study takes. Each
   step carries its label as mCRL2 prints it (`ask(c1)`), its action and its arguments, and state values are what mCRL2 prints, such as `true`, `[c1, c2]` or `{m1}`. A plain
   model has only inputs, so an entry has no outputs.
 

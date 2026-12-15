@@ -22,6 +22,8 @@
 //                                  (`frames`: the host page, the observer and the view, the last two null when absent, and
 //                                  `stamp`, the latest modification time of those two files, which a build changes)
 //                                  and the files a person may edit in the tab (`files`), the model first
+//   study-cards                    what each study's card in the Models tab shows, from the cache alone (study-cards.ts):
+//                                  its picture file, its main property's verdict, its space's size and a sketch of its first states
 //   study-file {id, file}          the text of one of those files
 //   study-formulas {id}            the study's properties (study-formulas.ts): each formula's text, its sentence (the
 //                                  property item's says, else the file's opening comment) and glosses, and the
@@ -114,6 +116,7 @@ import { commandJson, type JsonOf, metroData, VIEW_OF_COMMAND } from "./metro.ts
 import { construction } from "./construction.ts"
 import { findStudies, savedPaths, type Study } from "./studies.ts"
 import { studyFormulas } from "./study-formulas.ts"
+import { studyCard } from "./study-cards.ts"
 import { findTours } from "./tours.ts"
 import { bring as bringToChat, broughtOf, stand as chatStand, withdraw as withdrawChat } from "./chat-channel.ts"
 import { checkFile, inUiTab, spaceFile, spaceSystem, studyCache, studyCode, uiTab } from "./study-space.ts"
@@ -564,6 +567,11 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       // The app as one thing: its name and the machine that routes between its screens, which the tab opens first.
       const app = tab ? { name: tab.app.name ?? (ctx.root.split(/[\\/]/).filter(Boolean).pop() ?? ""), machine: tab.app.machine, parts: tab.app.parts } : null
       return json({ studies: tab ? all.filter((s) => inUiTab(tab, s)) : [], app })
+    },
+    // What the Models tab's cards show of each study, from the cache alone (study-cards.ts): nothing is explored or checked.
+    "study-cards": () => {
+      const all = findStudies(ctx.root, ctx.program, ctx.trackerRoot)
+      return json({ cards: all.map((s) => studyCard(ctx.root, s, (rel) => opts.fileUrl(`study-${s.id}`, rel))) as unknown as Json })
     },
     study: (args) => {
       const id = text(args["id"])

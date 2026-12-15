@@ -48,6 +48,12 @@ export interface Study {
   diagrams: string
   /** The view's parts, each a card of its own (`id: title; …`); empty when the view is one card. */
   parts: { id: string; title: string }[]
+  /**
+   * What the Models tab's card of the study shows (`% preview`): one of its `parts`, drawn by the view at the model's
+   * first state, or a picture file in its folder (relative to the declaring file's folder); null when not declared, and
+   * the card then draws the first states explored.
+   */
+  preview: { part: string } | { file: string } | null
   /** The folder of the study's saved paths (relative to the declaring file), or null: counterexamples, test paths, runs. */
   paths: string | null
   /** The property files (`.mcf`) of the folder `properties` names, relative to the declaring file's folder; empty when none. */
@@ -90,6 +96,7 @@ const KEYS = [
   "intro",
   "diagrams",
   "parts",
+  "preview",
   "paths",
   "properties",
   "system",
@@ -100,6 +107,8 @@ const KEYS = [
   "run-windows",
 ]
 const BEGIN = /^%@ui\s+begin\s*$/
+/** The picture files a `% preview` may name. */
+const PICTURE = /\.(svg|png|jpe?g|webp)$/i
 const END = /^%@ui\s+end\s*$/
 
 /** The id of the study a file declares: lowercase letters, digits and dashes. */
@@ -154,6 +163,7 @@ function studyOf(root: string, file: string, text: string): Study | null {
     says: "",
     diagrams: "",
     parts: [],
+    preview: null,
     paths: null,
     properties: [],
     system: null,
@@ -208,6 +218,7 @@ function studyOf(root: string, file: string, text: string): Study | null {
     if (!m) study.problems.push(`the part ${part} is not "id: title"`)
     else study.parts.push({ id: m[1]!, title: m[2]!.trim() })
   }
+  applyPreview(study, dir, values["preview"])
   for (const part of (values["config"] ?? "").split(/\s+/).filter(Boolean)) {
     const eq = /^([A-Za-z_][A-Za-z0-9_]*)=(.+)$/.exec(part)
     const v = eq?.[2]
@@ -440,6 +451,16 @@ export function applyWords(study: Study, root: string, block: Record<string, str
     if (m) study.parts.push({ id: m[1]!, title: m[2]!.trim() })
     else study.problems.push(`the part ${part} is not "id: title"`)
   }
+  applyPreview(study, dir, block["preview"])
+}
+
+/** The study's `% preview`: one of its parts (read before it), or a picture file in its folder `dir`; else a problem. */
+function applyPreview(study: Study, dir: string, preview: string | undefined): void {
+  if (!preview) return
+  const full = inside(dir, preview)
+  if (study.parts.some((p) => p.id === preview)) study.preview = { part: preview }
+  else if (full !== null && PICTURE.test(preview) && isFile(full)) study.preview = { file: gitPath(relative(dir, full)) }
+  else study.problems.push(`the preview ${preview} names neither a part nor a picture file (.svg, .png, .jpg, .webp) in the study's folder`)
 }
 
 /** A well-formed block with no stepper: it words the default study of the model it names or sits in, and declares none. */
