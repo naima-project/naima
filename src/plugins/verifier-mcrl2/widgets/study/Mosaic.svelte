@@ -372,9 +372,12 @@
   .card[data-drop="bottom"]::after {
     inset-block-start: 50%;
   }
+  /* One row, however long the title: the title wraps inside it and the card's tools stay at its end, so the contents
+     start right under the title. Wrapping the row instead would put the tools, invisible at rest, on a row of their own
+     under the title, an empty band between the title and the contents. */
   .bar {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-sm);
     min-block-size: var(--size-target);
@@ -423,6 +426,8 @@
     font-weight: var(--font-weight-strong);
     color: var(--color-text);
   }
+  /* The card's own controls take the room the title leaves, and at least their widest one: they wrap among themselves,
+     never under the title, and never shrink to lie over the tools. */
   .own {
     flex: 1 1 0;
     display: flex;
@@ -430,7 +435,7 @@
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-xs);
-    min-inline-size: 0;
+    min-inline-size: min-content;
   }
   .tools {
     flex: none;
