@@ -276,12 +276,16 @@ button shows every item left.
 ### The calm pages
 
 Bugs, Tests, Metrics and History have a fixed tab each in the header, beside Home, on every page, with the tab of the page shown marked. They open from the stage's index on Home too, and keep their own
-addresses (`#bugs`, `#failed_tests`, `#metrics`, `#diary`). An agent shows one by name, for example `show` with the screen `metrics`. Bugs, Tests and History open with a ring and one sentence on how things stand.
+addresses (`#bugs`, `#failed_tests`, `#metrics`, `#diary`). An agent shows one by name, for example `show` with the screen `metrics`. Bugs and Tests open with their question and how things stand; History opens with its question, "What was decided, and what changed?".
 Only what waits for you is orange. The list under them is the same list as everywhere else.
 
 - Bugs lists every bug by where it stands: what needs you, what to fix now, next, not sorted yet and later, then what is fixed and waiting to land or proven.
 - Tests lists the tests and properties that fail, and folds those that pass again this week. A test opened beside the list says since when it fails and when it last passed.
-- History is the diary: what was decided and what changed the project, a day to a group. A choice under the sentence shows only what was decided with you, only what was finished, or everything.
+- History is the project's journal, newest first, a day to a heading and each moment one line: its hour, its mark and its text. A decision
+  taken with you says With you, and an item finished says Finished, in green, and opens the item's page. A switch beside the question
+  shows All, only what was decided With you or only what was Finished, each of the two with how many there are. Each day ends with one
+  quiet line, such as "and 7 routine changes", that unfolds in place to say what they were: the items filed, what was set aside, the
+  work landed, and the items finished past the first five of the day.
 - Metrics is the metrics page, described next.
 - Properties, the fourth tab under Work beside Bugs, Features and Failed tests (`#properties`), answers what the project claims and what
   proves it. Holding stands on its own card; Failing and Not yet verified share a panel. A property holds when every check of it holds,
