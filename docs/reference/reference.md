@@ -3372,6 +3372,7 @@ Refinements: a link between two models: the lower one refines the upper by a rel
 | `verifierOptions` | object | properties | options handed to the verifier with the model and the property, as a JSON object |  |
 | `says` | string | properties, refinements | one sentence in plain words: for a property, what must hold and of what; for a refinement, what the lower model guarantees with respect to the upper |  |
 | `glosses` | object | properties | the parts of the property's formula, each by its exact text, paired with a plain phrase, in reading order: a JSON object, written with naima explain |  |
+| `runView` | enum | properties | how a property's page in the UI draws its run (its counterexample or witness): unset, a list of steps when a run is recorded and nothing when none is | `sequence` a sequence chart: each step a message from one agent to another; `steps` a numbered list of the steps, each by its action; `none` no run: the property simply holds or fails |
 | `lower` | string | refinements | the refining model, a path from the project root |  |
 | `upper` | string | refinements | the model it refines, a path from the project root |  |
 | `relation` | string | refinements | the relation the lower model is checked against the upper by |  |

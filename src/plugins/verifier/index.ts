@@ -2146,6 +2146,18 @@ export default function verifier(): Plugin {
           "the parts of the property's formula, each by its exact text, paired with a plain phrase, in reading order: a JSON object, written with naima explain",
         appliesTo: [TYPE],
       },
+      {
+        name: "runView",
+        kind: "enum",
+        says:
+          "how a property's page in the UI draws its run (its counterexample or witness): unset, a list of steps when a run is recorded and nothing when none is",
+        values: {
+          sequence: "a sequence chart: each step a message from one agent to another",
+          steps: "a numbered list of the steps, each by its action",
+          none: "no run: the property simply holds or fails",
+        },
+        appliesTo: [TYPE],
+      },
       { name: "lower", kind: "string", says: "the refining model, a path from the project root", appliesTo: [REFINEMENTS] },
       { name: "upper", kind: "string", says: "the model it refines, a path from the project root", appliesTo: [REFINEMENTS] },
       { name: "relation", kind: "string", says: "the relation the lower model is checked against the upper by", appliesTo: [REFINEMENTS] },

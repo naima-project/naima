@@ -295,11 +295,16 @@ Only what waits for you is orange. The list under them is the same list as every
   fails when one fails, and is not yet verified otherwise; a check is a test or a properties item that verifies it, and its method is the
   verifier that runs it, or its type. Each release has a card, the most failing first; a row shows its verdict and a small mark for each
   method. "Verified by" filters the cards and releases by one method, and the address keeps the choice (`#properties?method=mcrl2`). A
-  property opens as a page in the centre, as a bug does: its verdict by each method with the checks under each, and Run its checks, which
-  runs `naima verify` on the checks Naima can run, shows its progress, and reads the verdicts again when it ends. A check that needs hands
-  (a test a person runs) is named, never run. A check that model checking runs shows its formula part by part, with what
-  each part means, the model it is checked on, its last run and any counterexample recorded, which plays on the model's
-  drawing in Specs, Models. A property is what the project wants to know, and a formula is one way of checking it, so
+  property opens as a page in the centre, as a bug does. Its verdict stands alone, with Check again, which runs `naima verify` on the
+  checks Naima can run, shows its progress, and reads the verdicts again when it ends; a check that needs hands (a test a person runs)
+  is named, never run. Beside it are what the property means (its `says`, and its own comment folded to one line) and its run, drawn by
+  the view the property names in its `runView`: `sequence`, a sequence chart where each step is a message from its first argument to the
+  first member of its set (`{x}`) or to its second argument; `steps`, the steps numbered; or `none`. A property that names none shows its
+  steps when a run is recorded or it fails, and nothing otherwise. Only a counterexample the verifier recorded is drawn, and when the
+  view asks for a run and none was kept, the page says "No run recorded". The formula comes next, folded: laid out a conjunct to a
+  block and highlighted, the part the failing run's last step names marked, with its recorded glosses, its file, its model, its last
+  run, Open in Models and Copy the formula. Then its checks by method, when other items verify it, and the related properties: those it
+  is linked to and those on the same model. A property is what the project wants to know, and a formula is one way of checking it, so
   Specs has no Properties tab of its own.
 
 ### Formal models and UI design
