@@ -1,1 +1,0 @@
-import"./runtime-Bi5JbOE1.js";import e from"./Models-BipPU8yo.js";function t(t){e(t,{which:`uiModels`})}export{t as default};
