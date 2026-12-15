@@ -146,7 +146,8 @@ link opens the screen filtered the same way. An agent sets the same choice throu
 ### Lists, links and the item drawer
 
 Bugs and Features open on one sentence, such as how many bugs are to fix now, and the list under it. A feature built and not yet landed on the main line is listed
-as built and waiting to land, as a fixed bug is.
+as built and waiting to land, as a fixed bug is. Features lists every feature, open, shipped or withdrawn, in a card a release, with No release for those on no
+release gate, and Open, Asked and Built each list the features they count.
 
 A row opens its item in a drawer on the right: what it is and where it stands, its release, priority and dates, why it waits, what it is about, its links and its
 history, with "Open its page" at the top. Every item has the address `#item/<type>/<slug>`. A release or goal named in a row opens the Plan with What's left on that goal
@@ -280,7 +281,9 @@ addresses (`#bugs`, `#failed_tests`, `#metrics`, `#diary`). An agent shows one b
 Only what waits for you is orange. The list under them is the same list as everywhere else.
 
 - Bugs lists every bug by where it stands: what needs you, what to fix now, next, not sorted yet and later, then what is fixed and waiting to land or proven.
-- Tests lists the tests and properties that fail, and folds those that pass again this week. A test opened beside the list says since when it fails and when it last passed.
+- Tests lists every test, failing, waiting for you, passed or withdrawn, and the properties that fail, in a card a release: the most failing first, the
+  releases reached after the others, the newest first, and No release for the tests on no release gate. Failing and Passing each list the tests they count,
+  and Holding links to Properties. A test opened from the list says since when it fails and when it last passed.
 - History is the diary: what was decided and what changed the project, a day to a group. A choice under the sentence shows only what was decided with you, only what was finished, or everything.
 - Metrics is the metrics page, described next.
 - Properties, the fourth tab under Work beside Bugs, Features and Failed tests (`#properties`), answers what the project claims and what
