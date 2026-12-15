@@ -169,8 +169,10 @@ naima refine models/job-detailed.mcrl2 models/job.mcrl2 --relation "trace inclus
   --says "Every run of the detailed job is a run of the job, once its logging and its clock are hidden."
 ```
 
-The Specs place of the UI shows these words: the sentence above the formula, each gloss beside its part, and each refinement as a rung of the models' ladder. Text
-the UI makes up from the formula's structure is marked as generated. With the mCRL2 verifier on, the check `explained-formal-work` of `naima check` names every
+The UI shows these words: a property's page in Properties leads with its sentence, and lists each recorded gloss under its folded formula; the Specs place shows
+each refinement as a rung of the models' ladder. A property also names how its page draws its run, in one line of its own: `naima set <property> runView=sequence`
+for a property about messages between agents, `steps` for one about states, `none` for one that simply holds or fails; with none named, the page shows the steps
+when a run is recorded or the property fails, and nothing otherwise. With the mCRL2 verifier on, the check `explained-formal-work` of `naima check` names every
 property, model file and refinement that lacks its words, including each pair of systems a naima-codegen `MANIFEST.json` relates by refinement. The findings are
 notes. Set the option `explained` of the `verifier-mcrl2` plugin to `problem` to raise them once your material is up to the rule.
 

@@ -42,6 +42,8 @@ export interface PropertyRow {
   title: string
   says?: string
   glosses?: Record<string, string>
+  /** How its page draws its run, as its `runView` names it: `sequence`, `steps` or `none`; absent, the UI's default. */
+  view?: string
   status: string
   verifier: string
   model: string
@@ -130,6 +132,8 @@ export function recordedRefinements(ctx: Context): RecordedRefinement[] {
 }
 
 const RUN_FILE = /^run-.+\.json$/
+/** The views of a run a property may name in its `runView`. */
+const RUN_VIEWS = new Set(["sequence", "steps", "none"])
 const TEXT_KINDS = [".mcrl2", ".mcf", ".toml", ".json"]
 
 const slash = (p: string) => p.split(sep).join("/")
@@ -450,6 +454,7 @@ export function propertiesData(ctx: Context, type: string): { properties: Proper
       runs: runs.length,
     }
     if (typeof p.meta["says"] === "string" && p.meta["says"].trim()) row.says = p.meta["says"]
+    if (typeof p.meta["runView"] === "string" && RUN_VIEWS.has(p.meta["runView"])) row.view = p.meta["runView"]
     const g = p.meta["glosses"]
     if (g && typeof g === "object" && !Array.isArray(g)) {
       // In the order they were written: a JSON object keeps its keys' order.
