@@ -17,13 +17,20 @@
       color: var(--color-text);
       font-family: var(--font-family-body);
     }
-    /* The frame is a card's body: the part fills it, and only what overflows it scrolls, inside, and only downwards: a
-       part fits its card's width (the widgets scale or wrap to it), so the page never scrolls sideways. */
+    /* The frame is a card's body: the part fills it, and what overflows it scrolls, inside. A part fits its card's width
+       (the widgets scale or wrap to it), so it scrolls downwards only; a drawing of the study's own that does not scale is
+       scrolled sideways inside the card, never cut off at its edge. */
     html,
     body,
     #view {
       height: 100%;
-      overflow-x: hidden;
+    }
+    #view {
+      overflow: auto;
+    }
+    html,
+    body {
+      overflow: hidden;
     }
     #view > * {
       min-inline-size: 0;
