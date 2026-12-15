@@ -32,7 +32,8 @@ When the app is installed, `naima ui` opens it on the project, or brings its win
 opens it on a project from the Finder's side.
 
 Each project has a window of its own. Its title is the project's name, and its icon in the Dock or taskbar carries a round badge with the project's initial on
-a colour taken from the name. Cmd+R on macOS, or Ctrl+R or F5 elsewhere, reloads the page. The address holds the state of the window, so a reload brings you back
+a colour taken from the name. On macOS the window has no separate title bar: the close, minimise and zoom buttons sit at the left end of the window's top row,
+and you drag the window by any empty part of that row. Cmd+R on macOS, or Ctrl+R or F5 elsewhere, reloads the page. The address holds the state of the window, so a reload brings you back
 to the same place.
 
 ### Testing the window while it is being changed
@@ -97,6 +98,10 @@ the forwarded port to your network. When you are done, press Ctrl-C in both term
 The window opens on the rail, a thin band at the top with the newest stretch of the project's metro map and what is still ahead. Under it are the screens: Home,
 Diary, Bugs, Features, Failed tests and Metrics, then More, which lists the views that plugins add. The strip with the project and the moment stays in view while a
 screen scrolls.
+
+The top of the window is one row: the name naima (a click goes Home), the project and where its data stands, the tabs of the screens, then Back, Forward and
+the theme. On a narrow window the tabs move to a row of their own, which scrolls sideways. Each screen starts with one more row: its title with a short line
+on what it is for, the day at the end, and the rest of the explanation behind an (i).
 
 ### Switching project
 

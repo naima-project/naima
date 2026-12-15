@@ -18,6 +18,9 @@ use std::sync::Arc;
 use tauri::webview::PageLoadEvent;
 use tauri::{Manager, RunEvent, WebviewWindowBuilder};
 
+/// What the page reads to know that the window's title bar is folded into its top row.
+const TITLE_BAR_OVERLAY: &str = "window.__NAIMA_TITLE_BAR__ = 'overlay';";
+
 #[tauri::command]
 fn e2e_report(report: serde_json::Value) {
     println!("e2e: {report}");
@@ -42,8 +45,13 @@ pub fn run() {
             let sidecar = Sidecar::start(app.handle().clone())?;
             bridge::show_bundle(&sidecar, &shown);
             app.manage(Current::new(Arc::clone(&sidecar)));
+            // On macOS the window's title bar is an overlay (tauri.conf.json): the page is told so before it runs, and folds
+            // the title bar into its top row (ui/src/shell/titlebar.ts). A shell built before that says nothing, and the page
+            // keeps its plain row.
             for window in app.config().app.windows.iter().filter(|w| !w.create) {
-                WebviewWindowBuilder::from_config(app.handle(), window)?.build()?;
+                WebviewWindowBuilder::from_config(app.handle(), window)?
+                    .initialization_script(if cfg!(target_os = "macos") { TITLE_BAR_OVERLAY } else { "" })
+                    .build()?;
             }
             // Each project has a window of its own: it is named for the project and wears its badge.
             badge::show(app.handle(), &sidecar);
