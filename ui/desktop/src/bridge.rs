@@ -229,7 +229,7 @@ commands!(describe, data, tabs, tab, metro, action, run, recent);
 
 /// Every other bridge command (the Models tab's studies, study, study-job and the rest, whatever Naima's bridge adds): the
 /// page names the command and its arguments, and the sidecar, which answers every command the bridge does, answers it.
-/// `switch` is the shell's own: it restarts the sidecar.
+/// `switch` is the shell's own: it restarts the sidecar; so is `timeline_placed`, which checks the View menu's place (menu.rs).
 #[tauri::command]
 pub async fn bridge(app: AppHandle, current: State<'_, Current>, dir: State<'_, Dir>, request: Request<'_>) -> Answer {
     let (command, args) = match request.body() {
@@ -242,6 +242,13 @@ pub async fn bridge(app: AppHandle, current: State<'_, Current>, dir: State<'_, 
     let command = command.ok_or("bridge names a command")?;
     if command == "switch" {
         return switch_to(app, current, dir, &args).await;
+    }
+    // The shell's own command, should a page carry it here by name: answered by the shell, never by Naima, which has no such command.
+    if command == "timeline_placed" {
+        let position = args.get("position").and_then(Value::as_str).unwrap_or_default().to_string();
+        crate::menu::timeline_placed(app, position);
+        println!("bridge: timeline_placed -> ok");
+        return Ok(Value::Null);
     }
     forward_args(current, &command, args).await
 }
