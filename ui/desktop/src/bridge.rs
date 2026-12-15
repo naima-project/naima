@@ -5,7 +5,9 @@
 // folder, for a page or a frame, is served by the naima-files: scheme (files.rs), read through the sidecar too.
 // Switching to another recent project (the page's `switch`) is the shell's own: it asks the sidecar for the recent
 // projects (`recent`), and when the one chosen is among them it stops the sidecar and starts one there; the page then
-// reloads, and every screen reopens on that project.
+// reloads, and every screen reopens on that project. With no project open (the app started from the Dock or Finder,
+// boot.rs) the shell answers `describe` and `recent` itself, from the launch and the projects Naima knows, and `switch`
+// opens the project chosen: the page shows its chooser until then.
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -18,6 +20,7 @@ use std::time::Duration;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::boot::{self, Launch};
 use crate::bundle::Dir;
 
 /// How long a command may take before the page is told it failed: an action runs as a run of `naima run`.
@@ -35,8 +38,9 @@ pub struct Sidecar {
 }
 
 /// The project the app shows: the folder its first argument names (`open -a Naima --args <project>`), else
-/// NAIMA_PROJECT, else the first folder up from the current one that holds Naima's tracker.
-fn project() -> Result<PathBuf, String> {
+/// NAIMA_PROJECT, else the first folder up from the current one that holds Naima's tracker; why none otherwise, which
+/// is no failure: the window then shows the chooser (boot.rs).
+pub fn project() -> Result<PathBuf, String> {
     if let Some(p) = std::env::args().nth(1).filter(|a| !a.starts_with('-')).map(PathBuf::from).filter(|p| p.is_dir()) {
         return Ok(p);
     }
@@ -68,29 +72,69 @@ fn raise(app: &AppHandle) {
     }
 }
 
-/// The sidecar the shell talks to now: replaced when the person switches to another recent project.
-pub struct Current(Mutex<Arc<Sidecar>>);
+/// The sidecar the shell talks to now, none until a project is open, replaced when the person switches to another
+/// recent project; and the launch, which says when the first one is started (boot.rs).
+pub struct Current {
+    sidecar: Mutex<Option<Arc<Sidecar>>>,
+    pub launch: Launch,
+}
 
 impl Current {
-    pub fn new(sidecar: Arc<Sidecar>) -> Current {
-        Current(Mutex::new(sidecar))
+    pub fn new() -> Result<Current, String> {
+        Ok(Current { sidecar: Mutex::new(None), launch: Launch::new()? })
     }
 
-    pub fn get(&self) -> Arc<Sidecar> {
-        Arc::clone(&self.0.lock().unwrap())
+    pub fn get(&self) -> Option<Arc<Sidecar>> {
+        self.sidecar.lock().ok().and_then(|s| s.clone())
     }
 
-    fn replace(&self, sidecar: Arc<Sidecar>) -> Arc<Sidecar> {
-        std::mem::replace(&mut *self.0.lock().unwrap(), sidecar)
+    fn replace(&self, sidecar: Arc<Sidecar>) -> Option<Arc<Sidecar>> {
+        self.sidecar.lock().ok().and_then(|mut s| s.replace(sidecar))
+    }
+}
+
+/// Starts Naima in the project at `root`, for the launch, which asked for it: once it answers, it is the sidecar the
+/// shell talks to, the window shows its bundle and wears its badge, and the project is open; else the launch is told why,
+/// and the chooser shows it.
+pub fn open(app: &AppHandle, dir: &Dir, root: PathBuf) -> Answer {
+    let current = app.state::<Current>();
+    let started = Sidecar::start_in(app.clone(), root.clone()).and_then(|s| match s.call("describe", json!({})) {
+        Ok(_) => Ok(s),
+        Err(e) => {
+            s.stop();
+            Err(format!("Naima did not answer in {}: {e}", root.display()))
+        }
+    });
+    match started {
+        Ok(sidecar) => {
+            show_bundle(&sidecar, dir);
+            if let Some(old) = current.replace(Arc::clone(&sidecar)) {
+                old.stop();
+            }
+            current.launch.started()?;
+            crate::badge::show(app, &sidecar);
+            println!("bridge: open -> ok");
+            Ok(json!({ "root": root.display().to_string(), "path": root.display().to_string() }))
+        }
+        Err(e) => {
+            eprintln!("naima: {e}");
+            current.launch.broken(&e)?;
+            Err(e)
+        }
+    }
+}
+
+/// What the shell answers itself while no project is open: `describe` says so, with where the launch is, and `recent`
+/// lists the projects Naima knows; every other command waits for a project.
+fn without_project(current: &Current, command: &str) -> Answer {
+    match command {
+        "describe" => Ok(json!({ "app": "naima", "root": "", "path": null, "launch": current.launch.view() })),
+        "recent" => Ok(boot::recent(&boot::known())),
+        _ => Err(format!("{command}: no project is open yet: choose one")),
     }
 }
 
 impl Sidecar {
-    /// Starts Naima in the project the app shows at its start.
-    pub fn start(app: AppHandle) -> Result<Arc<Sidecar>, String> {
-        Sidecar::start_in(app, project()?)
-    }
-
     /// Starts Naima in the project's folder and reads what it says: answers to their request, feeds as events.
     pub fn start_in(app: AppHandle, root: PathBuf) -> Result<Arc<Sidecar>, String> {
         // NAIMA_PROGRAM names a Naima to run instead of the project's own (naima ui --watch): its program, with the Deno in
@@ -204,9 +248,9 @@ async fn forward(current: State<'_, Current>, command: &str, request: Request<'_
 
 /// Forwards `command` with `args` to the sidecar.
 async fn forward_args(current: State<'_, Current>, command: &str, args: Value) -> Answer {
+    let Some(sidecar) = current.get() else { return without_project(&current, command) };
     let command = command.to_string();
     let name = command.clone();
-    let sidecar = current.get();
     let answer = tauri::async_runtime::spawn_blocking(move || sidecar.call(&command, args))
         .await
         .map_err(|e| e.to_string())?;
@@ -272,7 +316,7 @@ pub async fn switch(app: AppHandle, current: State<'_, Current>, dir: State<'_, 
 
 async fn switch_to(app: AppHandle, current: State<'_, Current>, dir: State<'_, Dir>, args: &Value) -> Answer {
     let root = args.get("root").and_then(Value::as_str).map(str::to_string).ok_or("switch names the project's root")?;
-    let sidecar = current.get();
+    let Some(sidecar) = current.get() else { return open_chosen(app, &current, dir, &root).await };
     let recent = tauri::async_runtime::spawn_blocking(move || sidecar.call("recent", json!({})))
         .await
         .map_err(|e| e.to_string())??;
@@ -282,10 +326,24 @@ async fn switch_to(app: AppHandle, current: State<'_, Current>, dir: State<'_, D
     let named = Arc::clone(&next);
     let page = dir.inner().clone();
     tauri::async_runtime::spawn_blocking(move || show_bundle(&shown, &page)).await.map_err(|e| e.to_string())?;
-    current.replace(next).stop();
+    if let Some(old) = current.replace(next) {
+        old.stop();
+    }
     tauri::async_runtime::spawn_blocking(move || crate::badge::show(&app, &named)).await.map_err(|e| e.to_string())?;
     println!("bridge: switch -> ok");
     Ok(json!({ "root": root, "path": at.display().to_string() }))
+}
+
+/// The page's `switch` while no project is open: the project chosen in the chooser, one Naima knows or any folder that
+/// holds one, is opened, when the launch allows a choice now.
+async fn open_chosen(app: AppHandle, current: &Current, dir: State<'_, Dir>, root: &str) -> Answer {
+    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).ok();
+    let at = boot::openable(root, &boot::known(), home.as_deref())?;
+    if !current.launch.choose()?.start {
+        return Err("the project chosen was not started".into());
+    }
+    let page = dir.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || open(&app, &page, at)).await.map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]

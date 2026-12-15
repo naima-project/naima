@@ -29,7 +29,9 @@ compile only what changed, and the build's output is in `build.log` in `~/Librar
 the app that goes with it.
 
 When the app is installed, `naima ui` opens it on the project, or brings its window to the front if one is already open. `open -a Naima --args <project folder>`
-opens it on a project from the Finder's side.
+opens it on a project from the Finder's side. Started from the Dock or the Finder with no project named, the app shows a chooser instead: the projects
+Naima knows on this computer, the most recently opened first, and a field for the folder of any other project. Choosing one opens it in the window. If the
+project cannot be opened, the chooser says why and you can choose again.
 
 Each project has a window of its own. Its title is the project's name, and its icon in the Dock or taskbar carries a round badge with the project's initial on
 a colour taken from the name. Cmd+R on macOS, or Ctrl+R or F5 elsewhere, reloads the page. The address holds the state of the window, so a reload brings you back
