@@ -862,7 +862,8 @@
     text-decoration-color: transparent;
     text-underline-offset: var(--space-xs);
   }
-  .st-glyph {
+  .st-glyph,
+  .st-adjust {
     justify-content: center;
     min-inline-size: var(--size-target);
   }
