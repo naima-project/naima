@@ -246,13 +246,13 @@ A click on anything above opens its list in the stage instead: Waiting for you, 
 with "‹ Diary" to go back (Escape goes back too). The title is also an index of every list: Diary, Waiting for you, What's left, Ahead, Bugs, Features and Calendar. Every list looks the
 same, and a click on a row opens it beside the list, which narrows to a column so you can go from one item to the next with the arrow keys.
 
-Under an item of the tracker is a row of actions. An action the item does not allow is greyed, with the reason under its name.
+Under an item of the tracker is a row of actions. An action the item does not allow is greyed, and pointing at it says why.
 
-- **Start now** puts it on the queue the coordinator starts first (`naima start`).
-- **Move to a goal or release** puts it on another open goal or release.
+- **Start** puts it on the queue the coordinator starts first (`naima start`).
+- **Move** puts it on another open goal or release.
 - **Decide** or **Approve** settles the open question, or confirms a proposed requirement.
 - **Comment** adds a note in your name.
-- **Close as won't fix** asks why, then closes it (`naima close --wont-fix`).
+- **Won't fix** asks why, then closes it (`naima close --wont-fix`).
 
 Each change runs as a command in your name, and the row says how it ended. Scrolling down in the stage folds the top into the window's top bar, where the goal's ring, its counts and the river
 in one line stay in view. A click on the bar unfolds Home.
@@ -277,15 +277,16 @@ button shows every item left.
 ### The calm pages
 
 Bugs, Tests, Metrics and History have a fixed tab each in the header, beside Home, on every page, with the tab of the page shown marked. They open from the stage's index on Home too, and keep their own
-addresses (`#bugs`, `#failed_tests`, `#metrics`, `#diary`). An agent shows one by name, for example `show` with the screen `metrics`. Bugs and Tests open with their question and how things stand; History opens with its question, "What was decided, and what changed?".
-Only what waits for you is orange. The list under them is the same list as everywhere else.
+addresses (`#bugs`, `#failed_tests`, `#metrics`, `#diary`). An agent shows one by name, for example `show` with the screen `metrics`. Every screen speaks for itself with scarce text: no
+heading is a question, a heading is a short noun, help sits behind an (i), and outside what the project holds (titles, counts, verdicts, dates) a screen at rest
+shows at most 25 words. Bugs and Tests open with their key numbers; History opens with its switch of what to show. Only what waits for you is orange. The list under them is the same list as everywhere else.
 
 - Bugs lists every bug by where it stands: what needs you, what to fix now, next, not sorted yet and later, then what is fixed and waiting to land or proven.
 - Tests lists every test, failing, waiting for you, passed or withdrawn, and the properties that fail, in a card a release: the most failing first, the
   releases reached after the others, the newest first, and No release for the tests on no release gate. Failing and Passing each list the tests they count,
   and Holding links to Properties. A test opened from the list says since when it fails and when it last passed.
 - History is the project's journal, newest first, a day to a heading and each moment one line: its hour, its mark and its text. A decision
-  taken with you says With you, and an item finished says Finished, in green, and opens the item's page. A switch beside the question
+  taken with you says With you, and an item finished says Finished, in green, and opens the item's page. A switch at the top
   shows All, only what was decided With you or only what was Finished, each of the two with how many there are. Each day ends with one
   quiet line, such as "and 7 routine changes", that unfolds in place to say what they were: the items filed, what was set aside, the
   work landed, and the items finished past the first five of the day.

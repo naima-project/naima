@@ -8,9 +8,10 @@
      open the row they reach, as a mail app's list beside the message open; back from the item, the keyboard is on the row
      that was open. The cursor moves as models/list/list.mcrl2 says (list.ts). Layout is CSS only: each kind
      of column has a width of its own, the same in every row, and a group off the screen is not drawn (content-visibility), its height
-     reckoned from its count. Quiet (`quiet`), its controls fold into one status line of words ("267 items · no filter
-     · not grouped · as listed"), each part a quiet link, the slice the list was opened on first (`slice`); a small
-     search glyph opens the search in place, and Adjust unfolds every control (the filters, the grouping, the sort, the
+     reckoned from its count. Quiet (`quiet`), its controls fold into one short status line ("267 items", then "grouped by
+     day" or "sorted by title" only when a control is away from its default), each part a quiet link, the slice the list
+     was opened on named to a screen reader (`slice`); a small search glyph opens the search in place, and the Adjust
+     glyph unfolds every control (the filters, the grouping, the sort, the
      columns) in a sheet under the line. The filters are of three kinds: the values of a facet (kind, state, person),
      the spans of days of a range (when it was filed, told, closed: Any time, the last 7, 30 or 90 days), and the words
      searched; all of them one `view`. A grouping by day (dayGrouping) draws a chapter heading over the days of each
@@ -304,6 +305,7 @@
     class:open={open === key}
     class:cursor={cursor === id}
     data-key={key}
+    data-data
     data-mark={mark?.(item)}
     onclick={() => {
       put = id;
@@ -419,15 +421,15 @@
         <button class="st-glyph" type="button" aria-label="Search {label} (/)" title="Search (/)" onclick={openSearch}><Search class="glyph" aria-hidden="true" /></button>
       {/if}
       <p class="st-line" aria-live="polite">
-        {#if slice}<span class="st-slice">{slice}</span><span class="st-sep" aria-hidden="true">·</span>{/if}
+        {#if slice}<span class="st-slice hidden">{slice}</span>{/if}
         {#if applied}<span class="st-slice" data-part="list-applied">{applied}</span><span class="st-sep" aria-hidden="true">·</span>{/if}
-        <span class="st-count">{counted}</span>
-        {#if hasFilters && !(diary && filterWords === "no filter")}<span class="st-sep" aria-hidden="true">·</span><button class="st-part" type="button" aria-label="Filters: {filterWords}. Adjust" onclick={() => (adjusting = true)}>{filterWords}</button>{/if}
-        {#if spec.groupings?.length}<span class="st-sep" aria-hidden="true">·</span><button class="st-part" type="button" aria-label="{groupWords}. Adjust" onclick={() => (adjusting = true)}>{groupWords}</button>{/if}
-        {#if !(diary && !view.sort)}<span class="st-sep" aria-hidden="true">·</span><button class="st-part" type="button" aria-label="{sortWords}. Adjust" onclick={() => (adjusting = true)}>{sortWords}</button>{/if}
+        <span class="st-count" data-data>{counted}</span>
+        {#if hasFilters && filterWords !== "no filter"}<span class="st-sep" aria-hidden="true">·</span><button class="st-part" type="button" aria-label="Filters: {filterWords}. Adjust" onclick={() => (adjusting = true)}>{filterWords}</button>{/if}
+        {#if grouped}<span class="st-sep" aria-hidden="true">·</span><button class="st-part" type="button" aria-label="{groupWords}. Adjust" onclick={() => (adjusting = true)}>{groupWords}</button>{/if}
+        {#if view.sort}<span class="st-sep" aria-hidden="true">·</span><button class="st-part" type="button" aria-label="{sortWords}. Adjust" onclick={() => (adjusting = true)}>{sortWords}</button>{/if}
       </p>
-      <button class="st-adjust" type="button" data-part="list-adjust" aria-expanded={adjusting} onclick={() => (adjusting = !adjusting)}>
-        <SlidersHorizontal class="glyph" aria-hidden="true" />{adjusting ? "Done" : "Adjust"}
+      <button class="st-adjust" type="button" data-part="list-adjust" aria-label={adjusting ? "Done" : "Adjust"} title={adjusting ? "Done" : "Adjust"} aria-expanded={adjusting} onclick={() => (adjusting = !adjusting)}>
+        <SlidersHorizontal class="glyph" aria-hidden="true" />
       </button>
     </div>
     {#if adjusting}
@@ -554,7 +556,7 @@
           {@const shut = view.folded.includes(ch.key)}
           {@const parts = /^(.*) (\d{4})$/.exec(ch.title)}
           {@const teaser = shut ? (spec.groupings?.find((x) => x.id === view.group)?.teaser?.(model.groups.filter((x) => x.chapter?.key === ch.key).flatMap((x) => [...x.items])) ?? []) : []}
-          <div class="chapter" role="row" aria-level={1} data-part="list-chapter" data-chapter={ch.key} data-head={ch.key}>
+          <div class="chapter" role="row" data-data aria-level={1} data-part="list-chapter" data-chapter={ch.key} data-head={ch.key}>
             <span class="cell" role="gridcell">
               <button class="chead" type="button" aria-expanded={!shut} onclick={() => (view = toggleFold(view, ch.key))}>
                 <ChevronRight class="chev" aria-hidden="true" />
@@ -580,7 +582,7 @@
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div
               class="ghead when"
-              role="row"
+              role="row" data-data
               id={domId(id)}
               aria-level={chaptered ? 2 : 1}
               aria-expanded={!g.folded}
@@ -615,7 +617,7 @@
     {:else}
     {#each model.groups as g, gi (g.key)}
       {#if chaptered && g.chapter && g.chapter.key !== model.groups[gi - 1]?.chapter?.key}
-        <div class="chapter" role="row" aria-level={1} data-part="list-chapter" data-chapter={g.chapter.key}>
+        <div class="chapter" role="row" data-data aria-level={1} data-part="list-chapter" data-chapter={g.chapter.key}>
           <span class="cell" role="gridcell"><span class="ctitle">{g.chapter.title}</span></span>
         </div>
       {/if}
@@ -625,7 +627,7 @@
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
             class="ghead"
-            role="row"
+            role="row" data-data
             id={domId(id)}
             aria-level={chaptered ? 2 : 1}
             aria-expanded={!g.folded}
@@ -659,6 +661,7 @@
               class:open={open === key}
               class:cursor={cursor === id}
               data-key={key}
+              data-data
               data-mark={mark?.(item)}
               onclick={() => {
                 put = id;

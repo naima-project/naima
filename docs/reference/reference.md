@@ -4862,8 +4862,8 @@ naima stance-ui toolchain
 | `ui-overlay-scrollbars` | Scrollbars show only while scrolling: thin overlay scrollbars that fade, in every document the app draws | everyone | must | `ui-scrollbars` | `ui-scrollbars` |  |
 | `ui-progressive-layout` | One layout adapts from a phone to a wide window, in a centred column of a readable width | everyone | must | `ui-column` | `ui-column` |  |
 | `ui-reflow-without-loss` | A page reflows at 320 CSS px and at 400% zoom, and loses nothing at 200% text or with a reader's text spacing | everyone | must | `ui-reflow` | `ui-reflow` |  |
+| `ui-scarce-essential-text` | The interface speaks for itself with scarce, essential text: no heading is a question, headings are short nouns, help sits behind an (i), and a screen at rest shows at most 25 words outside its data | everyone | must |  | `agent` |  |
 | `ui-sign-in-only-through-auth` | A password or a one-time code is asked for only by the Auth widget | everyone | must | `ui-auth-only` | `ui-auth-only` |  |
 | `ui-testing-matrix` | Every check runs in the same matrix of windows, pointers, themes and text sizes, written in one place | everyone | must | `ui-reflow` | `ui-reflow` |  |
 | `ui-user-preferences` | The interface follows the user's settings: motion, contrast, colour scheme, forced colours and transparency | everyone | must | `ui-preferences` | `ui-preferences` |  |
 | `ui-viewport-and-device` | The page fits the device's real window: dynamic viewport units, safe areas, both orientations, the keyboard | everyone | must | `ui-viewport` | `ui-viewport` |  |
-| `ui-views-state-their-questions` | Every view states the question or questions it answers, at its top and at the top of each of its parts, and shows what answers them | agents | must |  | `agent` |  |
