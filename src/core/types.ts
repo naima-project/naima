@@ -290,6 +290,8 @@ export interface TickJob {
   run(ctx: Context, signal: AbortSignal): Promise<JobOutcome> | JobOutcome
   /** Whether a live notice (`live: true`) this job raised is still true now, asked whenever it may be shown: it ends at once with its cause. */
   stillHolds?(ctx: Context, notice: Notice): boolean
+  /** Whether message `id` is one this job raises: such a message is withdrawn, acknowledged or not, once the job's last success no longer raises it. */
+  owns?(id: string): boolean
 }
 
 /** One additive term of an item's urgency. Lower is more urgent. */

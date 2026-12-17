@@ -86,6 +86,12 @@ export interface TickTask extends Schedule {
   run(signal: AbortSignal): Promise<JobOutcome> | JobOutcome
   /** Whether a live notice this job raised is still true now: asked whenever the notice may be shown, so that it ends at once with its cause. */
   stillHolds?(notice: Notice): boolean
+  /**
+   * Whether message `id` is one this job raises. A message of the job, kept as an item or in the tick, is shown only while the
+   * job's last success still raises it: a cause that ended (a goal superseded, its date moved) withdraws the message, though
+   * nobody acknowledged it. Never withdrawn before the job has succeeded once.
+   */
+  owns?(id: string): boolean
   /** The urgent message a failing streak since `since` (YYYY-MM-DD) raises. */
   escalation?(since: string): { title: string; text: string }
 }
@@ -517,7 +523,11 @@ function escalate(opts: TickOptions, now: Date): void {
 }
 
 /** Every message that may be shown now, not yet acknowledged, deduplicated by id: the urgent ones first. */
-export function currentNotices(tick: string, tasks: readonly (Pick<Schedule, "name"> & Pick<TickTask, "stillHolds">)[], store?: MessageStore): Notice[] {
+export function currentNotices(
+  tick: string,
+  tasks: readonly (Pick<Schedule, "name"> & Pick<TickTask, "stillHolds" | "owns">)[],
+  store?: MessageStore,
+): Notice[] {
   const acked = new Set([...ackedHere(tick), ...(store?.acknowledged() ?? [])])
   const all: Notice[] = [
     ...raisedHere(tick).map(({ id, level, text, ack }) => ({ id, level, text, ...(ack ? { ack } : {}) })),
@@ -525,7 +535,13 @@ export function currentNotices(tick: string, tasks: readonly (Pick<Schedule, "na
     ...tasks.flatMap((t) => (lastSuccess(t, tick)?.notices ?? []).filter((n) => !n.live || !t.stillHolds || t.stillHolds(n))),
   ]
   const seen = new Set<string>()
-  const out = all.filter((n) => !acked.has(n.id) && !seen.has(n.id) && (seen.add(n.id), true))
+  const raising = tasks.filter((t) => t.owns).map((t) => ({
+    owns: t.owns!,
+    ids: new Set((lastSuccess(t, tick)?.notices ?? []).map((n) => n.id)),
+    ran: lastSuccess(t, tick) !== null,
+  }))
+  const withdrawn = (id: string): boolean => raising.some((t) => t.ran && t.owns(id) && !t.ids.has(id))
+  const out = all.filter((n) => !acked.has(n.id) && !withdrawn(n.id) && !seen.has(n.id) && (seen.add(n.id), true))
   return [...out.filter((n) => n.level === "urgent"), ...out.filter((n) => n.level !== "urgent")]
 }
 

@@ -52,8 +52,8 @@ export const messagesType: TypeDef = {
 function liveJobs(ctx: Context, tick: string) {
   const own = new Map(ctx.registry.contributions("jobs").map((c) => [(c.value as TickJob).name, c.value as TickJob]))
   return jobsIn(tick).map((j) => {
-    const stillHolds = own.get(j.name)?.stillHolds
-    return stillHolds ? { ...j, stillHolds: (n: Notice) => stillHolds(ctx, n) } : j
+    const { stillHolds, owns } = own.get(j.name) ?? {}
+    return { ...j, ...(stillHolds ? { stillHolds: (n: Notice) => stillHolds(ctx, n) } : {}), ...(owns ? { owns } : {}) }
   })
 }
 

@@ -140,6 +140,8 @@ export const goalAlarmJob: TickJob = {
     "every hour, on the trunk's checkout: each goal (a gate with a due date) that has work left and is at risk (its date is within two days, or the pace of the last four weeks would end it after the date) or late (its date has passed) is said once per state in a message, a warning when at risk and an urgent one the owner acknowledges when late, shown at naima hello and at the turn-end tick, and one question about it is filed on the agenda of the owner's next meeting",
   every: "hour",
   timeoutMs: 30_000,
+  // The goals' messages are named goal-<gate>-<date>-<state>; the job's own failing streak is goal-alarm-failing-since-<day>.
+  owns: (id) => id.startsWith("goal-") && !id.startsWith("goal-alarm-failing-since-"),
   canRunHere(ctx) {
     const t = trunk(ctx.root)
     return !!t && currentBranch(ctx.root) === t

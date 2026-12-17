@@ -9,7 +9,7 @@
 // goes on, signed as shown (develop/models/small-fix/checklist.mcrl2).
 
 import { createHash } from "node:crypto"
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
@@ -481,6 +481,37 @@ export default function privacy(options: { [key: string]: unknown } = {}, api?: 
     },
   }
 
+  const detach: Command = {
+    name: "detach",
+    says: "take a file out of an item's attachments, with its record of whose it is: the way to undo a wrongly named attach",
+    enforces: "the file and its record in the item's field attached go together; a name the item does not hold is refused, and a folder left empty is removed",
+    usage: "detach <item> <name>",
+    options: [],
+    examples: ["detach export-drops proof.out"],
+    run(args, ctx) {
+      const p = parse(args, {})
+      const [ref, name, ...rest] = p.positionals
+      if (!ref?.trim() || !name?.trim() || rest.length) throw usageError(this)
+      const item = ctx.repo.resolve(ref)
+      const records = recordsOf(item)
+      const dest = join(item.dir, ATTACHMENTS, name)
+      const held = attachmentsOf(item).includes(name)
+      if (!Object.hasOwn(records, name) && !held) throw new Error(`${label(item)} holds no attachment ${name}`)
+      const { [name]: _gone, ...left } = records
+      saveMeta(ctx, { ...item, meta: { ...item.meta, [ATTACHED.name]: left } })
+      if (held) {
+        rmSync(dest, { force: true })
+        const root = resolve(item.dir, ATTACHMENTS)
+        for (let dir = dirname(dest); dir !== root && dir.startsWith(root); dir = dirname(dir)) {
+          if (readdirSync(dir).length) break
+          rmdirSync(dir)
+        }
+      }
+      ctx.out(`${label(item)}: detached ${name}`)
+      return 0
+    },
+  }
+
   const consentCheck: Check = {
     name: "attachment-consent",
     says:
@@ -682,7 +713,7 @@ export default function privacy(options: { [key: string]: unknown } = {}, api?: 
     ],
     fields: [ATTACHED, SIGNED],
     hooks: [signedWrites],
-    commands: [attach, privacyCommand(self)],
+    commands: [attach, detach, privacyCommand(self)],
     checks: [consentCheck, secretsCheck, privateDataCheck],
   }
 }
