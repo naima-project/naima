@@ -1,0 +1,1 @@
+import"./runtime-wONfRIN5.js";import e from"./Models-C813V3n3.js";function t(t){e(t,{which:`uiModels`})}export{t as default};

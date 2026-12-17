@@ -1,0 +1,1 @@
+import{At as e,b as t,g as n,kt as r}from"./runtime-wONfRIN5.js";import{Ar as i,bi as a}from"./core-C9qxaVqG.js";function o(o,s){e(s,!1);let c=a();n(()=>i(c)),t(),r()}export{o as default};
