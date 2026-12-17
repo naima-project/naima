@@ -7,7 +7,7 @@
 // --is-ancestor`: the check, not the command, is the authority.
 
 import { requireWriter } from "./handover.ts"
-import { join, relative } from "node:path"
+import { dirname, join, relative } from "node:path"
 import { isDeepStrictEqual, stripVTControlCharacters } from "node:util"
 import { randomUUID } from "node:crypto"
 import { fileURLToPath } from "node:url"
@@ -808,15 +808,18 @@ interface Side {
 /** The note a landing keeps in the repository's git directory while the main checkout holds the branch tip's files. */
 const LANDING_NOTE = "naima-landing.json"
 
+/** In Naima's state folder in the git directory, the one place outside the tracker folder every command may write. */
 const landingNote = (repo: string): string | null => {
-  const dir = gitOrNull(repo, "rev-parse", "--absolute-git-dir")
+  const dir = stateDir(repo)
   return dir ? join(dir, LANDING_NOTE) : null
 }
 
 /** Remember that the checkout of `repo` takes `tree` while the trunk stands at `old`; forgotten by `forgetLanding`. */
 export function noteLanding(repo: string, old: string, tree: string): void {
   const file = landingNote(repo)
-  if (file) writeFileSync(file, JSON.stringify({ old, tree }) + "\n")
+  if (!file) return
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify({ old, tree }) + "\n")
 }
 
 function forgetLanding(repo: string): void {
