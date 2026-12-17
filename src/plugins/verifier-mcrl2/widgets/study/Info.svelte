@@ -110,7 +110,7 @@
     inline-size: max-content;
     min-inline-size: var(--size-dropdown-width);
     max-inline-size: min(calc(3 * var(--size-dropdown-width)), 80vw);
-    max-block-size: 60vh;
+    max-block-size: 60dvh;
     overflow: auto;
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-regular);
