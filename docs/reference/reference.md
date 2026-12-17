@@ -151,6 +151,7 @@ Every command: what it does, and the policy or invariant it enforces — or noth
 | [`rule-templates`](#naima-rule-templates) | rule-templates | list the ready-made rule templates this plugin ships, or add one as a project rule (a rules item, audience agents): none is added until asked for | nothing: a template becomes a rule only when asked for, as an ordinary rules item |
 | [`hooks`](#naima-hooks) | commit-hooks | the pre-commit hook and the companion rules it holds: list them, install the hook — tracked in the data directory, named by core.hooksPath once per clone — or uninstall it | the installed pre-commit hook runs the staged checks and the companion rules before every commit; install refuses to take over a core.hooksPath that is not Naima's unless --force, which records the folder it names so that its hooks keep running, and uninstall gives it back |
 | [`attach`](#naima-attach) | privacy | copy a file into an item's attachments with a record of whose it is: the owner's, only with their explicit yes restated in --consent, or your own with --own; a file holding a secret is refused | an owner's file is attached only with their yes restated in --consent, or the writer's own with --own; a file holding a secret, a hidden name, a path leaving attachments/, or a name already used is refused; a file already in attachments/, in a folder, is recorded where it is, and so is a text holding private infrastructure (a machine name, an IP address, a URI with a port, a home-directory path, the user's name, a word of the private list) unless --allow-private "<reason>" is given, which the item's notes record |
+| [`detach`](#naima-detach) | privacy | take a file out of an item's attachments, with its record of whose it is: the way to undo a wrongly named attach | the file and its record in the item's field attached go together; a name the item does not hold is refused, and a folder left empty is removed |
 | [`privacy`](#naima-privacy) | privacy | show or set what the project does with private data (machine names, addresses, home paths, user names) in its tracker (privacy option privateData): scrub, the default, refuses it; keep lets it through while the tracker is private; what leaves the project is scrubbed either way | the choice is the owner's, asked once the first time private data is refused: an agent sets it only after the owner said which; keep is refused on a tracker that is or may be public unless --despite-public restates why |
 | [`adopt`](#naima-adopt) | adopt | adopt a board the project already keeps (a TODO.md, an issue list in markdown) as items, without losing a line: propose markers, split, audit, links — each a dry run until --write; the source is never deleted | no line of the source is lost and the source is never deleted; nothing is written without --write, and the only edit to the source is adding marker lines |
 | [`docs`](#naima-docs) | docs | print the reference generated from the loaded manifests; write it, or check that a file matches it | with --check, the file is what the manifests generate and every loaded contribution is documented, this field included: exit 1 otherwise |
@@ -4522,6 +4523,22 @@ Examples:
 ```sh
 naima attach export-drops ~/Desktop/alpha.png --consent "Yes, attach my screenshot of the export"
 naima attach export-drops test-run.out --own --as proof.out
+```
+
+### naima detach
+
+Take a file out of an item's attachments, with its record of whose it is: the way to undo a wrongly named attach.
+
+**Enforces**: The file and its record in the item's field attached go together; a name the item does not hold is refused, and a folder left empty is removed.
+
+```sh
+naima detach <item> <name>
+```
+
+Examples:
+
+```sh
+naima detach export-drops proof.out
 ```
 
 ### naima privacy
