@@ -257,7 +257,7 @@ Under an item of the tracker is a row of actions. An action the item does not al
 Each change runs as a command in your name, and the row says how it ended. Scrolling down in the stage folds the top into the window's top bar, where the goal's ring, its counts and the river
 in one line stay in view. A click on the bar unfolds Home.
 
-The word "naima" at the top left of every screen takes you back to Home. On Home it resets the board: the stage closes back to the diary, the top unfolds, the moment returns to now, and the
+The Home tab in the top bar takes you back to Home from every screen. On Home it resets the board: the stage closes back to the diary, the top unfolds, the moment returns to now, and the
 focus horizon returns to its default goal. The key H does the same from any screen, and so does pressing Escape twice on Home.
 
 The address holds what is open (`s=` for the stage, `i=` for the item, `h=` for the horizon, `l=` for the line, `t=` for the moment, `#home/chart` for the chart), so Back, Forward and a reload
@@ -276,7 +276,7 @@ button shows every item left.
 
 ### The calm pages
 
-Bugs, Tests, Metrics and History have a fixed tab each in the header, beside Home, on every page, with the tab of the page shown marked. They open from the stage's index on Home too, and keep their own
+The top bar is one row. The project stands at its start as a tile with its initial and its name; a dot on the tile says its data is live, and a chip after the name appears only on another line or branch or on a past day. Its menu lists the other recent projects. The pages are one segmented control in the middle, centred on the window, with the page shown raised; below 840 px it scrolls sideways. At the end are Find (⌘K or Ctrl K), Back, Forward and the theme. Home, Bugs, Features, Tests, Properties, History, Metrics and Models have a fixed tab each, on every page. They open from the stage's index on Home too, and keep their own
 addresses (`#bugs`, `#failed_tests`, `#metrics`, `#diary`). An agent shows one by name, for example `show` with the screen `metrics`. Every screen speaks for itself with scarce text: no
 heading is a question, a heading is a short noun, help sits behind an (i), and outside what the project holds (titles, counts, verdicts, dates) a screen at rest
 shows at most 25 words. Bugs and Tests open with their key numbers; History opens with its switch of what to show. Only what waits for you is orange. The list under them is the same list as everywhere else.
