@@ -296,17 +296,25 @@ shows at most 25 words. Bugs and Tests open with their key numbers; History open
   fails when one fails, and is not yet verified otherwise; a check is a test or a properties item that verifies it, and its method is the
   verifier that runs it, or its type. Each release has a card, the most failing first; a row shows its verdict and a small mark for each
   method. "Verified by" filters the cards and releases by one method, and the address keeps the choice (`#properties?method=mcrl2`). A
-  property opens as a page in the centre, as a bug does. Its verdict stands alone, with Check again, which runs `naima verify` on the
-  checks Naima can run, shows its progress, and reads the verdicts again when it ends; a check that needs hands (a test a person runs)
-  is named, never run. Beside it are what the property means (its `says`, and its own comment folded to one line) and its run, drawn by
-  the view the property names in its `runView`: `sequence`, a sequence chart where each step is a message from its first argument to the
-  first member of its set (`{x}`) or to its second argument; `steps`, the steps numbered; or `none`. A property that names none shows its
-  steps when a run is recorded or it fails, and nothing otherwise. Only a counterexample the verifier recorded is drawn, and when the
-  view asks for a run and none was kept, the page says "No run recorded". The formula comes next, folded: laid out a conjunct to a
-  block and highlighted, the part the failing run's last step names marked, with its recorded glosses, its file, its model, its last
-  run, Open in Models and Copy the formula. Then its checks by method, when other items verify it, and the related properties: those it
-  is linked to and those on the same model. A property is what the project wants to know, and a formula is one way of checking it, so
-  Specs has no Properties tab of its own.
+  property opens as a page in the centre, as a bug does, and is a page to read, with no cards. Under its title, its verdict is one line
+  with the method and the day of its last check. The row of actions follows: Check again, which runs `naima verify` on the checks Naima can
+  run, shows its progress, and reads the verdicts again when it ends (a check that needs hands, a test a person runs, is named, never
+  run), Open in Models, and Comment. Then what the property means (its `says`, and its own comment folded to one line) and its run,
+  drawn by the view the property names in its `runView`: `sequence`, a sequence chart where each step is a message from its first
+  argument to the first member of its set (`{x}`) or to its second argument; `steps`, the steps numbered; or `none`. A property that
+  names none shows its steps when a run is recorded or it fails, and nothing otherwise. Only a counterexample the verifier recorded is
+  drawn, and when the view asks for a run and none was kept, the page says "No run recorded". The formula comes next, folded: laid out
+  a conjunct to a block and highlighted, the part the failing run's last step names marked, with its recorded glosses, its file, its
+  model, its last run, Open in Models and Copy the formula. At the foot, in two columns, its checks by method, when other items verify
+  it, and the related properties (those it is linked to and those on the same model), then its history and details. A property is what
+  the project wants to know, and a formula is one way of checking it, so Specs has no Properties tab of its own.
+
+  The page can be explained, by a person with the marks beside the verdict, the run and the formula, and by an agent with the same
+  transitions of the machine `propertyGuide` in the `naima-ui` server (`explain`, `showRun`, `next`, `previous`, `showFormula`, `rest`).
+  Everything said comes from the property's recorded facts alone: its verdict, its sentence, the formula's parts, the runs the verifier
+  kept and the model it constrains. Each answer lists the facts it rests on. A run that was not recorded is never shown or described,
+  and a step the run does not have is never said. Walking the run marks each step on the page, and the last one points at the part of
+  the formula it names.
 
 ### Formal models and UI design
 

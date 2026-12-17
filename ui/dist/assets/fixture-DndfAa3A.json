@@ -905,5 +905,58 @@
     "why": "proof"
    }
   ]
+ },
+ "claimed-properties": {
+  "methods": [
+   {
+    "key": "mcrl2",
+    "kind": "verifier",
+    "about": "mCRL2 model checking of a formula on a model"
+   }
+  ],
+  "properties": [
+   {
+    "ref": "properties/the-lock-never-gets-stuck",
+    "title": "The lock never gets stuck",
+    "type": "properties",
+    "status": "holds",
+    "gate": "release-1.1",
+    "created": "2026-12-01",
+    "says": "In every state the lock can take a step.",
+    "checks": [
+     {
+      "ref": "properties/the-lock-never-gets-stuck",
+      "title": "The lock never gets stuck",
+      "method": "mcrl2",
+      "status": "holds",
+      "verdict": "holds",
+      "on": "2026-12-08",
+      "runs": "verify"
+     }
+    ]
+   },
+   {
+    "ref": "properties/nobody-acknowledges",
+    "title": "Nobody acknowledges",
+    "type": "properties",
+    "status": "violated",
+    "gate": "release-1.1",
+    "created": "2026-12-02",
+    "says": "No agent ever acknowledges a message.",
+    "checks": [
+     {
+      "ref": "properties/nobody-acknowledges",
+      "title": "Nobody acknowledges",
+      "method": "mcrl2",
+      "status": "violated",
+      "verdict": "fails",
+      "on": "2026-12-08",
+      "runs": "verify"
+     }
+    ]
+   }
+  ],
+  "withdrawn": 0,
+  "dropped": 0
  }
 }
