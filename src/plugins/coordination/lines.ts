@@ -203,10 +203,11 @@ export function fixedOnLine(root: string, branch: string): string[] {
 
 /**
  * The items fixed on a line, as fixedOnLine reads them, each with when the marker that fixed it was committed (seconds):
- * what lets a chart of the past count an item fixed on the line only from that moment.
+ * what lets a chart of the past count an item fixed on the line only from that moment. `base` is where the line began,
+ * for a line the trunk has merged already (the trunk's own tip would leave nothing).
  */
-export function fixedOnLineAt(root: string, branch: string): Map<string, number> {
-  const main = trunk(root)
+export function fixedOnLineAt(root: string, branch: string, base?: string): Map<string, number> {
+  const main = base ?? trunk(root)
   if (!main) return new Map()
   const format = `--format=%ct%x1f%(trailers:key=${FIXES},valueonly,separator=%x1d)%x1f%(trailers:key=${UNFIXES},valueonly,separator=%x1d)%x1e`
   const out = gitOrNull(root, "log", "--first-parent", "--reverse", format, `${main}..${branch}`) ?? ""

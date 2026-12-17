@@ -11,7 +11,7 @@ import { join, relative } from "node:path"
 import { isDeepStrictEqual, stripVTControlCharacters } from "node:util"
 import { randomUUID } from "node:crypto"
 import { fileURLToPath } from "node:url"
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import {
   appliesTo,
   bool,
@@ -90,7 +90,21 @@ import { startDue } from "./check-plan.ts"
 import { hostLine, tipLauncher } from "./host-line.ts"
 import { CLAIMS } from "./index.ts"
 import { keepSubmoduleCommits, plural } from "./worktrees.ts"
-import { abandonedLineOf, fixedOnLine, FIXES, gateOfLine, lineBranch, lineOf, lineWorkIn, openLines, SYNC, SYNC_PREFIX, UNFIXES, unlanded } from "./lines.ts"
+import {
+  abandonedLineOf,
+  fixedOnLine,
+  fixedOnLineAt,
+  FIXES,
+  gateOfLine,
+  lineBranch,
+  lineOf,
+  lineWorkIn,
+  openLines,
+  SYNC,
+  SYNC_PREFIX,
+  UNFIXES,
+  unlanded,
+} from "./lines.ts"
 
 /** A landing: the branch, the trunk before it, and every file it changed, from the project root. */
 export interface Landing {
@@ -791,7 +805,46 @@ interface Side {
  * files, with the trunk an ancestor of the branch. `name` says which repository when there are two; an `optional`
  * side may lack the branch: it then lands nothing.
  */
-function sideOf(repo: string, branch: string, name: string, optional: boolean): Side {
+/** The note a landing keeps in the repository's git directory while the main checkout holds the branch tip's files. */
+const LANDING_NOTE = "naima-landing.json"
+
+const landingNote = (repo: string): string | null => {
+  const dir = gitOrNull(repo, "rev-parse", "--absolute-git-dir")
+  return dir ? join(dir, LANDING_NOTE) : null
+}
+
+/** Remember that the checkout of `repo` takes `tree` while the trunk stands at `old`; forgotten by `forgetLanding`. */
+export function noteLanding(repo: string, old: string, tree: string): void {
+  const file = landingNote(repo)
+  if (file) writeFileSync(file, JSON.stringify({ old, tree }) + "\n")
+}
+
+function forgetLanding(repo: string): void {
+  const file = landingNote(repo)
+  if (file) rmSync(file, { force: true })
+}
+
+/**
+ * A landing the session ended in the middle of leaves the branch tip's files staged in the main checkout, the trunk
+ * where it was: the checkout goes back to the trunk's files, and the landing is run afresh. Returns what it did, or null.
+ */
+function recoverLanding(repo: string, old: string): string | null {
+  const file = landingNote(repo)
+  if (!file || !existsSync(file)) return null
+  let note: { old?: string; tree?: string } = {}
+  try {
+    note = JSON.parse(readFileSync(file, "utf8")) as { old?: string; tree?: string }
+  } catch { /* an unreadable note records nothing to undo */ }
+  rmSync(file, { force: true })
+  if (!note.old || !note.tree || note.old !== old) return null
+  if (gitOrNull(repo, "write-tree") !== note.tree) return null
+  const r = runGit(repo, ["read-tree", "-m", "-u", note.tree, old])
+  return r.ok
+    ? "an earlier landing was interrupted: the main checkout is back at the trunk's files"
+    : `an earlier landing was interrupted and the main checkout could not go back to the trunk's files (${gitReason(r)}): git checkout -f`
+}
+
+function sideOf(repo: string, branch: string, name: string, optional: boolean, say: (line: string) => void = () => {}): Side {
   const main = trunk(repo)
   if (!main) throw new Error(`no trunk (main, master, or origin's HEAD)${name}: nothing to land on`)
   if (branch === main) throw new Error(`${branch} is the trunk: land a branch on it, not the trunk itself`)
@@ -811,6 +864,8 @@ function sideOf(repo: string, branch: string, name: string, optional: boolean): 
         : `${main}${name} is not an ancestor of ${branch}: merge ${main} into the branch (git merge ${main}, on the branch${name}) and run its gates again`,
     )
   }
+  const recovered = recoverLanding(repo, old)
+  if (recovered) say(recovered)
   const dirty = gitOrNull(repo, "status", "--porcelain", "--untracked-files=no") ?? ""
   if (dirty) throw new Error(`the main checkout${name} has uncommitted changes to tracked files: commit or set them aside first\n${dirty}`)
   return { repo, main, old, tip }
@@ -824,7 +879,7 @@ function preconditions(
   trackerOnly: boolean,
   meets: readonly string[] = [],
 ): { main: string; old: string; tip: string; items: Landed[]; met: Landed[] } {
-  const { main, old, tip } = sideOf(ctx.root, branch, "", false)
+  const { main, old, tip } = sideOf(ctx.root, branch, "", false, ctx.out)
   if (old === tip) throw new Error(`${branch} has nothing ${main} lacks: nothing to land`)
   if (trackerOnly) {
     const refusal = notTrackerOnly(branch, outsideTracker(ctx, changedFiles(ctx.trackerGit, old, tip)))
@@ -1138,7 +1193,9 @@ export function recordsMarker(ctx: Context, sha: string, files: { status: string
     } catch {
       return false
     }
-    if (typeof b["id"] !== "string" || !marker.closes.includes(b["id"])) return false
+    // The items the marker closes, and the ones it fixed without closing (a fixedOn the branch set on an item it did not
+    // name: waiting for its proof, or landed under --no-proof or --tracker-only).
+    if (typeof b["id"] !== "string" || !(marker.closes.includes(b["id"]) || b["fixedOn"])) return false
     const had = Array.isArray(a[COMMITS]) ? a[COMMITS] as unknown[] : []
     if (!isDeepStrictEqual(b[COMMITS], [...had, marker.sha])) return false
     const { [COMMITS]: _a, ...restA } = a
@@ -1195,8 +1252,8 @@ async function landBoth(
   meets: readonly string[] = [],
   noProof?: string,
 ): Promise<number> {
-  const code = sideOf(ctx.root, branch, "", false)
-  const trk = sideOf(ctx.trackerGit, branch, " in the tracker", true)
+  const code = sideOf(ctx.root, branch, "", false, ctx.out)
+  const trk = sideOf(ctx.trackerGit, branch, " in the tracker", true, ctx.out)
   if (code.old === code.tip && trk.old === trk.tip) throw new Error(`${branch} has nothing ${code.main} lacks, in the code or in the tracker: nothing to land`)
   if (trackerOnly !== undefined) {
     if (trk.old === trk.tip) throw new Error(`${branch} changes nothing in the tracker: --tracker-only has nothing to land`)
@@ -1218,18 +1275,26 @@ async function landBoth(
     ...changedFiles(ctx.trackerGit, trk.old, trk.tip).map((f) => `${ctx.trackerDir}/${f}`),
   ]
   // Both checkouts take the branch tips' files, the trunks still where they were: the landing checks read them there.
+  noteLanding(ctx.root, code.old, codeTree)
   const synced = takeTree(ctx.root, code.old, codeTree)
-  if (!synced.ok) throw new Error(`the main checkout could not take ${branch}'s files (${gitReason(synced)}): nothing landed`)
+  if (!synced.ok) {
+    forgetLanding(ctx.root)
+    throw new Error(`the main checkout could not take ${branch}'s files (${gitReason(synced)}): nothing landed`)
+  }
   const backCode = (): void => {
     const r = takeTree(ctx.root, codeTree, code.old)
+    if (r.ok) forgetLanding(ctx.root)
     if (!r.ok) ctx.err(`the main checkout could not go back to ${code.main}'s files (${gitReason(r)}): git checkout -f ${code.main}`)
   }
   const backTracker = (): void => {
     const r = takeTree(ctx.trackerGit, trkTree, trk.old)
+    if (r.ok) forgetLanding(ctx.trackerGit)
     if (!r.ok) ctx.err(`the tracker could not go back to its ${trk.main}'s files (${gitReason(r)}): git -C ${ctx.trackerDir} checkout -f ${trk.main}`)
   }
+  noteLanding(ctx.trackerGit, trk.old, trkTree)
   const trkSynced = takeTree(ctx.trackerGit, trk.old, trkTree)
   if (!trkSynced.ok) {
+    forgetLanding(ctx.trackerGit)
     backCode()
     throw new Error(`the tracker could not take ${branch}'s files (${gitReason(trkSynced)}): nothing landed`)
   }
@@ -1259,6 +1324,7 @@ async function landBoth(
     if (!made.ok) throw new Error(`git commit-tree: ${gitReason(made)}`)
     tm = made.out.trim()
     moveTrunk(ctx.trackerGit, trk.main, tm, trk.old, `land: ${branch}`)
+    forgetLanding(ctx.trackerGit)
   } catch (e) {
     backCode()
     backTracker()
@@ -1276,6 +1342,7 @@ async function landBoth(
       cm = made.out.trim()
       const r = runGit(ctx.root, ["update-ref", "-m", `land: ${branch}`, `refs/heads/${code.main}`, cm, code.old])
       if (!r.ok) throw new Error(trunkNotMoved(ctx.root, code.main, code.old, r))
+      forgetLanding(ctx.root)
     } catch (e) {
       backCode()
       ctx.reload()
@@ -1283,14 +1350,14 @@ async function landBoth(
     }
     ctx.out(`landed ${branch} on ${code.main}: ${cm.slice(0, 12)}, naming tracker commit ${tm.slice(0, 12)} and nothing else of the tracker`)
   } else {
+    forgetLanding(ctx.root)
     ctx.out(`${branch} changes no code: ${code.main} stays at ${code.old.slice(0, 12)}, which the tracker's marker names`)
   }
   if (unproven.length) ctx.out(`${unproven.join(", ")} landed with nothing that verifies ${unproven.length > 1 ? "them" : "it"}: ${noProof!.trim()}`)
   recordMarker(ctx, cm ?? code.tip, ids, extra)
   await closeLanded(ctx, ids, changedFiles(ctx.trackerGit, trk.old, trk.tip))
   await reportLanding(ctx, { branch, from: code.old, to: cm ?? code.old, changed })
-  const subs = cm ? (gitOrNull(ctx.root, "diff-tree", "-r", "--no-commit-id", code.old, cm) ?? "").split("\n").filter((l) => /^:\d+ 160000 /.test(l)) : []
-  if (subs.length) ctx.out(`${plural(subs.length, "submodule")} moved: git submodule update --init`)
+  if (cm) moveSubmodules(ctx, code.old, cm)
   ctx.out(nextAfterLanding(branch))
   await goalReached(ctx, branch, ids)
   return 0
@@ -1811,12 +1878,17 @@ export const land: Command = {
   enforces:
     "runs from the main checkout on the trunk, clean in tracked files; first releases the branch's own claim, by one commit on the branch (in its worktree when one stands on it), when every item it names is fixed or done there; refuses a branch the trunk is not an ancestor of, one still holding a claim, one whose commits carry private infrastructure in their messages — a home-directory path, a machine or user name — in the project or in a submodule whose pointer it moves (commits no remote-tracking branch holds), unless --allow-private gives the reason; one that names no item (unless --tracker-only gives the reason and the branch changes only tracker data, or --meets names a requirement it meets) or an item open and not fixed (under --tracker-only, an item the branch claimed and did not fix stays open instead); refuses --meets for an item that is not a requirement, one with no item that verifies it and passed on the branch tip, one whose proofs all passed on the trunk already, and one an item refutes, and one that changes a behaviour path of a repository with changes/config.json (the project, or a submodule) with no change note added, unless --no-change-note gives the reason; refuses, touching nothing, a branch a landing check finds failing, whatever flag is given, and one that changes what has proofs not current — a property or a test suite reading a file it changed, outside models in development — as the landing checks find them on the branch tip's files, unless --stale-proofs gives the reason; refuses, in a project whose items can be verified, one that marks an item fixed, or closes one that is fixed, with no item linked that verifies it, naming the item and the command that links a test, unless --no-proof gives the reason, which the marker records as a No-proof: trailer; moves the trunk only from the commit it read (compare-and-swap); once landed, adds the marker to the commits of each item it fixes, however named (--closes, a claim, a Fixes: or Closes: trailer of the commits it lands, a fixedOn it sets) whose type has that field, in one commit on the trunk right after the marker, so that naima close finds a commit reachable from the trunk; then closes, through naima close and every check it makes, each item it names, or whose proof it changed, that is fixed and whose proof has passed, in one commit on the trunk that only closes items, and says each item it names that is fixed and still waits for its proof, which the landing of that proof closes; then prints what every landing report says of the files the landing changed, never undoing it",
   usage:
-    'land <branch> [--closes <item>]... [--no-change-note "<reason>"] [--stale-proofs "<reason>"] [--no-proof "<reason>"] [--tracker-only "<reason>"] [--meets <requirement>]... | land <branch> --repair',
+    'land <branch> [--closes <item>]... [--no-change-note "<reason>"] [--stale-proofs "<reason>"] [--no-proof "<reason>"] [--tracker-only "<reason>"] [--meets <requirement>]... | land <branch> --repair | land <line> --already-merged',
   options: [
     {
       name: "--repair",
       says:
         "with the tracker in a repository of its own: finish a landing that moved one repository and not the other — make the code marker the tracker's marker names, and record it in the items it closes; does nothing to a landing already paired",
+    },
+    {
+      name: "--already-merged",
+      says:
+        "for a development line the trunk merged by hand (a merge commit made on the trunk, not a landing): close the items fixed on the line against that merge commit, as the landing would have — records the merge commit in each item's commits, in one commit, then closes through naima close those whose proof has passed, and says each item it did not close and why (closed already, not marked fixed, waiting for its proof); refused when the line is not merged into the trunk, or reached it by a fast-forward, which leaves no merge commit to record",
     },
     { name: "--closes", says: "an item the landing closes, instead of those the branch claimed in its commits; repeat for several" },
     {
@@ -1863,6 +1935,7 @@ export const land: Command = {
       "tracker-only": { type: "string" },
       meets: { type: "string", multiple: true },
       repair: { type: "boolean" },
+      "already-merged": { type: "boolean" },
     })
     const branch = p.positionals[0]
     if (!branch || p.positionals.length > 1) throw usageError(this)
@@ -1879,6 +1952,12 @@ export const land: Command = {
         throw new Error("land --repair finishes a landing of a tracker kept in a repository of its own: this project's tracker is committed with its code")
       }
       return repairLanding(ctx, branch)
+    }
+    if (bool(p, "already-merged")) {
+      if (trackerOnly !== undefined || strs(p, "meets").length || strs(p, "closes").length || stale !== undefined || noProof !== undefined) {
+        throw usageError(this)
+      }
+      return await closeMergedLine(ctx, branch)
     }
     const meets = strs(p, "meets")
     // A finished branch's own claim is released by its landing: one commit on the branch, before anything is checked.
@@ -1927,10 +2006,15 @@ export const land: Command = {
     const changed = changedFiles(ctx.root, old, tip)
     // The checkout takes the branch tip's files first, the trunk still where it was, refusing to overwrite an untracked
     // file: the landing checks read them there, and on a refusal the checkout goes back and nothing has moved.
+    noteLanding(ctx.root, old, tree)
     const synced = runGit(ctx.root, ["read-tree", "-m", "-u", old, tree])
-    if (!synced.ok) throw new Error(`the main checkout could not take ${branch}'s files (${gitReason(synced)}): nothing landed`)
+    if (!synced.ok) {
+      forgetLanding(ctx.root)
+      throw new Error(`the main checkout could not take ${branch}'s files (${gitReason(synced)}): nothing landed`)
+    }
     const back = (): void => {
       const r = runGit(ctx.root, ["read-tree", "-m", "-u", tree, old])
+      if (r.ok) forgetLanding(ctx.root)
       ctx.reload()
       if (!r.ok) ctx.err(`the main checkout could not go back to ${main}'s files (${gitReason(r)}): git checkout -f ${main}`)
     }
@@ -1955,6 +2039,7 @@ export const land: Command = {
       if (!made.ok) throw new Error(`git commit-tree: ${gitReason(made)}`)
       marker = made.out.trim()
       moveTrunk(ctx.root, main, marker, old, `land: ${branch}`)
+      forgetLanding(ctx.root)
     } catch (e) {
       back()
       throw e
@@ -1963,12 +2048,111 @@ export const land: Command = {
     recordMarker(ctx, marker, items.map((i) => i.id), extra)
     await closeLanded(ctx, items.map((i) => i.id), changed)
     await reportLanding(ctx, { branch, from: old, to: marker, changed })
-    const subs = (gitOrNull(ctx.root, "diff-tree", "-r", "--no-commit-id", old, marker) ?? "").split("\n").filter((l) => /^:\d+ 160000 /.test(l))
-    if (subs.length) ctx.out(`${plural(subs.length, "submodule")} moved: git submodule update --init`)
+    moveSubmodules(ctx, old, marker)
     ctx.out(nextAfterLanding(branch))
     await goalReached(ctx, branch, items.map((i) => i.id))
     return 0
   },
+}
+
+/**
+ * The submodules a landing moved the pointer of are brought to the commit the trunk now pins, in the main checkout: left
+ * at the old commit they show as modified, and the next landing refuses on uncommitted changes. Says what it could not do.
+ */
+export function moveSubmodules(ctx: Context, old: string, marker: string): void {
+  const lines = (gitOrNull(ctx.root, "diff-tree", "-r", "--no-commit-id", old, marker) ?? "").split("\n").filter(Boolean).map((l) => {
+    const [head = "", path = ""] = l.split("\t")
+    const [from = "", to = ""] = head.split(" ")
+    return { from: from.slice(1), to, path }
+  })
+  const moved = lines.filter((l) => l.from === "160000" || l.to === "160000")
+  if (!moved.length) return
+  const paths = moved.filter((l) => l.to === "160000").map((l) => l.path)
+  const done = paths.length ? runGit(ctx.root, ["submodule", "update", "--init", "--", ...paths]) : null
+  if (done?.ok) ctx.out(`${plural(paths.length, "submodule")} moved, and updated in the main checkout`)
+  else ctx.out(`${plural(moved.length, "submodule")} moved: git submodule update --init${done ? ` (it could not run here: ${gitReason(done)})` : ""}`)
+}
+
+/**
+ * Close the items of a line the trunk merged by hand: the merge commit is the first on the trunk's first-parent line that
+ * holds the line's tip, the line began at the merge base of that commit's first parent and the tip, and the items are
+ * the ones fixed on it in between (the Fixes: trailers read as for a landing). Each gets the merge commit in its commits,
+ * in one commit, and those proven are closed through naima close; the others are named with the reason.
+ */
+async function closeMergedLine(ctx: Context, branch: string): Promise<number> {
+  if (ctx.sibling) throw new Error("--already-merged closes the items of a development line, and a tracker kept in a repository of its own has none")
+  const main = trunk(ctx.root)
+  if (!main) throw new Error("no trunk (main, master, or origin's HEAD): nothing was merged on it")
+  const trees = worktrees(ctx.root)
+  if (!trees[0]?.self || currentBranch(ctx.root) !== main) {
+    throw new Error(`land runs from the main checkout, on ${main}: ${trees[0]?.path ?? "the main worktree"} — only the coordinator lands`)
+  }
+  const tip = gitOrNull(ctx.root, "rev-parse", "--verify", "--quiet", `${branch}^{commit}`)
+  if (!tip) throw new Error(`no branch ${branch}`)
+  if (!runGit(ctx.root, ["merge-base", "--is-ancestor", tip, main]).ok) {
+    throw new Error(`${branch} is not merged into ${main}: land it (naima land ${branch}); --already-merged closes the items of a line ${main} holds already`)
+  }
+  const first = (gitOrNull(ctx.root, "rev-list", "--first-parent", "--ancestry-path", "--reverse", `${tip}..${main}`) ?? "").split("\n").find(Boolean)
+  const parents = first ? (gitOrNull(ctx.root, "rev-list", "--parents", "-n", "1", first) ?? "").split(" ").slice(1) : []
+  if (!first || parents.length < 2) {
+    throw new Error(
+      `${branch} reached ${main} by a fast-forward, with no merge commit to record: name the commit with naima set <item> commits=<commit>, then naima close <item>`,
+    )
+  }
+  const base = mustGit(ctx.root, "merge-base", parents[0]!, tip)
+  const ids = [...fixedOnLineAt(ctx.root, tip, base).keys()]
+  if (!ids.length) {
+    throw new Error(`${branch} carries no item fixed on it (no Fixes: trailer between ${base.slice(0, 12)} and ${tip.slice(0, 12)}): nothing to close`)
+  }
+  ctx.reload()
+  const def = ctx.registry.fields.get(COMMITS)
+  const files: string[] = []
+  const said: string[] = []
+  const left: string[] = []
+  for (const id of ids) {
+    const item = ctx.repo.byId.get(id)
+    if (!item) {
+      left.push(`${id}: not on ${main}`)
+      continue
+    }
+    if (item.type === "closed") {
+      said.push(`${label(item)}: closed already`)
+      continue
+    }
+    if (!item.meta["fixedOn"]) {
+      left.push(`${label(item)}: not marked fixed on ${main} (fixedOn is not set)`)
+      continue
+    }
+    if (!def || def.kind !== "strings" || !appliesTo(def, item.type)) continue
+    const had = Array.isArray(item.meta[COMMITS]) ? (item.meta[COMMITS] as unknown[]).filter((h): h is string => typeof h === "string") : []
+    if (had.includes(first)) continue
+    saveMeta(ctx, { ...item, meta: { ...item.meta, [COMMITS]: [...had, first] } })
+    files.push(relative(ctx.trackerGit, join(item.dir, META)))
+    if (existsSync(join(item.dir, HISTORY))) files.push(relative(ctx.trackerGit, join(item.dir, HISTORY)))
+  }
+  if (files.length) {
+    const failed = commitTrackerPaths(ctx.trackerGit, "land", files)
+    if (failed) {
+      throw new Error(
+        `the merge commit ${first.slice(0, 12)} is recorded in the items and not committed (${failed}): commit the tracker's changes, then run this again`,
+      )
+    }
+    ctx.out(`recorded the merge commit ${first.slice(0, 12)} in the commits of ${files.filter((f) => f.endsWith(META)).length} item(s)`)
+  }
+  ctx.reload()
+  const live = ids.filter((id) => {
+    const i = ctx.repo.byId.get(id)
+    return !!i && i.type !== "closed" && !!i.meta["fixedOn"]
+  })
+  await closeLanded(ctx, live, [])
+  ctx.reload()
+  for (const id of live) {
+    const item = ctx.repo.byId.get(id)
+    if (item && item.type !== "closed") left.push(`${label(item)}: fixed, and not closed yet (the lines above say why)`)
+  }
+  for (const line of said) ctx.out(line)
+  for (const line of left) ctx.out(`not closed — ${line}`)
+  return 0
 }
 
 export interface FirstParent {
@@ -2407,7 +2591,7 @@ function trunkLoop(
         if (initsTracker(ctx, files) || onlyAddsTrackerData(ctx, c.sha, files) || onlyClosesItems(ctx, c.sha, files)) continue
         if (guarded?.accepts(ctx, c.sha, files)) continue
         const prev = line[i - 1]
-        const afterMarker = prev && prev.closes.length && (prev.parents.length === 2 || emptyMarker(prev))
+        const afterMarker = prev && (prev.parents.length === 2 || emptyMarker(prev))
         // In sibling mode the record names the code marker, in its Code: trailer; otherwise the marker just before it.
         if (afterMarker && recordsMarker(ctx, c.sha, files, { sha: ctx.sibling ? c.code : prev.sha, closes: prev.closes })) continue
         if (c.reason) {

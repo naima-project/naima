@@ -1411,11 +1411,13 @@ Land a branch on the trunk as one marker commit: a merge whose tree is the branc
 ```sh
 naima land <branch> [--closes <item>]... [--no-change-note "<reason>"] [--stale-proofs "<reason>"] [--no-proof "<reason>"] [--tracker-only "<reason>"] [--meets <requirement>]...
 naima land <branch> --repair
+naima land <line> --already-merged
 ```
 
 | Option | Default | What it does |
 |---|---|---|
 | `--repair` |  | with the tracker in a repository of its own: finish a landing that moved one repository and not the other — make the code marker the tracker's marker names, and record it in the items it closes; does nothing to a landing already paired |
+| `--already-merged` |  | for a development line the trunk merged by hand (a merge commit made on the trunk, not a landing): close the items fixed on the line against that merge commit, as the landing would have — records the merge commit in each item's commits, in one commit, then closes through naima close those whose proof has passed, and says each item it did not close and why (closed already, not marked fixed, waiting for its proof); refused when the line is not merged into the trunk, or reached it by a fast-forward, which leaves no merge commit to record |
 | `--closes` |  | an item the landing closes, instead of those the branch claimed in its commits; repeat for several |
 | `--no-change-note` |  | why the branch changes behaviour paths with no change note — a refactor, a test, nothing a person or an agent sees; recorded in the marker as a No-change-note: trailer. On a development line no change note is asked, since the line's landing on the trunk asks for it; a reason given is kept on the line's marker all the same |
 | `--stale-proofs` |  | why the branch lands although proofs of what it changed are not current — a suite that runs for days, due as a long run the owner starts; recorded in the marker as a Stale-proofs: trailer |
