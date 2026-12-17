@@ -1,7 +1,8 @@
 ---
-title: A launcher run is faster on Windows: no PowerShell start-up, and the probe's answer is kept
+title: A launcher run is faster on Windows, with no PowerShell start-up and the probe answer kept
 kind: fix
-affects: [usage]
+affects:
+  - usage
 ---
 
 `naima.cmd` runs Naima directly when the program and Deno are present, and hands over to `naima.ps1` only to repair

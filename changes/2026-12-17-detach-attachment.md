@@ -1,7 +1,8 @@
 ---
 title: naima detach takes an attachment out of an item
 kind: feature
-affects: [usage]
+affects:
+  - usage
 ---
 
 `naima detach <item> <name>` removes an attachment and its record of whose it is, so a wrongly named one no longer

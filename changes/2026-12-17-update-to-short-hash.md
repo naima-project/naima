@@ -1,7 +1,8 @@
 ---
 title: naima update --to takes a short hash of a commit on the source's main
 kind: fix
-affects: [usage]
+affects:
+  - usage
 ---
 
 `naima update --to <hash>` resolved a short hash only when the program already held the commit, so a short hash of a
