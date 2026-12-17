@@ -60,16 +60,31 @@ export function headingOf(text: string, marker: "%" | "#"): string {
   return first.length > 160 ? first.slice(0, 157).trimEnd() + "…" : first
 }
 
-/** The first group of a codegen.toml's [systems.groups] table and its first instance: the system stepped and checked. */
-export function firstGroup(toml: string): { group: string; instance: string | null } | null {
+/**
+ * The first group of a codegen.toml's [systems.groups] table and its first instance: the system stepped and checked.
+ * With no group declared, naima-codegen makes one group of its own, named after it, for every instance (its spec,
+ * §3.17), so the first of the instances given, by name, is that group.
+ */
+export function firstGroup(toml: string, instances: string[] = []): { group: string; instance: string | null } | null {
   const at = toml.search(/^\[systems\.groups\]\s*$/m)
-  if (at < 0) return null
-  for (const l of toml.slice(at).split(/\r?\n/).slice(1)) {
-    if (/^\s*\[/.test(l)) break
-    const m = /^\s*([A-Za-z0-9_-]+)\s*=\s*\[\s*"([^"]+)"/.exec(l)
-    if (m) return { group: m[1]!, instance: m[2]! }
+  if (at >= 0) {
+    for (const l of toml.slice(at).split(/\r?\n/).slice(1)) {
+      if (/^\s*\[/.test(l)) break
+      const m = /^\s*([A-Za-z0-9_-]+)\s*=\s*\[\s*"([^"]+)"/.exec(l)
+      if (m) return { group: m[1]!, instance: m[2]! }
+    }
   }
-  return null
+  const first = [...instances].sort()[0]
+  return first ? { group: first, instance: first } : null
+}
+
+/** The instances of a naima-codegen project, by name: one file each under model/instances/. */
+export function instancesOf(project: string): string[] {
+  try {
+    return readdirSync(join(project, "model", "instances")).filter((f) => f.endsWith(".mcrl2")).map((f) => f.slice(0, -6))
+  } catch {
+    return []
+  }
 }
 
 /** The backends a codegen.toml chooses, and its TypeScript module's name when one is generated. */
@@ -223,13 +238,13 @@ export function defaultStudies(root: string, program: string | undefined, declar
         }
       }
     }
-    const group = firstGroup(toml)
+    const group = firstGroup(toml, instancesOf(join(root, dir)))
     if (group) {
       s.system = `generated/model/systems/${group.group}-refined.mcrl2`
       if (!existsSync(join(root, dir, s.system))) s.problems.push(`its system ${s.system} is not generated yet: Generate makes it`)
       const inst = group.instance ? read(join(root, dir, "model", "instances", `${group.instance}.mcrl2`)) : null
       if (inst) s.sizes = instanceSizes(inst)
-    } else s.problems.push("its codegen.toml declares no [systems.groups]: there is no system to step or check")
+    } else s.problems.push("it has no instance under model/instances and its codegen.toml declares no [systems.groups]: there is no system to step or check")
     s.properties = mcfIn(join(root, dir, "model", "properties"), join(root, dir))
     const sys = s.system ? `${dir}/${s.system}` : null
     for (const m of [s.model, ...(sys ? [sys] : [])]) {

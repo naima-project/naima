@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { gitPath, projectFiles } from "../../core/api.ts"
-import { defaultStudies, firstGroup, instanceSizes, typescriptOf } from "./models.ts"
+import { defaultStudies, firstGroup, instanceSizes, instancesOf, typescriptOf } from "./models.ts"
 
 export interface SayLine {
   file: string
@@ -242,7 +242,7 @@ function studyOf(root: string, file: string, text: string): Study | null {
         const ts = toml === null ? null : typescriptOf(toml)
         if (toml !== null && ts && existsSync(join(dir, "generated", "typescript", ts, `${ts}.ts`))) {
           study.typescript = `generated/typescript/${ts}/${ts}.ts`
-          const group = firstGroup(toml)
+          const group = firstGroup(toml, instancesOf(dir))
           const inst = group?.instance ? read(join(dir, "model", "instances", `${group.instance}.mcrl2`)) : null
           if (inst) study.sizes = instanceSizes(inst)
         } else if (isWhole(text)) {
