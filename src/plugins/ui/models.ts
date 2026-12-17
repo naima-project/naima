@@ -208,6 +208,9 @@ export function defaultStudies(root: string, program: string | undefined, declar
   const out: Study[] = []
   for (const dir of projects) {
     if ([...declaredDirs].some((d) => d === dir || d.startsWith(dir + "/"))) continue
+    // A naima-codegen project keeps its model in model/; a codegen.toml with no model/ beside it (a test case of the
+    // generator, its Core at the top) is not a model of the project, and its files stay out of the list too.
+    if (!existsSync(join(root, dir, "model"))) continue
     const toml = read(join(root, dir, "codegen.toml")) ?? ""
     const s = blank(`${dir}/codegen.toml`, "codegen")
     s.folder = gitPath(dirname(dir))
