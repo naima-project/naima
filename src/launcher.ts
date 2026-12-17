@@ -49,7 +49,8 @@
 // newer program download one.
 
 import { PROJECTS_ENV, rememberProject, switchTarget, UI_SWITCH, UI_SWITCH_ENV, type UiSwitch } from "./core/projects.ts"
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { buildDir, desktopAppDirs, installedApp } from "./plugins/ui/desktop.ts"
 import { commandDir } from "./core/command.ts"
 import { checkpointReads } from "./core/checkpoint-trees.ts"
@@ -634,7 +635,9 @@ export function probeArgs(entry: string, read: string, write: string): string[] 
  * when the project loads third-party plugins; an answer that is not a list of
  * names is no programs.
  */
-function declaredRuns(entry: string, cwd: string, read: string, write: string, env: Record<string, string>): string[] {
+function declaredRuns(entry: string, cwd: string, read: string, write: string, env: Record<string, string>, cache?: string | null): string[] {
+  const held = cache ? cachedRuns(cache) : null
+  if (held) return held
   const { NAIMA_LAUNCHED: _launched, ...probeEnv } = env
   const r = new Deno.Command(Deno.execPath(), {
     args: probeArgs(entry, read, write),
@@ -648,10 +651,67 @@ function declaredRuns(entry: string, cwd: string, read: string, write: string, e
   if (!r.success) return []
   try {
     const list: unknown = JSON.parse(new TextDecoder().decode(r.stdout))
-    return Array.isArray(list) ? list.filter((x): x is string => isProgramName(x)) : []
+    const names = Array.isArray(list) ? list.filter((x): x is string => isProgramName(x)) : []
+    if (cache && Array.isArray(list)) keepRuns(cache, names)
+    return names
   } catch {
     return []
   }
+}
+
+/** How long an answer of the probe is kept: what changes it (the program, naima.json, a plugin's files) is in its key, this only bounds a stale one. */
+const RUNS_KEPT_MS = 24 * 3600 * 1000
+
+/**
+ * The file that keeps the probe's answer for one program, one project's naima.json and one set of plugin files: null
+ * when there is nowhere safe to keep it or the program is not at a commit. It sits beside the tools folder, which no
+ * command may write, so that a plugin cannot widen what the next run is granted to start. The key is what the
+ * answer depends on: the program's commit and folder, naima.json, and the size and date of every file of the tracker's
+ * plugins (a third-party plugin's own code).
+ */
+export function runsCacheFile(tools: string | null, entry: string, commit: string | null, data: string | null, tracker: string): string | null {
+  if (!tools || !commit || !data) return null
+  try {
+    const hash = createHash("sha256").update(`${entry}\n${commit}\n${readFileSync(join(data, DATA_FILE), "utf8")}\n`)
+    let seen = 0
+    const walk = (dir: string): boolean => {
+      for (const name of readdirSync(dir).sort()) {
+        if (name === ".git" || name === "node_modules") continue
+        const path = join(dir, name)
+        const st = statSync(path)
+        if (++seen > 5000) return false
+        hash.update(`${relative(tracker, path)}:${st.size}:${st.mtimeMs}\n`)
+        if (st.isDirectory() && !walk(path)) return false
+      }
+      return true
+    }
+    const plugins = join(tracker, "plugins")
+    if (existsSync(plugins) && !walk(plugins)) return null
+    return join(dirname(tools), "launcher", `runs-${hash.digest("hex").slice(0, 32)}.json`)
+  } catch {
+    return null
+  }
+}
+
+/** The programs a probe's answer named, when it was kept in `file` less than a day ago. */
+function cachedRuns(file: string): string[] | null {
+  try {
+    if (Date.now() - statSync(file).mtimeMs > RUNS_KEPT_MS) return null
+    const list: unknown = JSON.parse(readFileSync(file, "utf8"))
+    return Array.isArray(list) && list.every((x) => isProgramName(x)) ? list as string[] : null
+  } catch {
+    return null
+  }
+}
+
+/** Keep a probe's answer in `file`, whole or not at all; a folder that cannot be written is no cache. */
+function keepRuns(file: string, names: string[]): void {
+  try {
+    mkdirSync(dirname(file), { recursive: true })
+    const temp = `${file}.${Deno.pid}`
+    writeFileSync(temp, JSON.stringify(names))
+    renameSync(temp, file)
+  } catch { /* the next run asks again */ }
 }
 
 /** The project's configured `entryFiles` and `agents`, or the defaults: `data` may hold no naima.json yet, or one this Naima cannot parse. */
@@ -873,7 +933,13 @@ export async function launch(args: string[], cwd: string, resume?: Omit<UiSwitch
         ],
       }
       const [read = "", write = ""] = permissions(fence)
-      flags = permissions({ ...fence, runs: mayRun(data) ? declaredRuns(entry, cwd, read, write, env) : [], ui })
+      flags = permissions({
+        ...fence,
+        runs: mayRun(data)
+          ? declaredRuns(entry, cwd, read, write, env, runsCacheFile(tools, entry, run === handovers ? startedAt : headOf(program), data, tracker))
+          : [],
+        ui,
+      })
     } catch (e) {
       console.error(`naima: ${message(e)}`)
       return 2

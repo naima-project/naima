@@ -967,8 +967,14 @@ function lockOnly(raw: Record<string, unknown>): Record<string, unknown> {
 function resolveCommit(t: Target, commit: string): string {
   if (!/^[0-9a-f]{4,40}$/.test(commit)) throw new Error(`${commit} is not a commit: name it by its hash`)
   if (commit.length === 40) fetchCommit(t, commit)
-  const r = runGit(t.program, ["rev-parse", "--verify", "--quiet", `${commit}^{commit}`])
-  if (!r.ok) throw new Error(`no commit ${commit} in ${t.source}: name one of its main by its full hash`)
+  const parse = () => runGit(t.program, ["rev-parse", "--verify", "--quiet", `${commit}^{commit}`])
+  let r = parse()
+  // A short hash names a commit the program may not hold yet: fetch the followed branch's head, as a release's tag is, and look again.
+  if (!r.ok && commit.length < 40) {
+    fetchHead(t)
+    r = parse()
+  }
+  if (!r.ok) throw new Error(`no commit ${commit} in ${t.source}: name one of its branch by a hash it holds, of four digits or more`)
   return r.out
 }
 
@@ -2517,6 +2523,7 @@ export const TRUNK_COMMITTED: ReadonlySet<string> = new Set([
   "describe",
   "retire",
   "attach",
+  "detach",
   "new",
   "decide",
   "meeting",
