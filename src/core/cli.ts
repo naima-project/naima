@@ -608,6 +608,17 @@ function siblingTracker(data: string, url: string | null, privateUrl: boolean, i
  * The layout init chose for the tracker, and its risk, in one sentence: said when Naima is added to an existing
  * repository, so the owner knows where the tracker is and what could go wrong with it.
  */
+/**
+ * What a run says when the program it runs moved to the locked commit. A landing is run by the lock of the checkout it
+ * stands in (the trunk's), which may be older than the program of the branch being landed: said as a choice made for
+ * this landing, not as a move backwards.
+ */
+export function programMovedLine(command: string | undefined, from: string, lock: string): string {
+  return command === "land"
+    ? `naima: landing with the commit this checkout locks, ${short(lock)}, in place of the program at ${short(from)}; naima.json is unchanged`
+    : `naima: the program moved to the locked commit, ${short(from)} → ${short(lock)}; naima.json is unchanged`
+}
+
 export function layoutSentence(sibling: boolean): string {
   return sibling
     ? "The tracker is kept private beside the code, in a git repository of its own that the code's repository ignores: nobody who reads the code sees it, but it is backed up only once that repository has a remote of its own."
@@ -2645,7 +2656,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
       if (linked) io.err(`naima: ${linked}`)
       if (moved?.from && moved.from !== place.lock.commit) {
         // The program follows the lock; the lock itself moves only by naima update.
-        io.err(`naima: the program moved to the locked commit, ${short(moved.from)} → ${short(place.lock.commit)}; naima.json is unchanged`)
+        io.err(programMovedLine(command, moved.from, place.lock.commit))
       }
       const target = runtimeOf(place.program)
       if (moved || (target && real(opts.programRoot) !== real(target))) return RELAUNCH

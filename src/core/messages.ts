@@ -13,6 +13,7 @@ import { bool, parse, usageError } from "./args.ts"
 import { ATTACHMENTS, META, README, saveMeta, writeJson } from "./item.ts"
 import { isOpen } from "./lifecycle.ts"
 import { commitOn, dirsAcrossBranches, worktrees } from "./git.ts"
+import { commitTrackerPaths, trackerChanges } from "./repos.ts"
 import {
   ackCommand,
   ackedHere,
@@ -141,8 +142,18 @@ export const messagesCommand: Command = {
       if (!item && !raised) throw new Error(`no message ${id} — naima messages lists them`)
       if (tick) acknowledge(tick, id, ctx.now())
       if (item && isOpen(ctx, item)) {
+        const before = trackerChanges(ctx.trackerGit)
         saveMeta(ctx, { ...item, meta: { ...item.meta, status: "acknowledged" } })
-        ctx.out(`${id}: acknowledged — commit it ${commitOn(ctx.root, true)}, so every machine sees it`)
+        // Committed as a tracker write by this command, which the trunk guard lets through; a tracker kept in a
+        // repository of its own is committed by the run that wraps the command.
+        const after = trackerChanges(ctx.trackerGit)
+        const mine = [...after].filter(([path, state]) => before.get(path) !== state).map(([path]) => path)
+        const failed = ctx.sibling ? "no commit here" : commitTrackerPaths(ctx.trackerGit, "messages ack", mine, ctx.trackerPrefix)
+        ctx.out(
+          failed
+            ? `${id}: acknowledged — commit it ${commitOn(ctx.root, true)}, so every machine sees it`
+            : `${id}: acknowledged, and committed so every machine sees it`,
+        )
       } else ctx.out(`${id}: acknowledged`)
       return 0
     }

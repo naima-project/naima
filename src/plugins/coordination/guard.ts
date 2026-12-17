@@ -663,7 +663,7 @@ function refusal(ctx: Context, c: Added, prev: Added | undefined, upstream: stri
     initsTracker(ctx, files) || onlyAddsTrackerData(ctx, c.sha, files) || onlyClosesItems(ctx, c.sha, files) || switchesGuard(ctx, c.sha, files) ||
     rewritesHooks(ctx, c.sha, files) || setsOptions(ctx, c.sha, files)
   ) return null
-  if (prev && prev.parents.length === 2 && prev.closes.length && recordsMarker(ctx, c.sha, files, { sha: prev.sha, closes: prev.closes })) return null
+  if (prev && prev.parents.length === 2 && recordsMarker(ctx, c.sha, files, { sha: prev.sha, closes: prev.closes })) return null
   return "a commit made on the trunk that does more than add to the tracker data"
 }
 
