@@ -193,10 +193,19 @@ export const cliCommands: Omit<Command, "run">[] = [
   {
     name: "plugin",
     says:
-      "turn a plugin on or off, or set one of its options, in naima.json's plugins table — validated the way the project is validated on every load, instead of a hand-edit of the file",
+      "turn a plugin on or off, or set one of its options, in naima.json's plugins table; or update a plugin pinned to a commit of a git repository: diff shows what changes between the pin and the newest commit along its line (commits, files, what its naima-plugin.json says differently, and whether its compat field is met) without running the new code, update checks the compat field, rehearses the pin and the data migrations on a copy of the tracker and its check, then moves the pin and migrates the data only on a branch (never on the trunk: a landing moves the pin) and records the previous pin, and rollback restores the recorded pin and the data the migrations changed — validated the way the project is validated on every load, instead of a hand-edit of the file",
     enforces:
       "a name must be a first-party plugin (loaded or opt-in) or one the table already names with its own source; an option set on one whose options are known here must be one it declares, and set never turns an opt-in plugin on; option.key=value sets one key of an option that is an object; every other key of the file keeps its place; the whole file is re-validated before it is written, so nothing a later load would refuse ever reaches disk; on the trunk, set commits naima.json itself with its Naima-Command: plugin trailer, which the trunk guard takes for a change of plugin options alone",
-    usage: "plugin enable <name> | plugin disable <name> | plugin set <name> <option>[.<key>]=<value>... | plugin show [<name>]",
+    usage:
+      "plugin enable <name> | plugin disable <name> | plugin set <name> <option>[.<key>]=<value>... | plugin show [<name>] | plugin diff|update|rollback <name> [--commit <hash> | --branch <name>]",
+    options: [
+      {
+        name: "--commit",
+        says:
+          "diff, update: look at this commit of the plugin's repository (a full hash, or a branch or tag name) instead of the newest along the line the pin follows",
+      },
+      { name: "--branch", says: "diff, update: follow this branch of the plugin's repository, recorded as the pin's branch" },
+    ],
     examples: [
       "plugin enable verifier-mcrl2",
       "plugin set verifier-mcrl2 bin=/usr/local/bin",
@@ -204,6 +213,9 @@ export const cliCommands: Omit<Command, "run">[] = [
       "plugin disable rule-templates",
       "plugin show verifier-mcrl2",
       "plugin show",
+      "plugin diff my-plugin",
+      "plugin update my-plugin",
+      "plugin rollback my-plugin",
     ],
   },
   {
@@ -217,11 +229,11 @@ export const cliCommands: Omit<Command, "run">[] = [
   {
     name: "stance",
     says:
-      "adopt a stance, show the ones adopted, or list a stance's examples. adopt <name> resolves the name to its repository, github.com/naima-project/naima-stance-<name>, pins the stance's newest release, else the head of the line the pin follows (the default branch at first), in naima.json's plugins as stance-<name> (its module plugin/index.mjs), loads it, and runs its adoption when it declares one: its own command stance-<name> with adopt. Of the arguments after the name, the options the stance declares (such as --app <folder>) go into its entry's options in naima.json and the rest to its adoption. Before running the adoption it says where it writes, the folder of the stance's app option or the project's root, and refuses the root when the root holds no app and a subfolder does (a package.json or a Svelte configuration), unless --app . is given. Run in another worktree with the trunk checkout's Naima, it is served from that worktree's data, or refused when the worktree has none. Adopting again moves the pin along that line, and only once the stance's adoption has succeeded: when it stops, the pin is put back. --commit <hash> pins a commit of the repository (a branch or tag name too) after checking that it exists, --branch <name> follows another branch and records it as the pin's branch; a move to a commit older than the pin, or not its descendant, is refused unless --commit is given. status shows each adopted stance, its pinned commit, and whether a newer one exists along the line the pin follows, never an older commit. examples <name> lists the example paths an adopted stance declares, each with where it is in its checkout, from the project's root",
+      "adopt a stance, show the ones adopted, or list a stance's examples. adopt <name> resolves the name to its repository, github.com/naima-project/naima-stance-<name>, pins the stance's newest release, else the head of the line the pin follows (the default branch at first), in naima.json's plugins as stance-<name> (its module plugin/index.mjs), loads it, and runs its adoption when it declares one: its own command stance-<name> with adopt. Of the arguments after the name, the options the stance declares (such as --app <folder>) go into its entry's options in naima.json and the rest to its adoption. Before running the adoption it says where it writes, the folder of the stance's app option or the project's root, and refuses the root when the root holds no app and a subfolder does (a package.json or a Svelte configuration), unless --app . is given. Run in another worktree with the trunk checkout's Naima, it is served from that worktree's data, or refused when the worktree has none. Adopting again moves the pin along that line, and only once the stance's adoption has succeeded: when it stops, the pin is put back. --commit <hash> pins a commit of the repository (a branch or tag name too) after checking that it exists, --branch <name> follows another branch and records it as the pin's branch; a move to a commit older than the pin, or not its descendant, is refused unless --commit is given. diff <name> shows what changes between the pin and the newest commit along its line, read by git alone, and whether the compat field its naima-plugin.json declares is met by this Naima and the project; update <name> runs the same update as plugin update (the compat field, the rehearsal on a copy, the move on a branch only, the previous pin recorded) and then the stance's own adoption at the new commit; rollback <name> goes back to the recorded pin. status shows each adopted stance, its pinned commit, and whether a newer one exists along the line the pin follows, never an older commit. examples <name> lists the example paths an adopted stance declares, each with where it is in its checkout, from the project's root",
     enforces:
       "a stance is pinned by commit, as every plugin from git is, and the whole file is re-validated before it is written; what is adopted must declare the kind stance, or naima.json is put back as it was",
     usage:
-      "stance adopt <name> [--commit <hash> | --branch <name>] [<its options and the arguments of its adoption>...] | stance status | stance examples <name>",
+      "stance adopt <name> [--commit <hash> | --branch <name>] [<its options and the arguments of its adoption>...] | stance diff|update|rollback <name> [--commit <hash> | --branch <name>] | stance status | stance examples <name>",
     options: [
       {
         name: "--commit",
@@ -234,6 +246,9 @@ export const cliCommands: Omit<Command, "run">[] = [
       "stance adopt ui",
       "stance adopt ui --commit 0123456789abcdef0123456789abcdef01234567",
       "stance adopt ui --app web --mood dusk",
+      "stance diff ui",
+      "stance update ui",
+      "stance rollback ui",
       "stance status",
       "stance examples ui",
     ],

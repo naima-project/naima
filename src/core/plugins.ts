@@ -130,7 +130,10 @@ export const importFile = (path: string): Promise<Record<string, unknown>> => im
 /** A module's default-exported factory, from where its source says, as pinned. */
 async function factoryAt(where: Where, source: PluginSource, name: string): Promise<PluginFactory> {
   const url = pathToFileURL(moduleOf(where, source, name)).href
-  const mod = (await import(url)) as { default?: unknown }
+  // A module pinned by commit is imported under its commit, so that a process that has the plugin at one pin and then loads
+  // it at another (an update's rehearsal and its move) never reuses the code of the first.
+  const pinned = typeof source === "object" && "git" in source ? `${url}?pin=${source.commit}` : url
+  const mod = (await import(pinned)) as { default?: unknown }
   if (typeof mod.default !== "function") throw new Error(`${DATA_FILE}: plugins.${name}: its module has no default-exported factory`)
   const factory = mod.default as PluginFactory
   const described = typeof source === "object" && "git" in source ? descriptorOf(join(where.tracker, FETCHED, name), name) : null

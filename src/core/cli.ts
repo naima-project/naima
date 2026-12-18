@@ -200,6 +200,20 @@ import {
   stanceRelease,
   stanceStanding,
 } from "./stances.ts"
+import {
+  compatRefusals,
+  diffOf,
+  factsOf,
+  moveOn,
+  pinOf,
+  readRecord,
+  refusalSaid,
+  rehearseOn,
+  restoreRecorded,
+  runRollback,
+  runUpdate,
+  type Steps,
+} from "./stance-update.ts"
 
 export interface CliOptions extends OpenOptions {
   cwd: string
@@ -1558,7 +1572,7 @@ function stanceNews(root: string, raw: Record<string, unknown>, work: string): {
     if (line.kind === "unreached") unreached.push(s.name)
     else if (line.kind === "newer") {
       const text = `The stance ${s.name} has a newer version: ${short(s.commit)} → ${short(line.commit)}${line.viaDefault ? "" : `, on ${line.branch}`}. ` +
-        `Read what changed, then naima stance adopt ${s.name} moves the pin to it; nothing moves without the owner's yes.`
+        `Read what changed, then naima stance diff ${s.name} shows what changes and naima stance update ${s.name} takes it on a branch; nothing moves without the owner's yes.`
       lines.push(text)
       notices.push({ id: messageId("stance-update", `${s.name}-${short(line.commit)}`), level: "info", text })
     }
@@ -2325,14 +2339,21 @@ async function stanceCommand(args: string[], opts: CliOptions, place: Place, io:
         ? line.why
         : line.kind === "same"
         ? line.viaDefault ? "up to date" : `up to date on ${line.branch}`
-        : `a newer commit ${short(line.commit)}${line.viaDefault ? "" : ` on ${line.branch}`} — naima stance adopt ${s.name} moves the pin to it`
+        : `a newer commit ${short(line.commit)}${line.viaDefault ? "" : ` on ${line.branch}`} — naima stance diff ${s.name} shows what changes`
       io.out(`${s.name.padEnd(16)} ${short(s.commit)}  ${said}`)
     }
     return 0
   }
-  if ((sub !== STANCE_ADOPT && sub !== "examples") || !name) throw new Error(usage("stance"))
+  if ((sub !== STANCE_ADOPT && sub !== "examples" && sub !== "diff" && sub !== "update" && sub !== "rollback") || !name) throw new Error(usage("stance"))
   if (!STANCE_NAME.test(name)) throw new Error(`a stance's name is lowercase letters, digits and dashes: got ${JSON.stringify(name)}`)
   const plugin = stancePlugin(name)
+  if (sub === "diff" || sub === "update" || sub === "rollback") {
+    if (!adoptedStances(readRaw(place.data)).some((s) => s.name === name)) throw new Error(`stance ${name} is not adopted here — naima stance adopt ${name}`)
+    const adopt = sub === "update"
+      ? (commit: string) => stanceCommand([STANCE_ADOPT, name, "--commit", commit, ...rest.filter((a) => !/^--(commit|branch)/.test(a))], opts, place, io)
+      : undefined
+    return await updateCommand(sub, plugin, `stance ${name}`, rest, opts, place, io, adopt)
+  }
   if (sub === "examples") {
     if (rest.length) throw new Error(usage("stance"))
     if (!adoptedStances(readRaw(place.data)).some((s) => s.name === name)) throw new Error(`stance ${name} is not adopted here — naima stance adopt ${name}`)
@@ -2479,6 +2500,168 @@ async function stanceCommand(args: string[], opts: CliOptions, place: Place, io:
     io.err(`naima: stance ${name}'s adoption stopped (exit ${code}): the pin in ${DATA_FILE} is put back as it was${was ? `, at ${short(was.commit)}` : ""}`)
   }
   return code
+}
+
+/**
+ * `naima stance diff|update|rollback <name>` and `naima plugin diff|update|rollback <plugin>`: the update of a pin that is
+ * in use, as the machine of develop/models/plugin-update (core/stance-update.ts) steps it. `entry` is the plugin entry in
+ * naima.json, `label` how the user names it.
+ */
+async function updateCommand(
+  sub: "diff" | "update" | "rollback",
+  entry: string,
+  label: string,
+  rest: string[],
+  opts: CliOptions,
+  place: Place,
+  io: IO,
+  adopt: ((commit: string) => Promise<number>) | undefined,
+): Promise<number> {
+  const raw = readRaw(place.data)
+  const record = readRecord(place.data, entry)
+  const say = (lines: readonly string[], indent = "  ") => lines.forEach((l) => io.out(`${indent}${l}`))
+  const git = trackerGitOf(place.root, place.data)
+  const main = trunk(git)
+  const where = main !== null && currentBranch(git) === main ? "TRUNK" as const : "BRANCH" as const
+  const onBranch = `the pin is moved by a landing: on a branch (naima open <item>, or git switch -c <branch>), then naima land`
+  if (sub === "rollback") {
+    if (rest.length) throw new Error(usage(label.split(" ")[0]!))
+    const done = { ok: false }
+    const run = await runRollback(where, {
+      showDiff: () => {},
+      compatible: () => true,
+      rehearse: () => true,
+      move: () => true,
+      putBack: () => {},
+      restore: () => {
+        const r = restoreRecorded(place, entry)
+        if (!r.ok) {
+          io.err(`naima: ${label} not rolled back, nothing written:`)
+          for (const l of r.lines) io.err(`  - ${l}`)
+          return false
+        }
+        done.ok = true
+        io.out(
+          `rolled back ${label}: the pin is at ${short(r.from.commit)} again${
+            r.from.branch ? ` on ${r.from.branch}` : ""
+          }, and what the migrations changed in the data is put back`,
+        )
+        io.out(
+          `its files in the project, if its adoption wrote any, are in git: naima stance adopt ${label.split(" ")[1] ?? ""} --commit ${
+            short(r.from.commit)
+          } runs its adoption at that version again`,
+        )
+        return true
+      },
+    }, record !== null)
+    if (run.phase === "REFUSED" && run.why !== "RESTORE_CONFLICT") {
+      io.err(`naima: ${label} not rolled back: ${refusalSaid[run.why]}${run.why === "ON_TRUNK" ? ` (${onBranch})` : ""}`)
+    }
+    return done.ok ? 0 : 1
+  }
+  const pin = pinOf(raw, entry)
+  if (!pin) throw new Error(`${label} is not pinned to a commit of a repository here`)
+  const work = join(trackerOf(place.data), STANCES_WORK)
+  const chosen = takeTarget(rest)
+  if (chosen.rest.length) throw new Error(usage(label.split(" ")[0]!))
+  // The commit looked at: the one named, else the newest along the line the pin follows. Never found by its release.
+  let target: string
+  let follow = chosen.branch ?? (chosen.commit ? undefined : pin.branch)
+  let standing: "same" | "newer" | "older" | "diverged" | "unknown"
+  if (chosen.commit || follow) {
+    const at = stanceStanding(place.root, pin.git, pin.commit, chosen.commit ?? follow!, work)
+    if ("reason" in at) throw new Error(`${label} not updated, ${DATA_FILE} untouched: ${at.reason}`)
+    target = at.commit
+    standing = at.standing
+  } else {
+    const line = stanceLine(place.root, pin.git, pin.commit, undefined, work)
+    if (line.kind === "unreached") throw new Error(`${label}: ${line.reason}`)
+    if (line.kind === "unknown") throw new Error(`${label} not updated, ${DATA_FILE} untouched: ${line.why} — give --commit <hash> or --branch <name>`)
+    target = line.kind === "newer" ? line.commit : pin.commit
+    standing = line.kind === "newer" ? "newer" : "same"
+    if (!line.viaDefault) follow = line.branch
+  }
+  if (standing === "unknown") {
+    throw new Error(`${label} not updated, ${DATA_FILE} untouched: the pin is on no line of ${pin.git} that ${short(target)} can be compared with`)
+  }
+  const direction = standing === "newer" ? "NEWER" as const : standing === "same" ? "SAME" as const : "OLDER" as const
+  const manifestKind = entry.startsWith("stance-") ? STANCE_KIND : undefined
+  let described: ReturnType<typeof diffOf> = null
+  let refusals: string[] = []
+  const steps: Steps = {
+    showDiff: () => {
+      described = diffOf(place.root, pin.git, pin.commit, target, work)
+      if (!described) throw new Error(`${label}: cannot read the history of ${pin.git} between ${short(pin.commit)} and ${short(target)}`)
+      io.out(`${label}: ${short(pin.commit)} -> ${short(target)}${follow ? ` on ${follow}` : ""}`)
+      say(described.lines)
+      const d = described.descriptor
+      refusals = d && !("refusal" in d) ? compatRefusals(d.compat, factsOf(raw, entry)) : d && "refusal" in d ? [d.refusal] : []
+      if (sub === "diff") {
+        io.out(refusals.length ? "compatibility: not met" : "compatibility: met")
+        say(refusals.map((r) => `- ${r}`))
+      }
+    },
+    compatible: () => {
+      if (refusals.length) {
+        io.err(`naima: ${label} not updated, nothing written: the compatibility field is not met`)
+        for (const r of refusals) io.err(`  - ${r}`)
+      }
+      return refusals.length === 0
+    },
+    rehearse: async () => {
+      io.out("rehearsing on a copy of the tracker, nothing written in this one...")
+      const r = await rehearseOn(place, opts, entry, target, follow, manifestKind)
+      say(r.lines)
+      return r.ok
+    },
+    move: async () => {
+      const before = readRaw(place.data)
+      try {
+        const moved = await moveOn(place, opts, entry, target, follow, io.now().toISOString().slice(0, 10))
+        if (moved.steps.length) io.out(`data migrated: ${moved.steps.join("; ")}`)
+        if (adopt) {
+          const code = await adopt(target)
+          if (code !== 0) {
+            restoreRecorded(place, entry)
+            writeRaw(place.data, before)
+            return false
+          }
+        }
+        return true
+      } catch (e) {
+        io.err(`naima: ${message(e)}`)
+        return false
+      }
+    },
+    putBack: () => io.err(`naima: the pin of ${label} and the data are put back as they were, at ${short(pin.commit)}`),
+    restore: () => true,
+  }
+  const run = await runUpdate(direction, where, steps, record !== null, sub === "diff")
+  if (sub === "diff") {
+    if (run.phase === "REFUSED") io.out(refusalSaid[run.why])
+    else io.out(`naima ${label.split(" ")[0]} update ${label.split(" ")[1] ?? ""} rehearses it on a copy, then takes it on a branch`.replace("  ", " "))
+    return 0
+  }
+  if (run.phase === "TAKEN") {
+    io.out(
+      `updated ${label}: the pin is at ${short(target)}${follow ? ` on ${follow}` : ""}, the previous pin ${
+        short(pin.commit)
+      } recorded in ${DATA_FILE}'s folder: naima ${label.split(" ")[0]} rollback ${label.split(" ")[1] ?? ""} goes back`,
+    )
+    io.out("commit it and land the branch: the landing moves the pin")
+    return 0
+  }
+  if (run.phase === "REFUSED") {
+    if (run.why === "SAME_PIN") {
+      io.out(refusalSaid[run.why])
+      return 0
+    }
+    if (!["INCOMPATIBLE", "REHEARSAL_FAILED", "MOVE_FAILED"].includes(run.why)) {
+      io.err(`naima: ${label} not updated, nothing written: ${refusalSaid[run.why]}${run.why === "ON_TRUNK" ? ` (${onBranch}); the rehearsal passed` : ""}`)
+    }
+    return 1
+  }
+  return 1
 }
 
 /** `--commit <hash>` and `--branch <name>` (or with =) taken out of the arguments of stance adopt; the others, in order, with them. */
@@ -2689,6 +2872,17 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
     if (command === "hello") return await hello(args, opts, place, io)
     if (command === "tick") return await tickCommand(args, opts, place, io)
     if (command === "subagent") return await subagentCommand(args, opts, place, io)
+    if (command === "plugin" && ["diff", "update", "rollback"].includes(args[0] ?? "")) {
+      const at = place
+      const [sub, name, ...more] = args
+      if (!name?.trim()) throw new Error(usage("plugin"))
+      return await committingTracker(
+        data,
+        "plugin",
+        io,
+        () => updateCommand(sub as "diff" | "update" | "rollback", name, `plugin ${name}`, more, opts, at, io, undefined),
+      )
+    }
     if (command === "plugin") {
       const at = place
       const code = await committingTracker(data, "plugin", io, () => Promise.resolve(pluginCommand(args, opts, at, at.raw, io)))

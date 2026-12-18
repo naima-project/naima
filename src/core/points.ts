@@ -509,5 +509,6 @@ export const MANIFEST_KEYS: readonly string[] = [
   "uses",
   "kind",
   "examples",
+  "compat",
   "attribution",
 ]

@@ -139,7 +139,7 @@ export function migrateConfig(raw: Json, steps: readonly Pending[], all: readonl
 const stringify = (value: unknown): string => JSON.stringify(value, null, 2) + "\n"
 
 /** Every item's meta.json under `data`, in a fixed order. */
-function metaFiles(data: string): string[] {
+export function metaFiles(data: string): string[] {
   return listDirs(data).flatMap((dir) => listDirs(join(data, dir)).map((slug) => join(data, dir, slug, META))).filter((p) => existsSync(p))
 }
 

@@ -447,12 +447,34 @@ export interface WriteHook {
   beforeText?(text: TextWrite, ctx: Context): string | undefined | void
 }
 
+/** A range of whole numbers, both ends included; an end left out is open. */
+export interface Range {
+  min?: number
+  max?: number
+}
+
+/**
+ * What a plugin says it needs, checked before a stance or plugin pinned in a tracker is updated to the commit that declares it
+ * (`naima stance update`), so that an update that cannot work is refused before anything is copied. Read from the descriptor
+ * (naima-plugin.json), where the update finds it without running the new code, and from the manifest, which must say the same.
+ */
+export interface Compat {
+  /** The data format of the core (`FORMAT`) it reads. */
+  core?: { format?: Range }
+  /** The oldest format of its own data its migrations take: a project's data older than this cannot be migrated by this version. */
+  data?: { from?: number }
+  /** Options of its entry the project must have set, because no default serves. */
+  options?: string[]
+}
+
 /** What a plugin declares. Every contribution is optional. */
 export interface Plugin {
   name: string
   says: string
   /** The contract it is written for (`CONTRACT` in core/api.ts). Absent: contract 1, the shape before it was said. */
   contract?: number
+  /** What it needs of Naima and of the project's data, checked at an update (`Compat`). Absent: it asks nothing. */
+  compat?: Compat
   /** Longer documentation, in markdown: the concepts a reader needs before the reference. */
   about?: string
   /** What kind of plugin it is, when it is more than a plugin: `"stance"` for a stance, which `naima stance adopt` adopts (docs/guide/stances.md). */

@@ -100,7 +100,7 @@ export type StanceLine =
 const FULL_HASH = /^[0-9a-f]{40}$/
 
 /** A bare clone of `git` with every branch and no file contents, in a folder of its own under `work`, removed after `use` returns. */
-function withClone<T>(work: string, git: string, use: (dir: string) => T): T | null {
+export function withClone<T>(work: string, git: string, use: (dir: string) => T): T | null {
   mkdirSync(work, { recursive: true })
   const dir = mkdtempSync(join(work, "stance-line-"))
   try {
@@ -112,7 +112,7 @@ function withClone<T>(work: string, git: string, use: (dir: string) => T): T | n
 }
 
 /** Whether the clone holds the commit, fetching it by its hash when it does not (a commit of a branch since deleted). */
-function hasCommit(dir: string, commit: string): boolean {
+export function hasCommit(dir: string, commit: string): boolean {
   if (runGit(dir, ["cat-file", "-e", `${commit}^{commit}`]).ok) return true
   runGit(dir, ["fetch", "--quiet", "--filter=blob:none", "origin", commit])
   return runGit(dir, ["cat-file", "-e", `${commit}^{commit}`]).ok

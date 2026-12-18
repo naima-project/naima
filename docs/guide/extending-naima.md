@@ -184,10 +184,10 @@ A manifest is what a module returns, so reading it means running the module. A p
 - `entry` is the path of its module in the repository, the `path` a project pins.
 - `contract` is the plugin contract the module is written for, as in its manifest.
 - `kind` is optional. `stance` marks a [stance](stances.md).
-- `examples` and `attribution` are optional and say what the manifest's say.
+- `examples`, `attribution` and `compat` are optional and say what the manifest's say. `compat` is what an update of the plugin checks before anything is copied: `core.format` (a range `{ min, max }` of the core's data format it reads), `data.from` (the oldest format of its own data its migrations take) and `options` (names of options the project must have set) ([take an update](stances.md#take-an-update)).
 
 The file and the module must agree. When a project loads a plugin from git and the checkout has a `naima-plugin.json`, Naima compares the entry with the pinned
-path, and the kind, contract, examples and attribution with the manifest's. If they differ, the plugin is not loaded and the message names each difference.
+path, and the kind, contract, examples, attribution and compat with the manifest's. If they differ, the plugin is not loaded and the message names each difference.
 The name is not compared. `naima stances` reads only the file to tell a stance from a repository merely named like one.
 
 ## Data migrations

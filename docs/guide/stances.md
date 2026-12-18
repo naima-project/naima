@@ -77,8 +77,39 @@ naima stance status
 
 This lists the adopted stances, the commit each is pinned to, and whether a newer commit exists along the line the pin follows: the branch recorded with the
 pin, else the stance's default branch when it holds the pin, else the branch that does. A commit older than the pin, such as the default branch's head when the
-pin follows a development line the default branch has not merged, is never offered as newer. Nothing moves by itself. To take the newer commit, read what
-changed in the stance's repository, then run `naima stance adopt ui` again. It moves the pin and runs the adoption step again.
+pin follows a development line the default branch has not merged, is never offered as newer. Nothing moves by itself.
+
+### Take an update
+
+An update has four steps, and the last one is the only one that writes.
+
+```sh
+naima stance diff ui         # what changes, read by git alone; nothing of the new version is run
+naima stance update ui       # the compatibility field, the rehearsal on a copy, then the move
+naima stance rollback ui     # back to the recorded pin
+```
+
+`diff` lists the commits between the pin and the newer commit, the files that changed, what the stance's `naima-plugin.json` says differently, and whether its
+compatibility field is met by this Naima and this project.
+
+`update` then works through these, and stops at the first that refuses, with nothing written:
+
+1. **The compatibility field.** A stance can declare in its manifest, and in `naima-plugin.json`, what it needs: `compat.core.format`, a range of the core's data
+   format it reads; `compat.data.from`, the oldest format of its own data its migrations take; `compat.options`, options a project must have set. Both copies must
+   say the same, or the stance is not loaded.
+2. **The rehearsal.** The tracker is copied into a scratch folder of the tracker folder. In the copy the pin is moved, the new version is loaded, the data
+   migrations of the core and of every plugin run, and the project's check runs on the real data and on the copy. What newly fails is what the update breaks:
+   it is refused, and the real tracker was never touched.
+3. **A branch.** The pin is moved by a landing, never by an edit on the trunk. On the trunk the update runs as far as the rehearsal and is then refused, saying
+   so. On a branch (`naima open <item>`, or `git switch -c <branch>`) it moves the pin, runs the migrations on the real data, runs the stance's own adoption at
+   the new commit, and records the previous pin in the data folder (`.stance-updates/stance-<name>.json`, with the files the migrations changed, as they were
+   and as they became). Commit it and land the branch.
+4. **The way back.** `rollback` on a branch puts the pin, the formats and what the migrations changed in `naima.json` and in the items back as they were. It
+   restores nothing, and says which files, when anything it changed was changed again since. The files the stance's adoption wrote into the project are in git;
+   `naima stance adopt ui --commit <recorded pin>` runs its adoption at the old version again.
+
+An older commit is never taken by an update, and a move that fails, in a migration or in the adoption, puts the pin and the data back at once. The same three
+commands work for a plugin pinned to a commit of a git repository: `naima plugin diff|update|rollback <name>`.
 
 The daily update check also looks at every adopted stance, and the greeting at the start of a session says, one line per stance, that a newer version exists.
 When updates are off, none of this is asked.
@@ -96,7 +127,8 @@ prints each example and where it is in the stance's copy in the tracker folder.
 ## Write a stance
 
 A stance is written like any plugin ([extending Naima](extending-naima.md)), with two more manifest keys: `kind: "stance"`, which adoption checks, and the
-optional `examples`.
+optional `examples`. The optional `compat` field, repeated in `naima-plugin.json`, says what an update must find in the project
+([take an update](#take-an-update)).
 
 A stance can also bring a method, the order its work is done in, as steps a gate follows
 ([steps as sub-goals](plan-with-epics-milestones-and-gates.md#follow-a-stances-method-steps-as-sub-goals)). It declares each method under `contributes.methods`
