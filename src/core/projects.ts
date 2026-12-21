@@ -2,8 +2,8 @@
 // config folder (projectsDir), outside every repository, a JSON array of { root, data }: each project's checkout and
 // its tracker's data folder. The launcher puts the project it runs in first whenever `naima ui` starts there, the
 // desktop app's sidecar included, and drops from the file every project whose folder is gone; it hands the list to the
-// program in NAIMA_PROJECTS, since the program may not read the user's config itself. The UI's home across projects
-// reads it (plugins/ui/projects.ts), and so does its switcher of recent projects (plugins/ui/switch.ts).
+// program in NAIMA_PROJECTS, since the program may not read the user's config itself. The UI's switcher of
+// recent projects (plugins/ui/switch.ts) lists it.
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"

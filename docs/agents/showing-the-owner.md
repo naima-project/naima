@@ -79,7 +79,7 @@ due day passed) is drawn in the past and is never a horizon. `mark.now` brings i
 `show` is the common jump: a named sequence of transitions, which the registry lists as the machine `agent` (`showScreen`, `showView`, `showItem`, `showCommit`,
 `showLine`), and `transition` calls the same way. Call `show` with exactly one of:
 
-- `screen`: home, metrics, diary, bugs, features, failed tests, goals, roadmap, map, all projects or more, written as you like (`failed_tests` too);
+- `screen`: home, metrics, diary, bugs, features, failed tests, goals, roadmap, map or more, written as you like (`failed_tests` too);
 - `view`: a plugin's view, by its name, as `tabs` lists it;
 - `item`: an item's reference, such as `bugs/<slug>`;
 - `commit`: a hash or a ref a local branch reaches, which moves the playhead there;
