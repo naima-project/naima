@@ -1,1 +1,0 @@
-import{Ar as e,bi as t}from"./core-BatPIb3E.js";import{At as n,b as r,g as i,kt as a}from"./runtime-wONfRIN5.js";function o(o,s){n(s,!1);let c=t();i(()=>e(c)),r(),a()}export{o as default};

@@ -1,0 +1,1 @@
+import{Ki as e,jr as t}from"./core-vuFQJU6Q.js";import{Dt as n,Ot as r,m as i,v as a}from"./runtime-CS66RVMB.js";function o(o,s){r(s,!1);let c=e();i(()=>t(c)),a(),n()}export{o as default};

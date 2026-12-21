@@ -1,1 +1,0 @@
-import{bi as e}from"./core-BatPIb3E.js";import{At as t,kt as n}from"./runtime-wONfRIN5.js";import r from"./Roadmap-BTKU1HHX.js";function i(i,a){t(a,!0);let{roadmap:o}=e();r(i,{get screen(){return o},get onopen(){return a.onitem}}),n()}export{i as default};

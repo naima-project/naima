@@ -1,1 +1,0 @@
-import{_ as e}from"./core-BatPIb3E.js";import{v as t,y as n}from"./runtime-wONfRIN5.js";var r=new Set([`$$slots`,`$$events`,`$$legacy`]);function i(i,a){let o=t(a,r);e(i,n(()=>o))}export{i as t};
