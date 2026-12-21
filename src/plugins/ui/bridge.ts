@@ -60,6 +60,9 @@
 //   chat-brought {id}              where that message stands: waiting, taken, read (the agent said it took it),
 //                                  withdrawn or unknown
 //   chat-withdraw {id}             withdraws it if no session took it yet: { withdrawn }
+//   visit {now}                    the UI is there at `now` (ISO): keeps it per project (last-visit.ts) and answers
+//                                  { since, last, kept }: when the previous visit ended (null on the very first), which
+//                                  the briefing counts from, and this visit's last moment; a reload is the same visit
 //   answer {id, ...}               the open UI's answer to an agent's question the feed show carried (the page as
 //                                  text, where its window is), kept for the agent (show.ts)
 //   agent-answer {id, ok, answer | error}  the open UI's answer to a request the feed agent carried, in the UI
@@ -118,6 +121,7 @@ import { findStudies, savedPaths, type Study } from "./studies.ts"
 import { studyFormulas } from "./study-formulas.ts"
 import { studyCard } from "./study-cards.ts"
 import { findTours } from "./tours.ts"
+import { visit as visitNow } from "./last-visit.ts"
 import { bring as bringToChat, broughtOf, stand as chatStand, withdraw as withdrawChat } from "./chat-channel.ts"
 import { checkFile, inUiTab, spaceFile, spaceSystem, studyCache, studyCode, uiTab } from "./study-space.ts"
 import { codegenCommand, codegenEnv, type Job, jobEnv, jobLine, readStudyFile, shellLine, studyFiles, writeStudyFile } from "./study-work.ts"
@@ -868,6 +872,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     },
     "chat-brought": (args) => json({ state: chatStand(ctx.root, text(args["id"]) ?? "") }),
     "chat-withdraw": (args) => json({ withdrawn: withdrawChat(ctx.root, text(args["id"]) ?? "") }),
+    visit: (args) => json(visitNow(ctx.root, text(args["now"]) ?? "")),
     answer: (args) => {
       const id = text(args["id"])
       if (id === null) throw new Error("answer names the request it answers: id")
