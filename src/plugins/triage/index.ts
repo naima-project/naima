@@ -84,6 +84,11 @@ export const FIELDS: FieldDef[] = [
   { name: "triagedBy", kind: "enum", says: "set to derived when a tool inferred the fields", values: { derived: "inferred by naima triage derive" } },
   { name: "triagedOn", kind: "date", says: "when a person last triaged the item" },
   {
+    name: "snoozedUntil",
+    kind: "date",
+    says: "on an item waiting in the triage queue: the day it comes back to the queue; until then it is not asked for a decision",
+  },
+  {
     name: "reopensWhen",
     kind: "string",
     says: "on a parked, wontfix or dropped item: what would make it worth re-arguing — prose, or a link to the item or document that would",
@@ -98,6 +103,7 @@ const EFFORT = enumRef("effort")
 const CONFIDENCE = enumRef("confidence")
 const TRIAGED_BY = enumRef("triagedBy")
 const TRIAGED_ON = { name: "triagedOn", kind: "date" } as const
+const SNOOZED_UNTIL = { name: "snoozedUntil", kind: "date" } as const
 const REOPENS_WHEN = { name: "reopensWhen", kind: "string" } as const
 const field = (name: string) => FIELDS.find((f) => f.name === name)
 
@@ -393,6 +399,90 @@ const nextUiView = {
   },
 }
 
+/** The types whose newly filed items wait in the triage queue. */
+const QUEUE_TYPES: ReadonlySet<string> = new Set(["bugs", "features", "todos", "requirements"])
+
+/** How many days an item is new in the queue, by default: filed within this many days and not yet triaged. */
+const DEFAULT_QUEUE_DAYS = 14
+
+/** One item of the triage queue. */
+export interface QueueRow {
+  ref: string
+  type: string
+  title: string
+  created: string
+  /** Who asked for it, as its origin says (owner or agent), or null. */
+  askedBy: string | null
+  priority: string | null
+  impact: string | null
+  effort: string | null
+  /** The day it comes back, for an item snoozed; null for one waiting. */
+  snoozedUntil: string | null
+}
+
+/**
+ * The triage queue: the open items of the queue's types filed within `days` and not yet triaged (no `triagedOn`), oldest
+ * first, as they wait now; an item snoozed (`snoozedUntil` after today) waits aside until that day, when it is in the queue again.
+ */
+export function queueOf(ctx: Context, days: number = DEFAULT_QUEUE_DAYS): { today: string; days: number; pending: QueueRow[]; snoozed: QueueRow[] } {
+  const day = today(ctx)
+  const from = new Date(Date.parse(`${day}T00:00:00Z`) - days * DAY).toISOString().slice(0, 10)
+  const pending: QueueRow[] = []
+  const snoozed: QueueRow[] = []
+  for (const i of ctx.repo.items) {
+    const created = typeof i.meta["created"] === "string" ? i.meta["created"] : ""
+    if (i.type === "closed" || !QUEUE_TYPES.has(i.type) || !created || created < from || !isOpen(ctx, i) || fieldValue(i, TRIAGED_ON)) continue
+    const until = fieldValue(i, SNOOZED_UNTIL) ?? null
+    const origin = i.meta["origin"]
+    const by = origin && typeof origin === "object" ? (origin as Record<string, unknown>)["askedBy"] : undefined
+    const row: QueueRow = {
+      ref: label(i),
+      type: i.type,
+      title: i.meta.title,
+      created,
+      askedBy: typeof by === "string" && by ? by : null,
+      priority: fieldValue(i, PRIORITY) ?? null,
+      impact: fieldValue(i, IMPACT) ?? null,
+      effort: fieldValue(i, EFFORT) ?? null,
+      snoozedUntil: until,
+    }
+    ;(until && until > day ? snoozed : pending).push(row)
+  }
+  const oldest = (a: QueueRow, b: QueueRow) => a.created.localeCompare(b.created) || a.ref.localeCompare(b.ref)
+  return { today: day, days, pending: pending.sort(oldest), snoozed: snoozed.sort((a, b) => (a.snoozedUntil ?? "").localeCompare(b.snoozedUntil ?? "") || oldest(a, b)) }
+}
+
+const queueRowLine = (r: QueueRow): string => `  ${r.created}  ${r.ref}  ${r.title}${r.snoozedUntil ? `  (back ${r.snoozedUntil})` : ""}`
+
+const queue: View = {
+  name: "queue",
+  says: "the triage queue: the items filed in the last 14 days and not yet triaged, oldest first, and the ones snoozed aside",
+  render(args, ctx) {
+    return rendered(queueOf(ctx, positiveInt(args[0], DEFAULT_QUEUE_DAYS, "queue")), (q) => [
+      ...(q.pending.length ? [`${q.pending.length} waiting for a decision:`, ...q.pending.map(queueRowLine)] : ["Nothing waits for a decision."]),
+      ...(q.snoozed.length ? [`${q.snoozed.length} snoozed:`, ...q.snoozed.map(queueRowLine)] : []),
+    ])
+  },
+}
+
+/** The triage queue as a view of naima ui (the triage screen reads it): the shape the `ui-views` point takes, declared here since plugins never import each other. */
+const queueUiView = {
+  name: "triage",
+  title: "Triage",
+  says:
+    "the items filed in the last `?days=` days (14) and not yet triaged, oldest first, and the ones snoozed aside until their day: its data is { today, days, pending, snoozed }, each row with its reference, type, title, creation day, who asked, priority, impact, effort and the day it comes back",
+  order: 11,
+  render(params: Record<string, string[]>, ctx: Context) {
+    const q = queueOf(ctx, positiveInt(params["days"]?.[0], DEFAULT_QUEUE_DAYS, "triage"))
+    return {
+      data: q,
+      html: q.pending.length
+        ? `<ol class="triage">${q.pending.map((r) => `<li><code>${esc(r.ref)}</code> ${esc(r.title)}</li>`).join("")}</ol>`
+        : "<p>Nothing waits for a decision.</p>",
+    }
+  },
+}
+
 const parked: View = {
   name: "parked",
   says: "every parked, wontfix or dropped item, with what would reopen it",
@@ -548,9 +638,9 @@ export default function triagePlugin(options: Record<string, unknown> = {}): Plu
     fields: FIELDS,
     rank,
     commands: [triage],
-    views: [next, parked],
+    views: [next, queue, parked],
     // What is next is a view of naima ui when the ui plugin is loaded; without it, still a view.
-    contributes: { "ui-views": [nextUiView] },
+    contributes: { "ui-views": [nextUiView, queueUiView] },
     optional: ["ui-views"],
     summary: [top],
     hooks: [stampTriage],
