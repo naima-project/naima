@@ -1,1 +1,0 @@
-import"./runtime-CS66RVMB.js";import e from"./Models-Gi8NBkwz.js";function t(t){e(t,{which:`uiModels`})}export{t as default};
