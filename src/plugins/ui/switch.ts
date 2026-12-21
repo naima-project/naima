@@ -1,5 +1,5 @@
 // The UI's switcher of recent projects: the projects Naima knows on this machine, the most recently opened first
-// (core/projects.ts, the list the "All projects" screen reads too), and the switch to one of them. The page asks the
+// (core/projects.ts), and the switch to one of them. The page asks the
 // bridge's `recent` for the list and `switch` to move to one. In a browser `naima ui` writes the project chosen in the
 // file its launcher named (NAIMA_UI_SWITCH), answers, stops, and exits with UI_SWITCH: the launcher then serves that
 // project on the same address with the same token, so the page finds it there and reloads. On the desktop the shell
