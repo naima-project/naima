@@ -16,6 +16,11 @@ export const ACTIONS: readonly { name: string; words: string[]; says: string; bu
   { name: "note", words: ["note"], says: "add a note to an item" },
   { name: "start", words: ["start"], says: "put an item on the ready queue to start now: args are the item (naima start <item>)" },
   {
+    name: "queue-order",
+    words: ["queue"],
+    says: "put the ready queue in the owner's order: args are every item to order, first to last (naima queue --ready --order <item>...)",
+  },
+  {
     name: "move-gate",
     words: ["set"],
     says: "put an item on one goal or release, off the others: args are the item and the gate (naima set <item> gate=<gate>)",
@@ -113,6 +118,11 @@ export function actionArgv(name: string, args: unknown): string[] | string {
   // The item page's actions take the item and one value each, never a flag: the flags are the action's.
   const one = (n: number, what: string): string | null =>
     args.length === n && plain && (args as string[]).every((a) => a.trim()) ? null : `${action.name} takes ${what}`
+  if (action.name === "queue-order") {
+    return args.length > 0 && plain && (args as string[]).every((a) => a.trim())
+      ? ["queue", "--ready", "--order", ...(args as string[])]
+      : "queue-order takes the items, first to last"
+  }
   if (action.name === "start") return one(1, "the item") ?? ["start", args[0] as string]
   // Run its checks names the properties items to verify, never a flag: --force, --host and --all are not the UI's.
   if (action.name === "verify") {
@@ -194,6 +204,7 @@ export const TRUNK_ACTIONS: ReadonlySet<string> = new Set([
   "decide",
   "note",
   "start",
+  "queue-order",
   "move-gate",
   "set-priority",
   "test-result",

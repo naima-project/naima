@@ -1053,6 +1053,30 @@ const startCommand: Command = {
   },
 }
 
+/**
+ * `naima queue --ready --order <item>...`: the owner's order of the ready queue. The items named take places 1, 2, ... in the
+ * order named (their ready record's rank) and start before the rest; a ready item not named loses its rank. Only ready items.
+ */
+function orderReady(ctx: Context, refs: string[]): number {
+  const items = refs.map((r) => ctx.repo.resolve(r))
+  if (new Set(items).size !== items.length) throw new Error("--order names an item twice")
+  for (const item of items) {
+    if (!isOpen(ctx, item) || !readyRecord(item)) throw new Error(`${label(item)} is not on the ready queue: only ready work is ordered`)
+  }
+  const place = new Map(items.map((i, n) => [i, n + 1]))
+  for (const item of ctx.repo.items) {
+    const prev = readyRecord(item)
+    if (!prev || !isOpen(ctx, item)) continue
+    const rank = place.get(item)
+    if (rank === prev.rank) continue
+    const { rank: _old, ...without } = prev
+    setFieldValue(item, READY, (rank === undefined ? without : { ...without, rank }) as unknown as Record<string, unknown>)
+    saveMeta(ctx, item)
+  }
+  ctx.out(`ready queue ordered: ${items.map(label).join(", ")}`)
+  return 0
+}
+
 /** The open items of a gate, or of every gate, by whose hands their proof needs. */
 const handsOf = (ctx: Context, open: Item[]) =>
   groupBy(open, (i) => {
@@ -1087,7 +1111,7 @@ const queue: Command = {
   says:
     "open items on a gate, split by whose hands the proof needs; at its foot, the summary sections that stand beside the work, such as the metrics. With --role, one role's queue instead",
   enforces: "nothing: it prints derived state, never stored",
-  usage: "queue [gate] [--human | --json] [--role <role>] | queue [gate] --ready",
+  usage: "queue [gate] [--human | --json] [--role <role>] | queue [gate] --ready | queue --ready --order <item>...",
   options: [
     { name: "--human", says: "also list the items that need a person or a build, with why" },
     {
@@ -1101,13 +1125,35 @@ const queue: Command = {
         "list the ready queue instead: the open items the owner approved at the close of a meeting, in the order they start — what the owner said to start now first, then by priority; with no gate named, a chat working on a development line (naima line use) sees its gate's",
     },
     {
+      name: "--order",
+      says:
+        "with --ready: put the ready items named, in the order named, ahead of the rest of the queue, and drop the hand-given place of every ready item not named; the items are the positional arguments",
+    },
+    {
       name: "--role",
       says: "list one role's open items, most urgent first — on the gate, when one is named, else every open item: a role any loaded plugin contributes",
     },
   ],
-  examples: ["queue", "queue first-public --human", "queue --role tester", "queue first-public --role implementer", "queue --ready"],
+  examples: [
+    "queue",
+    "queue first-public --human",
+    "queue --role tester",
+    "queue first-public --role implementer",
+    "queue --ready",
+    "queue --ready --order export-drops parse-dates",
+  ],
   async run(args, ctx) {
-    const p = parse(args, { human: { type: "boolean" }, role: { type: "string" }, ready: { type: "boolean" }, json: { type: "boolean" } })
+    const p = parse(args, {
+      human: { type: "boolean" },
+      role: { type: "string" },
+      ready: { type: "boolean" },
+      order: { type: "boolean" },
+      json: { type: "boolean" },
+    })
+    if (bool(p, "order")) {
+      if (!bool(p, "ready") || !p.positionals.length || bool(p, "human") || bool(p, "json") || str(p, "role") !== undefined) throw usageError(this)
+      return orderReady(ctx, p.positionals)
+    }
     const gate = p.positionals[0]
     const role = str(p, "role")
     if (bool(p, "ready")) {
