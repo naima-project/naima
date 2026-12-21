@@ -1,6 +1,6 @@
 ---
 title: The UI works on its own project only, with History, Health and Goal progress redrawn
-kind: change
+kind: behaviour-change
 affects:
   - usage
 ---
