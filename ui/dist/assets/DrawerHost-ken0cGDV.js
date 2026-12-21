@@ -1,1 +1,0 @@
-import{Ui as e,kr as t}from"./core-jGfUag2n.js";import{Dt as n,Ot as r,m as i,v as a}from"./runtime-CS66RVMB.js";function o(o,s){r(s,!1);let c=e();i(()=>t(c)),a(),n()}export{o as default};
