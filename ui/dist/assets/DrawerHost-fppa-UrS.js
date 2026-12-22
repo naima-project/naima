@@ -1,1 +1,0 @@
-import{Lr as e,Zi as t}from"./core-BlcHcm8e.js";import{Dt as n,Ot as r,m as i,v as a}from"./runtime-CS66RVMB.js";function o(o,s){r(s,!1);let c=t();i(()=>e(c)),a(),n()}export{o as default};
