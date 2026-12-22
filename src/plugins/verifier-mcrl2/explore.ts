@@ -95,11 +95,12 @@ export interface ExploreTools {
     timeoutMs?: number,
     onStderr?: (chunk: string) => void,
     raiseStack?: boolean,
-  ) => Promise<{ exit: number; stdout: string; stderr: string; missing?: boolean; error?: string }> | {
+  ) => Promise<{ exit: number; stdout: string; stderr: string; missing?: boolean; timedOut?: boolean; error?: string }> | {
     exit: number
     stdout: string
     stderr: string
     missing?: boolean
+    timedOut?: boolean
     error?: string
   }
   path: (tool: string) => string
@@ -129,11 +130,14 @@ export async function exploreSpace(
   bound: number,
   from: Readonly<Record<string, string>> | null,
   onStates: (n: number) => void = () => {},
+  within?: number,
 ): Promise<Space> {
   const work = mkdtempSync(join(tmpdir(), "naima-explore-"))
+  const ends = within === undefined ? undefined : Date.now() + within
   try {
     const step = async (tool: string, args: string[], watch?: (chunk: string) => void, raise = false) => {
-      const r = await tools.run(mcrl2Tool(tools, tool), args, dirname(spec), undefined, watch, raise)
+      const r = await tools.run(mcrl2Tool(tools, tool), args, dirname(spec), ends === undefined ? undefined : Math.max(1, ends - Date.now()), watch, raise)
+      if (r.timedOut) throw new Error(`the exploration took longer than ${within! / 1000} seconds`)
       if (r.missing) throw new Error(`${tool} is not installed: naima tools install mcrl2`)
       if (r.exit !== 0) throw new Error(`${tool} failed: ${(r.error ?? r.stderr).trim().split("\n").slice(-6).join("\n")}`)
       return r
@@ -165,28 +169,44 @@ export function modelExplore(tools: ExploreTools): Command {
     name: "model-explore",
     says: "explore an mCRL2 specification's state space up to a bound, from its init or from a given state, and write it as JSON: the Models tab steps on it",
     enforces: "nothing: it reads the specification and writes only the file --out names",
-    usage: "model-explore <specification> --out <file.json> [--max <states>] [--from <state.json>]",
+    usage: "model-explore <specification> --out <file.json> [--max <states>] [--within <seconds>] [--from <state.json>]",
     long: {
       reports: "the stage (linearise, explore) and the states found so far, into the run's progress file under naima run",
     },
     options: [
       { name: "--out", says: "the JSON file the space is written to" },
       { name: "--max", says: `the most states explored, breadth first from the start (${BOUND} by default)` },
+      { name: "--within", says: "the longest the exploration may take, in seconds (no limit by default)" },
       { name: "--from", says: "a JSON file of a state's values by parameter, as a space gives them: the exploration starts there" },
     ],
     examples: ["model-explore model.mcrl2 --out space.json", "model-explore model.mcrl2 --out more.json --max 40000 --from state.json"],
     async run(args, ctx) {
-      const p = parse(args, { out: { type: "string" }, max: { type: "string" }, from: { type: "string" } })
+      const p = parse(args, {
+        out: { type: "string" },
+        max: { type: "string" },
+        within: { type: "string" },
+
+        from: { type: "string" },
+      })
       const [spec] = p.positionals
       const out = str(p, "out")
       if (!spec || !out) throw usageError(this)
       const bound = positiveInt(str(p, "max"), BOUND, "model-explore --max")
+      const within = str(p, "within")
+      const limit = within === undefined ? undefined : positiveInt(within, 1, "model-explore --within") * 1000
       const fromFile = str(p, "from")
       const from = fromFile === undefined ? null : (JSON.parse(readFileSync(resolve(ctx.root, fromFile), "utf8")) as Record<string, string>)
       const progress = progressFor((l) => ctx.err(l))
       try {
         progress.stage("explore", bound, "states")
-        const space = await exploreSpace(tools, resolve(ctx.root, spec), bound, from, (n) => progress.at(n))
+        const space = await exploreSpace(
+          tools,
+          resolve(ctx.root, spec),
+          bound,
+          from,
+          (n) => progress.at(n),
+          limit,
+        )
         writeFileSync(resolve(ctx.root, out), JSON.stringify(space))
         ctx.out(`${space.states.length} states, ${space.edges.length} transitions${space.truncated ? `, cut at ${bound}` : ""}`)
         return 0
