@@ -88,7 +88,7 @@ import {
   writeThroughGit,
 } from "./worktrees.ts"
 import { claimsUiView, notesUiView } from "./ui.ts"
-import { readyUiView, workerDiffUiView } from "./workers-ui.ts"
+import { readyUiView, workerCostUiView, workerDiffUiView } from "./workers-ui.ts"
 import { readStaleAfter, staleCommand, type StaleData, staleData, staleSection } from "./stale.ts"
 import { applyPlan, planSweep, type SweepInputs, type SweepItem, sweepLines, type SweepResult } from "./sweep.ts"
 import { changeNotesCheck, changesCommand } from "./changes.ts"
@@ -1816,6 +1816,7 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
         linesUiView,
         readyUiView(policy),
         workerDiffUiView,
+        workerCostUiView,
       ],
       "landing-reports": [...(formatCheck.length ? [formattedLanding(formatCheck)] : []), ...(checkpointCode ? [checkpointCodeLanding(checkpointCode)] : [])],
       rules: { folder: "rules/", settings: { trunkGuard: String(guarded) } },

@@ -2,8 +2,9 @@
 // branch's work against the branch it lands on. Both only read: the queue is `naima queue --ready`'s list as data,
 // the work is git's diff of the branch since it left its base.
 
-import { type Context, fieldValue, gitOrNull, label, readyRecord, runGit } from "../../core/api.ts"
+import { type Context, fieldValue, fieldValues, gitOrNull, isOpen, type Item, label, readyRecord, runGit } from "../../core/api.ts"
 import { baseOf } from "./lines.ts"
+import { claimsData } from "./index.ts"
 import { readyNow } from "./ready.ts"
 import type { Policy } from "./worktrees.ts"
 
@@ -136,5 +137,102 @@ export const workerDiffUiView = {
     const d = workerDiff(ctx.root, branch, params["patch"]?.[0] === "1", params["file"]?.[0])
     const rows = d.files.map((f) => `<tr><td><code>${esc(f.path)}</code></td><td>+${f.added ?? "bin"}</td><td>-${f.removed ?? "bin"}</td></tr>`)
     return { data: d, html: `<p>${esc(branch)} against ${esc(d.base ?? "nothing")}</p><table>${rows.join("")}</table>` }
+  },
+}
+
+/** What an item's effort estimate (the triage field effort) says in minutes of work: "under an hour", "half a day", "a day or two"; XL and unsized say nothing. */
+export const EFFORT_MINUTES: Readonly<Record<string, number>> = { S: 60, M: 240, L: 720 }
+
+/** One worker's cost so far: the time it has held its claim against the effort estimated for the items it holds. */
+export interface WorkerCost {
+  branch: string
+  /** Minutes since the claim was made; null when the claim does not say when. */
+  workedMinutes: number | null
+  /** The sum of the estimates of the items it holds, in minutes, over the items that are sized. */
+  plannedMinutes: number
+  /** How many of its items have an estimate, and how many it holds. */
+  sized: number
+  items: number
+}
+
+/** One goal's cost so far: the time its workers spent on its items against the estimates of its open items. */
+export interface GoalCost {
+  goal: string
+  /** Minutes of claim time of the workers holding items of the goal, each claim's time shared equally between the items it holds. */
+  workedMinutes: number
+  plannedMinutes: number
+  sized: number
+  /** Open items of the goal. */
+  open: number
+}
+
+/** What the view `worker-cost` gives. */
+export interface CostData {
+  workers: WorkerCost[]
+  goals: GoalCost[]
+  /** What Naima does not record: tokens spent by a worker or a goal (it measures only a session's context size at the bound), and any share planned apart from the effort estimates. */
+  missing: string[]
+}
+
+const EFFORT = { name: "effort", kind: "enum" } as const
+const GATE = { name: "gate", kind: "enum" } as const
+
+export function costData(ctx: Context, now: number = ctx.now().getTime()): CostData {
+  const claims = claimsData(ctx).claims.filter((c) => !c.stale && c.items.length)
+  const minutes = (item: Item): number | undefined => {
+    const e = fieldValue(item, EFFORT)
+    return e ? EFFORT_MINUTES[String(e)] : undefined
+  }
+  const workers: WorkerCost[] = []
+  const worked = new Map<string, number>()
+  for (const c of claims) {
+    const began = Date.parse(c.claimedAt)
+    const w = Number.isFinite(began) ? Math.max(0, Math.round((now - began) / 60_000)) : null
+    const held = c.items.map((e) => ctx.repo.byId.get(e.id)).filter((i): i is NonNullable<typeof i> => !!i)
+    const est = held.map(minutes).filter((m): m is number => m !== undefined)
+    workers.push({ branch: c.branch, workedMinutes: w, plannedMinutes: est.reduce((a, b) => a + b, 0), sized: est.length, items: c.items.length })
+    if (w !== null) { for (const i of held) for (const g of fieldValues(i, GATE)) worked.set(g, (worked.get(g) ?? 0) + w / held.length) }
+  }
+  const open = ctx.repo.items.filter((i) => isOpen(ctx, i) && fieldValues(i, GATE).length)
+  const goals = new Map<string, GoalCost>()
+  const goal = (g: string): GoalCost =>
+    goals.get(g) ?? (goals.set(g, { goal: g, workedMinutes: Math.round(worked.get(g) ?? 0), plannedMinutes: 0, sized: 0, open: 0 }), goals.get(g)!)
+  for (const i of open) {
+    for (const g of fieldValues(i, GATE)) {
+      const row = goal(g)
+      row.open++
+      const m = minutes(i)
+      if (m !== undefined) {
+        row.plannedMinutes += m
+        row.sized++
+      }
+    }
+  }
+  for (const g of worked.keys()) goal(g)
+  return {
+    workers,
+    goals: [...goals.values()].filter((g) => g.workedMinutes > 0 || g.open).sort((a, b) => b.workedMinutes - a.workedMinutes || a.goal.localeCompare(b.goal)),
+    missing: [
+      "tokens spent by a worker or a goal: Naima reads a session's context size only at its bound, and keeps no running total",
+      "a share planned for a worker or a goal: only the effort estimate of each item (S, M, L) stands for it, and XL or unsized items have none",
+      "time before the claim was posted, and time on work without a claim",
+    ],
+  }
+}
+
+/** Each worker's and each goal's cost so far, as a view of naima ui. */
+export const workerCostUiView = {
+  name: "worker-cost",
+  title: "Worker cost",
+  says:
+    "per worker and per goal, the time spent since the claim against the effort estimated for its items, and what Naima does not record (tokens spent, a planned share)",
+  order: 23,
+  screen: true,
+  render(_params: Record<string, string[]>, ctx: Context) {
+    const d = costData(ctx)
+    const rows = d.workers.map((w) =>
+      `<li><code>${esc(w.branch)}</code>: ${w.workedMinutes ?? "?"} min worked, ${w.plannedMinutes} min estimated (${w.sized} of ${w.items} sized)</li>`
+    )
+    return { data: d, html: `<ul>${rows.join("")}</ul>` }
   },
 }
