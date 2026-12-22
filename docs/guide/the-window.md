@@ -151,7 +151,7 @@ same way. An agent sets the same choice through the `naima-ui` server.
 ### Lists, links and the item drawer
 
 Bugs and Features open on one sentence, such as how many bugs are to fix now, and the list under it. A feature built and not yet landed on the main line is listed
-as built and waiting to land, as a fixed bug is. Features lists every feature, open, shipped or withdrawn, in a card a release, with No release for those on no
+as built and waiting to land, as a fixed bug is. Features lists every feature, open, shipped or withdrawn, under the name of its release, with No release for those on no
 release gate, and Open, Asked and Built each list the features they count.
 
 A row opens its item in a drawer on the right: what it is and where it stands, its release, priority and dates, why it waits, what it is about, its links and its
@@ -245,7 +245,7 @@ heading is a question, a heading is a short noun, help sits behind an (i), and o
 shows at most 25 words. Bugs and Tests open with their key numbers; History opens with its switch of what to show. Only what waits for you is orange. The list under them is the same list as everywhere else.
 
 - Bugs lists every bug by where it stands: what needs you, what to fix now, next, not sorted yet and later, then what is fixed and waiting to land or proven.
-- Tests lists every test, failing, waiting for you, passed or withdrawn, and the properties that fail, in a card a release: the most failing first, the
+- Tests lists every test, failing, waiting for you, passed or withdrawn, and the properties that fail, under the name of its release: the most failing first, the
   releases reached after the others, the newest first, and No release for the tests on no release gate. Failing and Passing each list the tests they count,
   and Holding links to Properties. A test opened from the list says since when it fails and when it last passed.
 - History is the project's journal, newest first, a day to a heading and each moment one line: its hour, its mark and its text. A decision
@@ -255,10 +255,10 @@ shows at most 25 words. Bugs and Tests open with their key numbers; History open
   work landed, and the items finished past the first five of the day.
 - Metrics is the metrics page, described next.
 - Properties, the fourth tab under Work beside Bugs, Features and Failed tests (`#properties`), answers what the project claims and what
-  proves it. Holding stands on its own card; Failing and Not yet verified share a panel. A property holds when every check of it holds,
+  proves it. Holding, Failing and Not yet verified are counted at the top. A property holds when every check of it holds,
   fails when one fails, and is not yet verified otherwise; a check is a test or a properties item that verifies it, and its method is the
-  verifier that runs it, or its type. Each release has a card, the most failing first; a row shows its verdict and a small mark for each
-  method. "Verified by" filters the cards and releases by one method, and the address keeps the choice (`#properties?method=mcrl2`). A
+  verifier that runs it, or its type. The list goes release by release, the most failing first; a row shows its verdict and a small mark for each
+  method. "Verified by" filters the list by one method, and the address keeps the choice (`#properties?method=mcrl2`). A
   property opens as a page in the centre, as a bug does, and is a page to read, with no cards. Under its title, its verdict is one line
   with the method and the day of its last check. The row of actions follows: Check again, which runs `naima verify` on the checks Naima can
   run, shows its progress, and reads the verdicts again when it ends (a check that needs hands, a test a person runs, is named, never
@@ -290,20 +290,21 @@ UI design shows how the app is built: the UI stance and the commit it is pinned 
 
 ### Metrics
 
-Metrics shows the project's [metrics](metrics-and-budgets.md) at the moment the window shows, on one page. At the top is the health, one number and one sentence on whether the project is getting healthier since the
-first day the charts show, and under it how old the numbers are. Then come the key numbers as cards, each with its value, its change, the date of its record and its sparkline. Live, a card shows the newest
-record and its change since the one before. At a commit of the past it shows the value then, and says "recorded at this commit" or, when that commit has no record, "no record at this commit, nearest:" with the
-date of the last record before it.
+Metrics shows the project's [metrics](metrics-and-budgets.md) at the moment the window shows, as one table with a line for each metric. Beside the title it says whether every
+target is met and how many metrics got worse since the first day the table shows, and under it how old the numbers are and how many changes to the code came after them. Record
+metrics runs `naima metrics run --record` on the commit checked out, under `naima run` with a budget of two hours.
 
-Under the cards is one large chart, with the list of every metric beside it, grouped by which way each moved since the start of the range: getting worse first, then getting better, then steady. Each row shows
-its value and change and a small chart. A card or a row picks its metric for the large chart. The chart is on the metric's own unit, with a faint band where its bound is not met and a dashed line for the trend,
-green when it goes the metric's good way. Clicking a point selects its commit, so the whole window shows that moment, and opens the record of the run that measured it under the chart: the value, whether it kept
-its bound, when it was recorded and how it was taken. "How it is measured" under the chart says what the metric means, how it is taken, its bound and its further reading. The range picks every commit or the last
-500 or 100.
+The metrics stand in four groups: tests, code size, code quality, process and UI. A declaration chooses its group with `"group"`. Each line shows the metric's value now, its change
+since the day at the top of the column, its history in a frame with its highest and lowest value, its target and a verdict. A metric with a budget or a floor is on target or misses
+it. One that has a better way to go is better, worse or steady. The others, such as the lines of code, get no verdict. A group of more than twelve metrics starts folded and still
+shows those that miss their target. The search keeps the lines that have the words typed.
 
-A metric becomes a key number with `"card": true` in its declaration, or with a place among them, `"card": 2`. It goes under a heading of the list with `"group"`. When no metric is marked, the first six
-with records are shown. The screen names a metric by its `"label"`, or else by its declared name written as words. The screen also says how many of the newest commits have no record, with the
-button Record metrics, which runs `naima metrics run --record` on the commit checked out, under `naima run` with a budget of two hours.
+A click on a line opens the metric's own page, with one large chart in the metric's own unit and a faint band where its bound is not met. Clicking a point selects its commit, so the
+whole window shows that moment, and opens the record of the run that measured it under the chart: the value, whether it kept its bound, when it was recorded and how it was taken.
+"How it is measured" says what the metric means, how it is taken, its bound and its further reading. The range picks every commit or the last 500 or 100. All metrics goes back to
+the table.
+
+The screen names a metric by its `"label"`, or else by its declared name written as words.
 
 The views of the earlier window are tabs: the summary, the gates, what is next, the claims, the boards, the session notes and each item with its evidence. Each view shows the same data as the matching command's `--json`.
 
