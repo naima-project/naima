@@ -2051,6 +2051,7 @@ naima triage derive --write
 | `confidence` | enum | every type | do we understand the item | `measured` reproduced and measured; `diagnosed` the cause is known; `reported` as reported, not yet looked at; `unclear` nobody knows yet |
 | `triagedBy` | enum | every type | set to derived when a tool inferred the fields | `derived` inferred by naima triage derive |
 | `triagedOn` | date | every type | when a person last triaged the item |  |
+| `snoozedUntil` | date | every type | on an item waiting in the triage queue: the day it comes back to the queue; until then it is not asked for a decision |  |
 | `reopensWhen` | string | every type | on a parked, wontfix or dropped item: what would make it worth re-arguing — prose, or a link to the item or document that would |  |
 
 **Checks**, run by `naima check`
@@ -2066,6 +2067,7 @@ naima triage derive --write
 | View | What it shows |
 |---|---|
 | `next` | open items, most urgent first |
+| `queue` | the triage queue: the items filed in the last 14 days and not yet triaged, oldest first, and the ones snoozed aside |
 | `parked` | every parked, wontfix or dropped item, with what would reopen it |
 
 **Summary sections**: `next up`.
@@ -2089,6 +2091,7 @@ naima triage derive --write
 | View | Title | What it shows |
 |---|---|---|
 | `next` | Next up | the open items, most urgent first, ranked as `naima view next` ranks them; `?n=` says how many (15); its data is `naima view --json next` |
+| `triage` | Triage | the items filed in the last `?days=` days (14) and not yet triaged, oldest first, and the ones snoozed aside until their day: its data is { today, days, pending, snoozed }, each row with its reference, type, title, creation day, who asked, priority, impact, effort and the day it comes back |
 
 ## gates
 

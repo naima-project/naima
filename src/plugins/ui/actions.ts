@@ -34,13 +34,14 @@ export const ACTIONS: readonly { name: string; words: string[]; says: string; bu
   {
     name: "triage-snooze",
     words: ["set"],
-    says: "snooze a newly filed item until a day, when it is in the triage queue again: args are the item and the day, YYYY-MM-DD (naima set <item> snoozedUntil=<day>)",
+    says:
+      "snooze a newly filed item until a day, when it is in the triage queue again: args are the item and the day, YYYY-MM-DD (naima set <item> snoozedUntil=<day>)",
   },
   {
     name: "triage-merge",
     words: ["close"],
     says:
-      "merge a newly filed item into another: close it as won't fix, saying which item it is merged into: args are the item and the item it is merged into (naima close <item> --wont-fix --reason \"merged into <item>\")",
+      'merge a newly filed item into another: close it as won\'t fix, saying which item it is merged into: args are the item and the item it is merged into (naima close <item> --wont-fix --reason "merged into <item>")',
   },
   {
     name: "test-result",
@@ -144,7 +145,8 @@ export function actionArgv(name: string, args: unknown): string[] | string {
       (PRIORITIES.includes(args[1] as string) ? ["set", args[0] as string, `priority=${args[1]}`] : `set-priority takes one of ${PRIORITIES.join(", ")}`)
   }
   if (action.name === "triage-accept") {
-    return args.length === 3 && plain && (args as string[]).every((a) => a.trim()) && /^[\w.-]+$/.test(args[1] as string) && PRIORITIES.includes(args[2] as string)
+    return args.length === 3 && plain && (args as string[]).every((a) => a.trim()) && /^[\w.-]+$/.test(args[1] as string) &&
+        PRIORITIES.includes(args[2] as string)
       ? ["triage", "set", args[0] as string, `gate=${args[1]}`, `priority=${args[2]}`, "snoozedUntil="]
       : `triage-accept takes the item, a gate's name and one of ${PRIORITIES.join(", ")}`
   }

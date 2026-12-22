@@ -449,7 +449,12 @@ export function queueOf(ctx: Context, days: number = DEFAULT_QUEUE_DAYS): { toda
     ;(until && until > day ? snoozed : pending).push(row)
   }
   const oldest = (a: QueueRow, b: QueueRow) => a.created.localeCompare(b.created) || a.ref.localeCompare(b.ref)
-  return { today: day, days, pending: pending.sort(oldest), snoozed: snoozed.sort((a, b) => (a.snoozedUntil ?? "").localeCompare(b.snoozedUntil ?? "") || oldest(a, b)) }
+  return {
+    today: day,
+    days,
+    pending: pending.sort(oldest),
+    snoozed: snoozed.sort((a, b) => (a.snoozedUntil ?? "").localeCompare(b.snoozedUntil ?? "") || oldest(a, b)),
+  }
 }
 
 const queueRowLine = (r: QueueRow): string => `  ${r.created}  ${r.ref}  ${r.title}${r.snoozedUntil ? `  (back ${r.snoozedUntil})` : ""}`

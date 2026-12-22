@@ -210,6 +210,14 @@ your choice for each project.
 
 **What needs you.** Under a hairline, one sentence says what needs you: "Nothing needs you.", or for example "Three decisions need you.". It links to
 [Waiting for you](discussions-and-meetings.md#waiting-for-you). The key d takes the decisions one at a time.
+Beside it, a quiet line such as "3 to triage" counts the items filed in the last 14 days and not yet triaged, and opens Triage.
+
+**Triage.** The newly filed items wait here one at a time, oldest first, under Now. The first one takes one decision: the key a accepts it into the goal or release shown
+(with the priority next), d declines it with a reason, m merges it into another item and s snoozes it until a day, a week away unless you pick another. Decline, merge and
+snooze open a small form under the row, which Enter sends and Escape gives up. Each decision is a change of the tracker made in your name: accepting is `naima triage set <item>
+gate=<gate> priority=next`, declining and merging close the item as won't fix (a merge names the item it went into), and snoozing sets `snoozedUntil`, the day the item is in
+the queue again. An agent triages through the UI's MCP tools with the same transitions of the machine `triage`: `accept`, `decline`, `merge` and `snooze`, or the
+steps `askDecline`, `askMerge`, `askSnooze`, `commit` and `cancel`. `naima view queue` lists the queue in a terminal.
 
 **The river.** It shows time, with today near the left edge and the goals ahead drawn as rings with their dates, for example "1.2" over "26 Dec · in 5 weeks". A due date
 is a ring with a dot at its heart, a forecast date a dashed ring, and a date projected at the present pace a dotted ring. Long empty stretches are drawn shorter, with two
