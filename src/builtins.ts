@@ -8,6 +8,7 @@ import adopt from "./plugins/adopt/index.ts"
 import announce from "./plugins/announce/index.ts"
 import backup from "./plugins/backup/index.ts"
 import betaMarkers from "./plugins/beta-markers/index.ts"
+import contracts from "./plugins/contracts/index.ts"
 import discussions from "./plugins/discussions/index.ts"
 import docs from "./plugins/docs/index.ts"
 import explain from "./plugins/explain/index.ts"
@@ -42,6 +43,7 @@ import working from "./plugins/working-rules/index.ts"
 export const firstParty: readonly FirstParty[] = [
   { name: "trackers", factory: trackers },
   { name: "coordination", factory: coordination },
+  { name: "contracts", factory: contracts },
   { name: "triage", factory: triage },
   { name: "gates", factory: gates },
   { name: "epics", factory: epics },

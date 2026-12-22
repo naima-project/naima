@@ -200,6 +200,12 @@ A field on a deferral that says what would make it worth discussing again, eithe
 
 A triage field that says how well the problem is understood: `measured`, `diagnosed`, `reported` or `unclear`.
 
+### Contract
+
+What the owner agreed must hold for an item to be done, written on the item before the work starts: the checks that must pass, and the files that may not
+change. Naima reads it from the [trunk](#trunk), so a branch can't change the contract it is judged by
+([agree what done means](agree-what-done-means.md)).
+
 ### Effort
 
 A triage field that says what the work costs: `S` (under an hour), `M` (half a day), `L` (a day or two) or `XL` (more, or unknown). It is set only by someone who has looked at the work to be done, and never guessed.

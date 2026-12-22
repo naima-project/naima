@@ -307,7 +307,7 @@ export function pathFoldersHolding(name: string, env: Record<string, string | un
 }
 
 /**
- * The grant of `command`: only `ui`, `run`, `wait`, `land`, `tools`, `backup create`, `verify`, `model-check`, `stance adopt`, `guard server`, `issues` and, in a project
+ * The grant of `command`: only `ui`, `run`, `wait`, `land`, `tools`, `backup create`, `verify`, `model-check`, `stance adopt`, `contract run`, `guard server`, `issues` and, in a project
  * whose origin is on GitHub, `hello` have one; `tools` is the tools directory to write; `rest`, the arguments after the command; `github`, whether
  * the project's origin is on GitHub.
  */
@@ -367,6 +367,8 @@ export function uiGrant(
   // ssh and scp for naima land: a heavy landing check runs on the landing host, started and waited on through naima run --host in
   // process; the commit goes there by git push over ssh, or, towards a cmd host, as a bundle copied with scp, as a checkpoint's does.
   if (command === "land") return { net: [], read: [deno], runs: [deno, "ssh", "scp", ...(os === "windows" ? ["powershell.exe"] : [])] }
+  // naima contract run starts the commands the owner agreed on, whatever they are, as the person's shell would.
+  if (command === "contract" && rest[0] === "run") return { net: [], read: [], runs: [], runAll: true, wholeEnv: true }
   if (command === "tools") return { net: [], read: [], runs: [], write: tools ? [tools] : [], netAll: true, runAll: true }
   // naima backup create installs gh through the tools plugin, as naima tools install does, then runs it: the same grant.
   // It reads the folder of PATH that holds gh, to find the program it runs: only that folder, and only when gh is in it.

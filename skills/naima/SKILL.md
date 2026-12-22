@@ -208,6 +208,8 @@ Read the rules before acting, then the flow that applies. They are plain files i
   there and nowhere else
 - [for agents](../../docs/agents/README.md): how an agent learns a project, and the flows, with when each applies
 - [the primer](../../docs/guide/primer.md): the ideas, from items to gates
+- [agree what done means](../../docs/guide/agree-what-done-means.md) before the work: `naima contract agree`, on the trunk and only on the owner's yes. A worker
+  never loosens a check, raises a limit or deletes a test to pass: it stops and puts the change to the owner (`naima contract approve <branch>` lists it).
 - [retire what no longer applies](../../docs/guide/prove-and-close.md#retire-what-no-longer-applies): `naima retire`, only on the owner's yes, for an item of
   any type that stopped applying, such as a property whose model file is gone; there is no delete
 - [the format](../../docs/reference/format.md): every file and field

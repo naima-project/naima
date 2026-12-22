@@ -91,11 +91,13 @@ import {
   sessionLine,
   setFields,
   setFieldValue,
+  STATE_SAYS,
   str,
   type SummarySection,
   table,
   today,
   trunk,
+  unaccepted,
   usageError,
   type WaitingEntry,
   waitingOn,
@@ -144,6 +146,11 @@ export interface GateResult {
   arrivingOn?: string[]
   /** How many items it waits for, done or not: what a goal's progress counts, on every screen (absent for a gate on no items). */
   items?: number
+  /**
+   * What the contracts agreed with the owner still lack on the items it counts as fixed, in words. While the project only
+   * reports contracts (the contracts plugin's `mode`) they stop nothing; once it enforces, those items are blocking.
+   */
+  contracts?: string[]
   /** What stops it that is no item, in words: a number past its bound. */
   reasons?: string[]
   /** The recorded evidence it stands on, in words: a record, a suite's run. */
@@ -628,13 +635,25 @@ export function evaluateGate(ctx: Context, name: string, holdsOn: "code" | "proo
   // An item fixed or proved on the gate's open development line (a Fixes: trailer, or its own record settled there) is waiting for
   // the line to land: the trunk's copy has no fixedOn yet, and reads open.
   const fixedThere = new Set(closingOnLine(ctx, name))
-  const blocking = holdsOn === "proof" ? open : open.filter((i) => !owesOnlyProof(ctx, i, fixedThere))
+  // Only what the gate would count as fixed is asked for its contract: the rest blocks it already, or is not finished.
+  const lacking = unaccepted(ctx, open.filter((i) => owesOnlyProof(ctx, i, fixedThere)))
+  const held = new Set(lacking.filter((l) => l.mode === "enforce").map((l) => l.item))
+  const blocking = holdsOn === "proof" ? open : open.filter((i) => held.has(i) || !owesOnlyProof(ctx, i, fixedThere))
   const owed = open.filter((i) => !blocking.includes(i))
   // Whether the data is the trunk's (its copy has no fixedOn yet) or the line's own checkout (the copy carries it), an item the line's
   // landings fix is fixed on the line.
   const onLine = open.filter((i) => fixedThere.has(i.meta.id) && !refuted(ctx, i))
   const retired = retiredUnder(ctx, on)
-  return { holds: blocking.length === 0, blocking, owed, items: on.length, ...(onLine.length ? { onLine } : {}), ...(retired.length ? { retired } : {}) }
+  const contracts = lacking.flatMap((l) => l.verdict.why.map((w) => `${label(l.item)}: its contract is ${STATE_SAYS[l.verdict.state]}: ${w}`))
+  return {
+    holds: blocking.length === 0,
+    blocking,
+    owed,
+    items: on.length,
+    ...(contracts.length ? { contracts } : {}),
+    ...(onLine.length ? { onLine } : {}),
+    ...(retired.length ? { retired } : {}),
+  }
 }
 
 /**
@@ -676,6 +695,7 @@ function printGate(ctx: Context, gate: GateDef, r: GateResult, hands = false): v
   )
   const who = (i: Item) => (hands ? `  (${runByOf(ctx, i) || "unclassified"})` : "")
   for (const why of r.reasons ?? []) ctx.out(`  ✗ ${why}`)
+  for (const why of r.contracts ?? []) ctx.out(`  ! ${why}`)
   for (const by of r.backedBy ?? []) ctx.out(`  ✓ backed by ${by}`)
   for (const r2 of r.retired ?? []) ctx.out(`  ! depended on ${r2}`)
   if (r.steps?.length) {
@@ -726,6 +746,8 @@ interface GateRow {
   when: string
   holds: boolean
   reasons: string[]
+  /** What the contracts agreed with the owner still lack on the items it counts as fixed; absent when none. */
+  contracts?: string[]
   /** The recorded evidence it stands on. */
   backedBy: string[]
   /** What it depended on that was retired, each with its reason. */
@@ -831,6 +853,7 @@ export async function gateRows(ctx: Context, names: string[] = []): Promise<{ de
         when: timing(ctx, def),
         holds: result.holds,
         reasons: result.reasons ?? [],
+        ...(result.contracts?.length ? { contracts: result.contracts } : {}),
         backedBy: result.backedBy ?? [],
         retired: result.retired ?? [],
         blocking: result.blocking.map(item),
@@ -953,6 +976,7 @@ const gatesUiView = {
           g.owed.length ? `, ${g.owed.length} owed` : ""
         }${g.when ? ` · ${esc(g.when)}` : ""}</p>`,
         ...(g.reasons.length ? [`<ul>${g.reasons.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`] : []),
+        ...(g.contracts?.length ? [`<p>Agreed with the owner and still missing:</p><ul>${g.contracts.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`] : []),
         ...(g.backedBy.length ? [`<p>Backed by:</p><ul>${g.backedBy.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`] : []),
         items("blocking", g.blocking),
         items("owing only proof", g.owed),

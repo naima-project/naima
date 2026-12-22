@@ -54,6 +54,7 @@ import {
   setFieldValue,
   sleepSync,
   sshArgs,
+  staleBy,
   storedLinks,
   str,
   type SummarySection,
@@ -2058,6 +2059,11 @@ export const propertyHistoryView: UiView = {
 }
 
 export default function verifier(): Plugin {
+  // An acceptance contract that names a property asks here whether its result still speaks for the project (core/acceptance.ts).
+  staleBy((ctx, proof) => {
+    const run = proof.type === TYPE ? readRun(proof) : null
+    return run ? staleness(ctx, proof, run) : []
+  })
   return {
     name: "verifier",
     contract: CONTRACT,

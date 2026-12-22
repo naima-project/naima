@@ -138,7 +138,11 @@ export interface LandingReport {
   name: string
   says: string
   heavy?: boolean
+  /** A light check that no landing puts off: it runs in checkpoint mode too, where the others are owed to the next checkpoint. */
+  always?: boolean
   covers?(ctx: Context, landing: Landing): string[] | Promise<string[]>
+  /** Lines said before the landing, on the same files as `refuses`, that never refuse it. */
+  notes?(ctx: Context, landing: Landing): string[] | Promise<string[]>
   refuses?(ctx: Context, landing: Landing): string[] | Promise<string[]>
   blocks?(ctx: Context, landing: Landing): string[] | Promise<string[]>
   report?(ctx: Context, landing: Landing): string[] | Promise<string[]>
@@ -173,16 +177,18 @@ function notTrackerOnly(branch: string, outside: string[]): string | null {
 export const landingReportsPoint: ExtensionPoint<LandingReport> = {
   id: "landing-reports",
   says:
-    "what `naima land` checks before a branch lands, on the trunk or on a line, and reports once it has: `name`, `says`, and `refuses(ctx, { branch, from, to, changed }) → lines`, what fails on the branch, any line refusing the landing with no flag to let it through; `blocks(ctx, landing) → lines`, what the landing changed whose proofs are not current, any line refusing a landing on the trunk unless --stale-proofs gives the reason; or `report(ctx, landing) → lines`, printed after it, never blocking; `changed` is every file the landing changed, from the project root, and `ctx.root` holds the branch tip's files; `heavy: true` says the check runs heavy work (browsers, a full suite): naima land runs it detached and waits on it, in a checkout of the tip: on the host the coordination option landingHost names, through naima run --host, or on this machine through naima run when none is named or it is `here`; a heavy check may give `covers(ctx, landing) → files`, the files of `changed` it reads, computed where naima land runs without heavy work: when it covers none, the check is not needed and needs no landing host; the landing host is the one the branch tip's configuration names, else the trunk's",
+    "what `naima land` checks before a branch lands, on the trunk or on a line, and reports once it has: `name`, `says`, and `refuses(ctx, { branch, from, to, changed }) → lines`, what fails on the branch, any line refusing the landing with no flag to let it through; `blocks(ctx, landing) → lines`, what the landing changed whose proofs are not current, any line refusing a landing on the trunk unless --stale-proofs gives the reason; or `report(ctx, landing) → lines`, printed after it, never blocking; `changed` is every file the landing changed, from the project root, and `ctx.root` holds the branch tip's files; `heavy: true` says the check runs heavy work (browsers, a full suite): naima land runs it detached and waits on it, in a checkout of the tip: on the host the coordination option landingHost names, through naima run --host, or on this machine through naima run when none is named or it is `here`; `always: true` says a light check runs at every landing, checkpoint mode included; `notes(ctx, landing) → lines` are said before the landing and never refuse it; a heavy check may give `covers(ctx, landing) → files`, the files of `changed` it reads, computed where naima land runs without heavy work: when it covers none, the check is not needed and needs no landing host; the landing host is the one the branch tip's configuration names, else the trunk's",
   noun: "landing report",
   key: (r) => r.name,
   validate: (v) => {
     const r = v as Partial<LandingReport> | null
     if (!r || typeof r !== "object" || typeof r.name !== "string") return "has no name"
-    for (const k of ["refuses", "blocks", "report", "covers"] as const) {
+    for (const k of ["refuses", "blocks", "report", "covers", "notes"] as const) {
       if (r[k] !== undefined && typeof r[k] !== "function") return `has a ${k} that is not a function`
     }
     if (r.heavy !== undefined && typeof r.heavy !== "boolean") return "has a heavy that is not true or false"
+    if (r.always !== undefined && typeof r.always !== "boolean") return "has an always that is not true or false"
+    if (r.always && r.heavy) return "is heavy and always: a check that runs at every landing is a light one"
     return r.refuses || r.blocks || r.report ? null : "has no refuses, blocks or report function"
   },
   gaps: (r) => (typeof r.says === "string" && r.says.trim() ? [] : ["does not say what it reports"]),
@@ -230,6 +236,13 @@ async function runCheck(at: Context, check: LandingReport, landing: Landing): Pr
       found.refused.push(...(await check.refuses(at, landing)))
     } catch (e) {
       found.refused.push(`could not check: ${message(e)}`)
+    }
+  }
+  if (check.notes) {
+    try {
+      found.said.push(...(await check.notes(at, landing)))
+    } catch (e) {
+      found.said.push(`could not check: ${message(e)}`)
     }
   }
   if (check.blocks) {
@@ -502,7 +515,7 @@ export async function landingChecks(
         continue
       }
     }
-    if (checkpointing && !fast.includes(c.name)) {
+    if (checkpointing && !check.always && !fast.includes(c.name)) {
       owed.push(c.name)
       ctx.out(`${c.name}: owed at the next checkpoint, not run on this landing`)
       continue

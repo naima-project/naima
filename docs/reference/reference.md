@@ -10,6 +10,7 @@ Every contribution below has a qualified id, `<plugin>/<name>`, and goes by its 
 - [core](#core) — items, fields, links and the invariants every project has
 - [trackers](#trackers) — bugs, todos, features, tests, and the archive of closed and retired items
 - [coordination](#coordination) — claims and session notes, one file per session, recombined from every branch; the timeline, derived from the items and git
+- [contracts](#contracts) — what done means, agreed with the owner before the work: the checks that must pass, and the files an agent may not change without the owner's yes
 - [triage](#triage) — priority, impact, effort, confidence; the urgency ranking built from them; parked, wontfix and dropped deferrals; authoritative documents
 - [gates](#gates) — named release conditions backed by items
 - [epics](#epics) — epics: bodies of work that group items, their status and progress derived from them
@@ -107,6 +108,7 @@ Every command: what it does, and the policy or invariant it enforces — or noth
 | [`handover`](#naima-handover) | coordination | hand the coordinator role over to a fresh session, in steps the owner is part of: past the threshold the coordinator's next reply suggests it (--propose prints the suggestion); on the owner's yes (--agreed) it finalizes the pending work: lands or hands off what is in flight, and --decisions asks it to review every request and decision of the owner against the tracker and records the review (--reviewed); then --done keeps the conversation's text for the successor, writes the session note and gives the role up; --postpone on the owner's no; --read reads the predecessor's conversation; --status says how large the context is, --watch is what the turn end runs | only the session that holds the coordinator role hands over (naima hello in the main checkout takes it); the suggestion comes first, and the finalizing only after the owner's yes (--agreed); the handover (--done) only after that yes and a signed review of the owner's requests recorded after the owner's last message, and once the transcript's private copy is made; the handover writes the session note first, with every claim, the branches waiting to land, the runs and the open meeting, and gives the role up only once it is written; the session that gave it up is refused by land and by the push check, whatever it is told, and a worker's session is not affected; no context notice states a share of a window nobody set or published, asks anyone to skip, shorten or hurry anything, or addresses a session that does not hold the role as the coordinator |
 | [`event`](#naima-event) | coordination | record an event the timeline cannot derive — a decision taken elsewhere, a build handed out, a policy, an outside fact — as one new file; everything else on `naima view timeline` is derived | an event has a YYYY-MM-DD date and a one-word kind, and is one new file; what the timeline derives is never recorded |
 | [`diary`](#naima-diary) | coordination | the project's story, day by day and in order: events recorded with --kind diary, every decision with its reason, every artifact delivered, every item retired with its reason, every session note; nothing stored but those files | nothing: it reads the records, the decisions, the artifacts, the retired items and the session notes, and writes nothing |
+| [`contract`](#naima-contract) | contracts | what done means for an item, agreed with the owner before the work: the checks that must pass and the files that may not change; without a verb, says whether an item's contract is kept, or what this branch changes of what was agreed | a contract and an approval are written only on the trunk, each with the owner's yes restated; a contract is agreed only for open work not yet fixed; an approval names one file at one version, so a later edit asks again; run records a result only for committed files, and a result stops counting when a file it depends on changes |
 | [`triage`](#naima-triage) | triage | coverage of the four fields; set them; list what needs a human; derive what the page proves | the four fields take only their declared values, through the write hooks; derive writes only with --write |
 | [`gates`](#naima-gates) | gates | every gate, whoever declared it, and whether it holds; --check exits 1 if one does not | with --check, every listed gate holds: exit 1 if one does not |
 | [`gate`](#naima-gate) | gates | declare a gate — a milestone, with a date and a version, or one that follows a stance's method — put items on it or take them off, add steps of its own, close its steps, close it as superseded by another, and show one; writes go to naima.json and to the items, validated, through the write hooks | writes to naima.json and to the items are validated and pass the write hooks; gate new, set and step on the trunk of a project whose tracker shares its repository commit naima.json at once, with the trailer naima plugin set gives, when it is the only tracker file changed |
@@ -164,28 +166,28 @@ Every kind of contribution is an extension point: the core's own, and any a plug
 
 | Point | Declared by | What it is | Contributed by |
 |---|---|---|---|
-| `commands` | core | `naima <name>`: a command, with its usage, options and examples | core, trackers, coordination, triage, gates, epics, discussions, planning, knowledge, roles, announce, loop, beta-markers, verifier, tools, backup, outside-issues, verifier-mcrl2, ui, metrics, schedule, rules, long-work, rule-templates, commit-hooks, privacy, adopt, docs, explain, stance-ui |
+| `commands` | core | `naima <name>`: a command, with its usage, options and examples | core, trackers, coordination, contracts, triage, gates, epics, discussions, planning, knowledge, roles, announce, loop, beta-markers, verifier, tools, backup, outside-issues, verifier-mcrl2, ui, metrics, schedule, rules, long-work, rule-templates, commit-hooks, privacy, adopt, docs, explain, stance-ui |
 | `types` | core | item types: a directory of items, their statuses, and the status a new one starts in | core, trackers, epics, discussions, planning, knowledge, verifier, pack-analyses, pack-papers, rules |
-| `fields` | core | typed fields of an item's meta.json, and the types they apply to | core, trackers, triage, gates, discussions, planning, knowledge, roles, announce, verifier, outside-issues, pack-analyses, pack-papers, rules, long-work, privacy, adopt, docs |
+| `fields` | core | typed fields of an item's meta.json, and the types they apply to | core, trackers, contracts, triage, gates, discussions, planning, knowledge, roles, announce, verifier, outside-issues, pack-analyses, pack-papers, rules, long-work, privacy, adopt, docs |
 | `relations` | core | link relations between items, each naming its inverse | core, trackers, epics, discussions, planning, knowledge, verifier |
-| `checks` | core | invariants `naima check` holds: a problem fails it, a note does not | core, trackers, coordination, triage, gates, epics, discussions, planning, knowledge, announce, beta-markers, verifier, verifier-mcrl2, pack-analyses, pack-papers, metrics, rules, long-work, commit-hooks, privacy, docs, explain, stance-ui |
+| `checks` | core | invariants `naima check` holds: a problem fails it, a note does not | core, trackers, coordination, contracts, triage, gates, epics, discussions, planning, knowledge, announce, beta-markers, verifier, verifier-mcrl2, pack-analyses, pack-papers, metrics, rules, long-work, commit-hooks, privacy, docs, explain, stance-ui |
 | `views` | core | `naima view <name>`: a named rendering of derived state | coordination, triage, planning, schedule |
-| `dirs` | core | directories under the tracker root a plugin owns that are not item types | core, coordination, metrics, schedule, rules, commit-hooks, adopt, explain |
+| `dirs` | core | directories under the tracker root a plugin owns that are not item types | core, coordination, contracts, metrics, schedule, rules, commit-hooks, adopt, explain |
 | `summary` | core | a block of `naima summary`; one marked `hello` is said by `naima hello` among what waits on the owner, and one with `goals(ctx)` says there where the project is going | core, trackers, coordination, triage, gates, epics, discussions, planning, beta-markers, verifier, backup, ui, metrics, long-work |
 | `guide` | core | a block `naima guide` prints first, inside a project, before the documentation pages | triage, verifier, rules |
-| `facts` | core | lines `naima show` prints of an item under its fields, and in its JSON as `facts`: what a plugin knows of the item that its files do not say | coordination |
+| `facts` | core | lines `naima show` prints of an item under its fields, and in its JSON as `facts`: what a plugin knows of the item that its files do not say | coordination, contracts |
 | `waiting` | core | what waits for an owner, as one source sees it: naima waiting, naima hello and the UI's waiting views list every source's together, each item once, filtered to the person at the keyboard | gates, metrics |
 | `rank` | core | an additive term of every item's urgency; lower is more urgent | triage, gates |
 | `jobs` | core | a job the tick runs when it is due, once an hour or once a day, whichever naima process wins it, among those its canRunHere admits (a process it does not claims no attempt); what it finds is shown to the owner as messages | coordination, gates, discussions, outside-issues, long-work |
 | `extends` | core | additive changes to another plugin's type — statuses (an existing one only with its category), traits, transitions — or field — enum values, more types or traits it applies to | discussions, knowledge, roles |
-| `hooks` | core | hooks on every item write: `beforeWrite(write, ctx)` may change or refuse it, `afterWrite(write, ctx)` sees it done; `beforeText(text, ctx)` may refuse a write of free text or a file that is not an item's (a session note, an event, an attachment) or add to its record | core, trackers, coordination, triage, epics, discussions, planning, knowledge, verifier, privacy |
+| `hooks` | core | hooks on every item write: `beforeWrite(write, ctx)` may change or refuse it, `afterWrite(write, ctx)` sees it done; `beforeText(text, ctx)` may refuse a write of free text or a file that is not an item's (a session note, an event, an attachment) or add to its record | core, trackers, coordination, contracts, triage, epics, discussions, planning, knowledge, verifier, privacy |
 | `setup` | core | what a plugin puts in place in the project's clone where it is missing (a git hook, a file), run by `naima init` and `naima update` after their own work: `install(ctx) → lines`, each said | core, coordination, planning, backup, metrics |
 | `agent-hooks` | core | a hook the agent tool runs, which Naima installs in the tool's settings beside its own at `naima init`, `naima update` and `naima stance adopt`, and removes once the plugin is gone: `name`, `says`, `tool` (the agent tool, by adapter id), `event` and optionally `matcher` in that tool's terms, and `command`, the naima command it runs as a list of words | stance-ui |
 | `migrations` | core | a plugin's own data migrations, in order from its format 1, run by `naima update` after the core's | gates |
 | `credits` | core | what a plugin runs or builds on without installing it (a program found on PATH, say), credited by `naima credits`: name, homepage, source, authors, license, version (provisional) | verifier |
 | `explanations` | core | what Naima tells the owner, in one plain sentence, the first time a process runs in the project: told through the message channel after the command it names (or by the plugin itself), and never again; only while the setting is on (naima explanations) | trackers, coordination, gates, discussions, planning, backup, metrics |
 | `explain-switch` | core | whether the project has first-time explanations on, as a plugin that holds the setting says it (naima explanations); with none, they are off | explain |
-| `landing-reports` | coordination | what `naima land` checks before a branch lands, on the trunk or on a line, and reports once it has: `name`, `says`, and `refuses(ctx, { branch, from, to, changed }) → lines`, what fails on the branch, any line refusing the landing with no flag to let it through; `blocks(ctx, landing) → lines`, what the landing changed whose proofs are not current, any line refusing a landing on the trunk unless --stale-proofs gives the reason; or `report(ctx, landing) → lines`, printed after it, never blocking; `changed` is every file the landing changed, from the project root, and `ctx.root` holds the branch tip's files; `heavy: true` says the check runs heavy work (browsers, a full suite): naima land runs it detached and waits on it, in a checkout of the tip: on the host the coordination option landingHost names, through naima run --host, or on this machine through naima run when none is named or it is `here`; a heavy check may give `covers(ctx, landing) → files`, the files of `changed` it reads, computed where naima land runs without heavy work: when it covers none, the check is not needed and needs no landing host; the landing host is the one the branch tip's configuration names, else the trunk's | coordination, gates, verifier, rules, docs, stance-ui |
+| `landing-reports` | coordination | what `naima land` checks before a branch lands, on the trunk or on a line, and reports once it has: `name`, `says`, and `refuses(ctx, { branch, from, to, changed }) → lines`, what fails on the branch, any line refusing the landing with no flag to let it through; `blocks(ctx, landing) → lines`, what the landing changed whose proofs are not current, any line refusing a landing on the trunk unless --stale-proofs gives the reason; or `report(ctx, landing) → lines`, printed after it, never blocking; `changed` is every file the landing changed, from the project root, and `ctx.root` holds the branch tip's files; `heavy: true` says the check runs heavy work (browsers, a full suite): naima land runs it detached and waits on it, in a checkout of the tip: on the host the coordination option landingHost names, through naima run --host, or on this machine through naima run when none is named or it is `here`; `always: true` says a light check runs at every landing, checkpoint mode included; `notes(ctx, landing) → lines` are said before the landing and never refuse it; a heavy check may give `covers(ctx, landing) → files`, the files of `changed` it reads, computed where naima land runs without heavy work: when it covers none, the check is not needed and needs no landing host; the landing host is the one the branch tip's configuration names, else the trunk's | coordination, contracts, gates, verifier, rules, docs, stance-ui |
 | `claims-reports` | coordination | a section `naima claims` prints after the claims, and gives under `reports` with --json: `name`, `says`, and `lines(ctx) → lines`, none when there is nothing to report | discussions, long-work |
 | `goal-order` | coordination | the order of the goals development lines are tied to: `name`, `says`, `before(ctx, a, b) → boolean`, whether goal a comes before goal b; naima open refuses an item on the line of a goal that comes after the item's own | gates |
 | `gates` | gates | a named release or merge condition, backed by items: `title`, `says`, `decides`, `evaluate(ctx) → { holds, blocking, owed }`; `inFullSuite` makes it part of the full suite a release gate (`fullSuite`) requires | verifier |
@@ -2001,6 +2003,88 @@ naima event 2026-10-05 "The plan was entered" --kind diary --about features/the-
 | `workers-post-their-step` | Workers post their current step; the coordinator reads them and reports a silent worker | agents | must |  | `agent` |  |
 | `changes-land-through-items` | Every change goes through an item, its worktree and naima land; the trunk is never committed by hand | agents | must | `landings-are-markers` | `landings-are-markers` | `Landing mode on` |
 | `workers-stay-short` | Workers stay short; past its bound a worker ends and a fresh one continues from the item and its notes | agents | must |  | `agent` |  |
+
+## contracts
+
+What done means, agreed with the owner before the work: the checks that must pass, and the files an agent may not change without the owner's yes.
+
+Its contributions' qualified ids are `contracts/<name>`.
+
+A contract is read from the trunk, never from the branch it judges, so a branch that raises a limit or removes a test is held to the limit and the test as agreed.
+
+It stops an agent that works in good faith from loosening a check without asking. It does not stop one that means harm: agents run as the owner's user, and could edit Naima, the records or the history. What they do stays in the project's history.
+
+Options, each with the default it takes when nothing sets it:
+
+| Option | Default | What it does |
+|---|---|---|
+| `mode` | ``report`` | `report` says what breaks a contract and lets it through; `enforce` refuses the close and the landing until the owner approves |
+| `fixed` | `none` | files, as paths or patterns, that may not change without the owner's yes: the ones that hold limits |
+| `kept` | `none` | files, as paths or patterns, that may change but not be deleted without the owner's yes: the tests |
+
+### naima contract
+
+What done means for an item, agreed with the owner before the work: the checks that must pass and the files that may not change; without a verb, says whether an item's contract is kept, or what this branch changes of what was agreed.
+
+**Enforces**: A contract and an approval are written only on the trunk, each with the owner's yes restated; a contract is agreed only for open work not yet fixed; an approval names one file at one version, so a later edit asks again; run records a result only for committed files, and a result stops counting when a file it depends on changes.
+
+```sh
+naima contract [<item>]
+naima contract agree <item> (--check "<name>=<command>" | --proof <item>)... [--fixed <file>]... [--reads <file>]... --words "<the owner's yes, restated>"
+naima contract run <item> [--only <name>]...
+naima contract approve <branch> [<file>...] [--words "<the owner's yes, restated>"]
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `--check` |  | agree: a check by its name and the command that passes by exiting with 0; the test files the command names, and what they import from their own top folder, may not change either; repeat for several |
+| `--proof` |  | agree: an item that proves the work instead of a command, a property or a test a person performs; repeat for several |
+| `--fixed` |  | agree: a file, or a pattern, that may not change without the owner's yes, such as the one that holds the limits; repeat for several |
+| `--reads` |  | agree: the files the commands' results depend on, as paths or patterns, so that a change elsewhere leaves a result current; every file outside the tracker when absent |
+| `--only` |  | run: only the check of this name; repeat for several |
+| `--words` |  | the owner's yes, restated: an agent passes it only after the owner said yes; approve without it only lists what waits for the yes |
+
+Examples:
+
+```sh
+naima contract agree export-drops --check "export=deno test test/export.test.ts" --fixed test/limits.ts --words "Yes: the export test must pass, the limits stay"
+naima contract run export-drops
+naima contract export-drops
+naima contract approve worker/export
+naima contract approve worker/export test/limits.ts --words "Yes, 1.9 is fine for this screen"
+```
+
+**Fields**
+
+| Field | Kind | Applies to | Meaning | Values |
+|---|---|---|---|---|
+| `contract` | object | every type | what the owner agreed must hold for the item to be done, written by naima contract agree before the work: { on: the day, by: who recorded it, words: the owner's yes restated, checks: the checks that must pass, fixed: each file that may not change with the version agreed } |  |
+
+**Checks**, run by `naima check`
+
+| Check | What it holds |
+|---|---|
+| `contracts-kept` | a branch that changes a file, a test or a contract the owner agreed on says so before it lands, and a fixed item says what its contract still lacks: a note while the project only reports (options.mode), a problem once it enforces |
+
+**Directories** it owns under the tracker root: `approvals/`.
+
+**Item facts**, printed by `naima show`
+
+| Facts | What they say |
+|---|---|
+| `contract` | whether the item's contract is kept, and what is missing |
+
+**Write hooks**, run on every item write
+
+| Hook | What it does |
+|---|---|
+| `close-keeps-contract` | an item with a contract is closed only when the contract is kept; while the project only reports (options.mode), what is not kept is said and the close goes on |
+
+**Landing reports**, checked by `naima land` before a landing (refuses, or blocks until its proofs are current) or printed after it (reports)
+
+| Report | When | What it says |
+|---|---|---|
+| `contracts` | refuses | refuses a landing that changes a protected file, removes a protected test, or closes an item whose contract is not kept, until the owner approves; while the project only reports (options.mode), it says so and the landing goes on |
 
 ## triage
 

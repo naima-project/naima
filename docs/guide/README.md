@@ -48,6 +48,7 @@ command it runs. New words are in the [glossary](glossary.md). If you are new, r
 | leave agents working and return to only your part | [What happens while you are away](while-you-are-away.md) |
 | know why a long session starts fresh | [When the coordinator's session gets long](handover.md) |
 | run work that takes hours, here or elsewhere | [Long work: run it, wait for it, clean up after it](long-work.md) |
+| agree what "done" means before the work starts, and keep an agent from loosening it | [Agree what done means](agree-what-done-means.md) |
 | prove a fix and close it                                                                                                            | [Prove and close](prove-and-close.md)                                                                 |
 | install the model checkers a plugin needs | [Tools: what a plugin needs, installed by Naima](tools.md) |
 | know what may be announced | [Announce only what is true](announce.md) |
