@@ -1,0 +1,1 @@
+import{Or as e,kr as t}from"./core-CwRErFOr.js";function n(n){return t()||e.includes(n)}export{n as t};

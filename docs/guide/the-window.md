@@ -201,7 +201,7 @@ kept for the project in this browser.
 forecast. The main goal is filled in and a late one is red. A click on a mark opens the goal. "2 later" at the end of the line opens the goals that fall after it.
 
 **What waits for you.** The first three things that need you: decisions first, then checks only you can make, then newly filed items to triage. A click on a row
-opens it, and its button does what it asks. "All 43" lists everything that waits.
+opens it, and its button does what it asks. "All 43" unfolds the whole list in place, and "Fewer" folds it.
 
 **Triage.** The newly filed items wait here one at a time, oldest first, under Now. The first one takes one decision: the key a accepts it into the goal or release shown
 (with the priority next), d declines it with a reason, m merges it into another item and s snoozes it until a day, a week away unless you pick another. Decline, merge and
@@ -212,8 +212,10 @@ steps `askDecline`, `askMerge`, `askSnooze`, `commit` and `cancel`. `naima view 
 
 ### An item's actions
 
-Under an item of the tracker is a row of actions. An action the item does not allow is greyed, and pointing at it says why.
+Under an item of the tracker is a row of actions. On the pages of Bugs, Features and Tests an action the item does not allow is
+greyed, and pointing at it says why. The page that Home and History open shows only what can be done.
 
+- **It passes** and **It fails** record the result of a check only you can make.
 - **Start** puts it on the queue the coordinator starts first (`naima start`).
 - **Move** puts it on another open goal or release.
 - **Decide** or **Approve** settles the open question, or confirms a proposed requirement.
