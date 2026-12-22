@@ -1,0 +1,1 @@
+import{Ir as e,Xi as t}from"./core-bbAZucIr.js";import{Dt as n,Ot as r,m as i,v as a}from"./runtime-CS66RVMB.js";function o(o,s){r(s,!1);let c=t();i(()=>e(c)),a(),n()}export{o as default};
