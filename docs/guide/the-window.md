@@ -98,7 +98,7 @@ the forwarded port to your network. When you are done, press Ctrl-C in both term
 ## What the window shows
 
 The window opens on the rail, a thin band at the top with the newest stretch of the project's metro map and what is still ahead. Under it are the screens: Home,
-Diary, Bugs, Features, Failed tests and Metrics, then More, which lists the views that plugins add. The strip with the project and the moment stays in view while a
+Bugs, Features, Tests, Properties, History, Metrics and Models. Find (`/`) opens every other view. The strip with the project and the moment stays in view while a
 screen scrolls.
 
 The top of the window is one row: the name naima (a click goes Home), the project and where its data stands, the tabs of the screens, then Back, Forward and
@@ -130,18 +130,23 @@ Name. The name appears under its station. Names are kept in the tracker's `stops
 Choosing a commit shows every screen as the project was at that commit. Choosing a mark ahead shows that goal, step or landing on Home. The left and right arrow keys
 step from commit to commit. Escape, or the "Back to live" button beside the moment, returns to Live.
 
-The window the timeline shows is also the time filter. Zoom in or move it, and the screens show only the days it covers. The Diary says which ones, for example
+The window the timeline shows is also the time filter. Zoom in or move it, and the screens show only the days it covers. History says which ones, for example
 "Showing Mon 3 – Sun 9 Nov", with an All time button beside it.
 
-### Adjust, the one filter
+### Search and filter
 
-Every list has an Adjust button beside its search, under a quiet line that says what the list shows, for example "12 of 87 · to fix now · grouped by category · as
-listed". Adjust opens one sheet with the grouping, the sort, the columns and the filters. A filter is a value that entries differ by, such as the kind of item, its
-state, its priority, its goal, who holds it or a tag, with how many entries it would keep. Filters also cover days: when an entry was filed or closed, and the time
-window (any time, or the last 7, 30 or 90 days). Clear filters removes every choice except the time window, which belongs to the timeline.
+History, Bugs, Features, Tests, Properties and Metrics have the same bar over their entries. The search narrows them as you type. The Filter button, or the key `f`,
+opens a menu of what the screen can be filtered by, such as status, goal, agent or date. Type in the menu to find a value directly, for example the name of a goal.
+Each value says how many entries have it. Dates are picked as a period (today, the last 7, 30 or 90 days) or on a small calendar, where the first press starts the
+span and the second ends it.
 
-Each screen keeps its own search and filters, and the window remembers them. The address carries them too, as in `#bugs?gate=Release%202&priority=now&q=slow`, so a
-link opens the screen filtered the same way. An agent sets the same choice through the `naima-ui` server.
+Each choice shows as a chip beside the button. Click the chip to change it or its cross to take it off, and Clear takes everything off. The end of the bar says how
+many entries are shown of how many. Bugs and Features also have their order there, and History saves what it shows as a CSV file.
+
+The tables of Waiting, Workers, Triage and the other pages have a search and an Adjust button, which holds their grouping, sort, columns and filters.
+
+The window remembers the choice of a screen, and for most screens the address carries it too, as in `#bugs?q=slow&cat=now`, so a link opens the screen filtered the
+same way. An agent sets the same choice through the `naima-ui` server.
 
 ### Lists, links and the item drawer
 
@@ -186,31 +191,17 @@ vertical metro map with one colour for each line of work, and Collapse goes back
 
 ### Home
 
-Home is one board with little text, about what matters now. It fits the window and does not scroll. It has three parts: the top (the goal), the river (time) and the
-stage (details).
+Home fits one screen and shows three things.
 
-**The top.** It shows the day, or "As it was on" a past day with "Back to today". Beside the day, quiet words open the other pages: Models, UI (when the project
-declares it), Bugs, Tests, Metrics and History. Then comes the goal nearest its expected date that still has work left. It is a ring with how much is done, the goal's
-title, and one line such as "Expected 2 January · 85% sure by 17 January". A green dot stands for each agent at work. Under them are three numbers: the items left to
-do, the items the agents hold, and how many items closed a day lately. A click on the number left to do opens What's left in the stage.
+**The main goal.** Its name, how much is done, the day it is expected and the day it is due, and how many days late it is when it is. A click on the name opens Goal
+progress at that goal. There every goal, development line and milestone says where it stands, and "Set as main goal" chooses which one Home follows. The choice is
+kept for the project in this browser.
 
-When the goal has a development line, items already fixed on it are not counted as left. A line such as "195 fixed on the line · closes at the release" says how many,
-since they close on main only when the line lands.
+**The timeline.** One line covers the next three months from today, with a mark for each goal or release at its expected day, or at its due day when it has no
+forecast. The main goal is filled in and a late one is red. A click on a mark opens the goal. "2 later" at the end of the line opens the goals that fall after it.
 
-To show another goal, use "Change goal" beside the goal's name at the top of Home, or "Current goal" under the river: both open the same menu. It lists the goals that still have work left, in river order, and the choice is kept for the project in this
-browser. Dragging the focus line or pointing at a goal on the map changes Home only while you look.
-
-A click on the ring turns the board over to a chart of how much of the goal was done over time, with a faint band ahead from the percent now to 100% at the expected
-date. It shares the river's time axis. A click, Escape or Back turns it over again.
-
-The top can show other faces, one at a time: Activity (landings on main), Decisions (decisions taken with you, as orange stars) and Pace (items closed a day). Swipe
-sideways, use the left and right arrow keys, or pick a name on the hairline under it. The "+" at the end of the hairline opens a gallery of every metric Home can draw,
-including the goals with work left and Flow (your work by state: done, waiting for proof, in progress, to do). Home shows at most four faces, and the browser remembers
-your choice for each project.
-
-**What needs you.** Under a hairline, one sentence says what needs you: "Nothing needs you.", or for example "Three decisions need you.". It links to
-[Waiting for you](discussions-and-meetings.md#waiting-for-you). The key d takes the decisions one at a time.
-Beside it, a quiet line such as "3 to triage" counts the items filed in the last 14 days and not yet triaged, and opens Triage.
+**What waits for you.** The first three things that need you: decisions first, then checks only you can make, then newly filed items to triage. A click on a row
+opens it, and its button does what it asks. "All 43" lists everything that waits.
 
 **Triage.** The newly filed items wait here one at a time, oldest first, under Now. The first one takes one decision: the key a accepts it into the goal or release shown
 (with the priority next), d declines it with a reason, m merges it into another item and s snoozes it until a day, a week away unless you pick another. Decline, merge and
@@ -219,40 +210,7 @@ gate=<gate> priority=next`, declining and merging close the item as won't fix (a
 the queue again. An agent triages through the UI's MCP tools with the same transitions of the machine `triage`: `accept`, `decline`, `merge` and `snooze`, or the
 steps `askDecline`, `askMerge`, `askSnooze`, `commit` and `cancel`. `naima view queue` lists the queue in a terminal.
 
-**The river.** It shows time, with today near the left edge and the goals ahead drawn as rings with their dates, for example "1.2" over "26 Dec · in 5 weeks". A due date
-is a ring with a dot at its heart, a forecast date a dashed ring, and a date projected at the present pace a dotted ring. Long empty stretches are drawn shorter, with two
-small slashes. A missed goal has a red ring, named "overdue since 17 Nov". A closed goal is a small grey crown on the day it was released. Under the river you choose how much
-of the future it shows (a week, a month, a quarter, up to the next deadline or everything). Ctrl or Cmd with the wheel, a pinch, a double-click, or the − and + beside the dates under it zoom, and a zoom never moves the start of the window: it opens at today and stays
-there, and a window you moved keeps the start you gave it. Dragging moves sideways through time, and up or down to zoom. Only that sideways drag, the marker of the goals
-missed or a window you choose changes where the window starts. Goals ahead stay in full colour unless the board shows a moment of the past.
-A click on a goal on the river shows its detail, with the goal's name; a second click on the same goal leaves it shown. The detail closes with its Close button or Escape.
-
-Commits on main are grey dots on one line, larger when they changed more lines. Each green lane under the line leads from today to the goal whose work the agents hold, named
-for example "4 agents towards 1.2". Meetings with a date stand on the river as two small rings. A click on one holds the meeting in the stage, one question at a time, and a
-click on a question brings it into the chat. You can drag a meeting along the river to change its date, or off the river to remove it. This runs `naima meeting date`.
-
-Dated things say how urgent they are. They turn amber when they are at risk (the forecast passes the due day, or the due day is two days away or less with work left) and red
-when they are late.
-
-The river carries development lines beside main. The line Home follows runs under main as a tributary, with its commits and agents, and leads back up to main at its goal's
-ring. Other lines are faint threads above main. Click one, or pick it from the menu under its tributary, to follow it. A line that has landed rejoins main where it landed.
-
-The orange line on the river is the focus horizon. Everything before it is shown in full and counted by Home, and beyond it the river is a faint sketch. By default it stands at
-the next major goal of the line Home follows. Drag it onto another goal's ring, use the arrow keys on it, or pick a goal's day on the calendar, and the ring, its caption and the
-faces follow that goal. Drag it back past today to see Home as it was at that moment. "Back to today" returns.
-
-A click on anything drawn on the river only shows it under the river. It never moves the orange line.
-
-**The calendar.** The day's date at the top is a small calendar with an orange dot when a deadline or meeting falls in the coming week. A click on it opens the month, with every
-deadline, forecast, meeting and release marked. Picking a day travels there. A day of the past shows Home as it was then, and a day ahead with a goal moves the focus horizon to that
-goal. Calendar, in the stage's index, shows the same month in the stage.
-
-**The stage.** Under the river is the stage. It holds the diary by default, one row a day, newest first, each day in one short sentence. The dot is orange on a day when you decided
-something. Scrolling the diary walks Home back in time, and scrolling to the top brings it back to now. A click on a day opens its story beside the list.
-
-A click on anything above opens its list in the stage instead: Waiting for you, What's left, a part of the week's commits, the bugs or the features. The stage's title says what it holds,
-with "‹ Diary" to go back (Escape goes back too). The title is also an index of every list: Diary, Waiting for you, What's left, Ahead, Bugs, Features and Calendar. Every list looks the
-same, and a click on a row opens it beside the list, which narrows to a column so you can go from one item to the next with the arrow keys.
+### An item's actions
 
 Under an item of the tracker is a row of actions. An action the item does not allow is greyed, and pointing at it says why.
 
@@ -262,14 +220,9 @@ Under an item of the tracker is a row of actions. An action the item does not al
 - **Comment** adds a note in your name.
 - **Won't fix** asks why, then closes it (`naima close --wont-fix`).
 
-Each change runs as a command in your name, and the row says how it ended. Scrolling down in the stage folds the top into the window's top bar, where the goal's ring, its counts and the river
-in one line stay in view. A click on the bar unfolds Home.
+Each change runs as a command in your name, and the row says how it ended.
 
-The Home tab in the top bar takes you back to Home from every screen. On Home it resets the board: the stage closes back to the diary, the top unfolds, the moment returns to now, and the
-focus horizon returns to its default goal. The key H does the same from any screen, and so does pressing Escape twice on Home.
-
-The address holds what is open (`s=` for the stage, `i=` for the item, `h=` for the horizon, `l=` for the line, `t=` for the moment, `#home/chart` for the chart), so Back, Forward and a reload
-return to it. With reduced motion set on your system, nothing glides or fades.
+The Home tab takes you back to Home from every screen, and so do the key H and pressing Escape twice.
 
 ### Plan
 
@@ -326,7 +279,7 @@ shows at most 25 words. Bugs and Tests open with their key numbers; History open
 
 ### Formal models and UI design
 
-Two more pages show the project's stances, each opened from the stage's index on Home.
+Two more pages show the project's stances, each opened from Find (`/`).
 
 Formal models lists every machine the project models in mCRL2, with how many of its properties are proven, owed or refuted and, where a run recorded it, how many states it has. A click on a machine
 opens what it models and what it leaves out, and each property in the sentence its author recorded with `naima explain`. "Draw it and step through it" opens the machine in Specs, Models.

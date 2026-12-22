@@ -71,8 +71,7 @@ naima meeting date review 2026-11-20
 naima meeting date review none                      # no date: it waits for you to give it a day
 ```
 
-You can ask the agent instead ("move the review to Monday"). On Home you can drag a meeting's square along the river to another day, or off it to take its date
-away ([Home](the-window.md#home)).
+You can ask the agent instead ("move the review to Monday").
 
 ## When a meeting's day comes
 
@@ -86,8 +85,7 @@ meetings that need the owner raise the alarm.
 ## In the app
 
 The Meetings screen lists the meeting on now, then those coming up by date, then those to schedule. Each says when it is and how many things are on it, and
-opens to its agenda. Every item that waits for you, on any screen, says which meeting it is on or that it is on none. On Home, a meeting dated before the focus
-horizon is two small rings on the river; a click holds it in the stage, one question at a time ([Home](the-window.md#home)).
+opens to its agenda. Every item that waits for you, on any screen, says which meeting it is on or that it is on none.
 
 Press **Take this meeting now**. Naima records that the meeting started and tells the agent in your chat, which opens with the agenda. From a terminal the same
 is `naima meeting take <meeting>`. The agent learns of it because it keeps `naima meeting wait` running in the background, which ends when a meeting is taken and
@@ -95,14 +93,12 @@ prints its agenda.
 
 ### Waiting for you
 
-Waiting for you opens in Home's stage from Home's sentence of what needs you, and on its own page at `#waiting`. It lists everything that waits for you, one
+Home lists what waits for you under its timeline ([Home](the-window.md#home)), and Waiting for you has its own page at `#waiting`. The page lists everything that waits for you, one
 sentence per row with how long it has waited, longest first: questions and decisions, work waiting for your approval or test, and agents gone quiet.
 
-It lists what lies before Home's focus horizon, the orange line on the river ([Home](the-window.md#home) explains where it stands and how to move it). A question
-that only holds a later release waits until the horizon reaches it. When nothing waits, the page says so.
-
-It lists exactly what Home's sentence counts. When the orange line or the Diary shows a past day, it shows what waited then, with its age on that day, and
-sends nothing from there.
+It lists what the main goal needs from you. A question that only holds a later release waits until that release is the next one. When nothing waits, the page says
+so. Home's count also has the newly filed items to triage, which have [their own page](the-window.md#home). On a past day the page shows what waited then, with its
+age on that day, and sends nothing from there.
 
 Open an entry to see why it waits and what waits on it; reveal it to see the item and the meeting it is on. **Bring it to the chat** hands it to the agent, as
 for [anything in the window](the-window.md#bringing-anything-to-the-chat); the strip at the foot says when the agent has it, or offers the message to copy when no

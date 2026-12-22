@@ -199,7 +199,7 @@ naima checkpoint release-1.2 --release   # the release check, once the full chec
 ```
 
 A point is waiting, ready, running, passed or failed. Its expected duration is the mean of the last checkpoints that ran, or the longest budget of the project's
-suites when none has run. `naima gates` adds the plan under each milestone, and Home's river marks each checkpoint with a small tick.
+suites when none has run. `naima gates` adds the plan under each milestone.
 
 Heavy checks run where the project's heavy checks run, by the same rules everywhere. By default that is this machine. Naima starts a heavy run only when the
 machine is idle: none of your own heavy runs (anything you started with `naima run`) is going, and its load per processor is under the option `idleLoad` (0.5 by
