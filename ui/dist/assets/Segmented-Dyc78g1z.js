@@ -1,1 +1,0 @@
-import{_ as e,g as t}from"./runtime-CS66RVMB.js";import{n}from"./sliders-horizontal-DKbGisGr.js";var r=new Set([`$$slots`,`$$events`,`$$legacy`]);function i(i,a){let o=t(a,r);n(i,e(()=>o))}export{i as t};

@@ -1,0 +1,1 @@
+var e=(e=`Item`)=>({key:e=>e.key,columns:[{id:`title`,label:e,value:e=>e.title,width:`grow`}],second:e=>e.note||void 0}),t=e=>e.map(e=>({key:e.ref,title:e.title,to:e.ref})),n=e=>e.map(e=>({key:e.url,title:e.title,to:e.url}));export{n,e as r,t};

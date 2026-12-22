@@ -1,0 +1,1 @@
+import{_ as e,g as t}from"./runtime-CTrJbN8Z.js";import{t as n}from"./Action-7ftpUxgt.js";var r=new Set([`$$slots`,`$$events`,`$$legacy`]);function i(i,a){let o=t(a,r);n(i,e(()=>o))}export{i as t};

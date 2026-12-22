@@ -135,7 +135,7 @@ The window the timeline shows is also the time filter. Zoom in or move it, and t
 
 ### Search and filter
 
-History, Bugs, Features, Tests, Properties and Metrics have the same bar over their entries. The search narrows them as you type. The Filter button, or the key `f`,
+History, Bugs, Features, Tests, Properties, Metrics and Models have the same bar over their entries. The search narrows them as you type. The Filter button, or the key `f`,
 opens a menu of what the screen can be filtered by, such as status, goal, agent or date. Type in the menu to find a value directly, for example the name of a goal.
 Each value says how many entries have it. Dates are picked as a period (today, the last 7, 30 or 90 days) or on a small calendar, where the first press starts the
 span and the second ends it.
