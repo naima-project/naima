@@ -13,9 +13,6 @@ import { DATA_FILE } from "./layout.ts"
 import { isOpen, proves, refutes } from "./lifecycle.ts"
 import type { Context, FieldDef, Item } from "./types.ts"
 
-/** The plugin whose options hold the project's standing rules, in naima.json. */
-export const CONTRACTS = "contracts"
-
 /** The data directory the owner's approvals are written to, one file each. */
 export const APPROVALS = "approvals"
 
@@ -103,9 +100,17 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 
 const digest = (parts: readonly string[]): string => createHash("sha256").update(parts.join("\0")).digest("hex")
 
+let rulesHolder: string | null = null
+
+/** Tell the verdict which plugin's options hold the standing rules: that plugin says it as it loads. Without one there is none. */
+export function rulesIn(plugin: string): void {
+  rulesHolder = plugin
+}
+
 /** The standing rules in a project's configuration; anything unreadable is no rule. */
 export function standingRules(config: unknown): StandingRules {
-  const plugin = (config as { plugins?: Record<string, { enabled?: boolean; options?: Record<string, unknown> }> } | null)?.plugins?.[CONTRACTS]
+  const plugins = (config as { plugins?: Record<string, { enabled?: boolean; options?: Record<string, unknown> }> } | null)?.plugins
+  const plugin = rulesHolder === null ? undefined : plugins?.[rulesHolder]
   const o = plugin?.enabled === false ? {} : plugin?.options ?? {}
   return { mode: o["mode"] === "enforce" ? "enforce" : "report", fixed: strings(o["fixed"]), kept: strings(o["kept"]) }
 }
@@ -238,7 +243,7 @@ export interface Change {
 }
 
 /** The path an approval names for a change of the project's standing rules. */
-export const RULES_PATH = `${DATA_FILE}#${CONTRACTS}`
+export const RULES_PATH = `${DATA_FILE}#protected`
 
 const rulesVersion = (r: StandingRules): string => digest([r.mode, ...[...r.fixed].sort(), "", ...[...r.kept].sort()])
 

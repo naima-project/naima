@@ -12,7 +12,7 @@ import { dirname, join } from "node:path"
 import {
   acceptance,
   AGREED,
-  AGREED_FIELD,
+  agreedAt,
   type AgreedCheck,
   agreedFor,
   type Agreement,
@@ -42,6 +42,7 @@ import {
   parse,
   pathMatches,
   type Plugin,
+  rulesIn,
   RUN_PREFIX,
   runGit,
   saveMeta,
@@ -56,7 +57,6 @@ import {
   writeFileAtomic,
   type WriteHook,
 } from "../../core/api.ts"
-import { agreedAt } from "../../core/acceptance.ts"
 
 const RUN_BY = { name: "runBy", kind: "string" } as const
 const FIXED_ON = { name: "fixedOn", kind: "string" } as const
@@ -412,6 +412,7 @@ export default function contracts(options: Record<string, unknown> = {}): Plugin
       throw new Error(`contracts: options.${k} must be a list of paths or patterns`)
     }
   }
+  rulesIn("contracts")
   return {
     name: "contracts",
     contract: CONTRACT,
@@ -428,7 +429,6 @@ export default function contracts(options: Record<string, unknown> = {}): Plugin
       { name: "fixed", says: "files, as paths or patterns, that may not change without the owner's yes: the ones that hold limits", default: "none" },
       { name: "kept", says: "files, as paths or patterns, that may change but not be deleted without the owner's yes: the tests", default: "none" },
     ],
-    fields: [AGREED_FIELD],
     dirs: [APPROVALS],
     commands: [contract],
     checks: [contractsKept],

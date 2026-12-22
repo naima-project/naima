@@ -168,7 +168,7 @@ Every kind of contribution is an extension point: the core's own, and any a plug
 |---|---|---|---|
 | `commands` | core | `naima <name>`: a command, with its usage, options and examples | core, trackers, coordination, contracts, triage, gates, epics, discussions, planning, knowledge, roles, announce, loop, beta-markers, verifier, tools, backup, outside-issues, verifier-mcrl2, ui, metrics, schedule, rules, long-work, rule-templates, commit-hooks, privacy, adopt, docs, explain, stance-ui |
 | `types` | core | item types: a directory of items, their statuses, and the status a new one starts in | core, trackers, epics, discussions, planning, knowledge, verifier, pack-analyses, pack-papers, rules |
-| `fields` | core | typed fields of an item's meta.json, and the types they apply to | core, trackers, contracts, triage, gates, discussions, planning, knowledge, roles, announce, verifier, outside-issues, pack-analyses, pack-papers, rules, long-work, privacy, adopt, docs |
+| `fields` | core | typed fields of an item's meta.json, and the types they apply to | core, trackers, triage, gates, discussions, planning, knowledge, roles, announce, verifier, outside-issues, pack-analyses, pack-papers, rules, long-work, privacy, adopt, docs |
 | `relations` | core | link relations between items, each naming its inverse | core, trackers, epics, discussions, planning, knowledge, verifier |
 | `checks` | core | invariants `naima check` holds: a problem fails it, a note does not | core, trackers, coordination, contracts, triage, gates, epics, discussions, planning, knowledge, announce, beta-markers, verifier, verifier-mcrl2, pack-analyses, pack-papers, metrics, rules, long-work, commit-hooks, privacy, docs, explain, stance-ui |
 | `views` | core | `naima view <name>`: a named rendering of derived state | coordination, triage, planning, schedule |
@@ -965,6 +965,7 @@ Moves allowed: `acknowledged` → ; a status not named moves to any.
 | `waitsOn` | string | every type | the person the item waits on, by name, when it waits on one person in particular (naima set <item> waitsOn=<name>): naima hello and the UI's waiting views show the person at the keyboard what waits on them and what waits on nobody in particular, never what waits on someone else |  |
 | `level` | enum | any type tagged `messages` | how much a message weighs: info and warning are said once, urgent is shown once an hour until acknowledged | `info` worth knowing; `warning` worth acting on; `urgent` the owner should know now: shown once an hour until acknowledged |
 | `ready` | object | every type | the owner's approval of the work, as the close of a meeting records it: { on: the day, rank: its place when the owner ordered the queue, start: true when the owner said to start it now, meeting, decisions: the ids of the discussions it carries, consent: the owner's yes restated, by: the person who started it with naima start }; an open item with one is on the ready queue |  |
+| `contract` | object | every type | what the owner agreed must hold for the item to be done, written by naima contract agree before the work: { on: the day, by: who recorded it, words: the owner's yes restated, checks: the checks that must pass, fixed: each file that may not change with the version agreed } |  |
 
 **Link relations** — only the direction written is stored; the inverse is derived when read.
 
@@ -2053,12 +2054,6 @@ naima contract export-drops
 naima contract approve worker/export
 naima contract approve worker/export test/limits.ts --words "Yes, 1.9 is fine for this screen"
 ```
-
-**Fields**
-
-| Field | Kind | Applies to | Meaning | Values |
-|---|---|---|---|---|
-| `contract` | object | every type | what the owner agreed must hold for the item to be done, written by naima contract agree before the work: { on: the day, by: who recorded it, words: the owner's yes restated, checks: the checks that must pass, fixed: each file that may not change with the version agreed } |  |
 
 **Checks**, run by `naima check`
 

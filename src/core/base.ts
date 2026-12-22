@@ -52,6 +52,7 @@ import {
 } from "./people.ts"
 import { waitingLine, waitingOn } from "./waiting.ts"
 import { LEVEL, messagesCommand, messagesType } from "./messages.ts"
+import { AGREED_FIELD } from "./acceptance.ts"
 import { READY_FIELD } from "./ready.ts"
 import type { Command, Context, Contribution, FieldDef, Item, ItemFacts, Plugin, Rendered, SummarySection, TypeDef, View, Write, WriteHook } from "./types.ts"
 
@@ -1085,6 +1086,7 @@ export const corePlugin: Plugin = {
     WAITS_ON,
     LEVEL,
     READY_FIELD,
+    AGREED_FIELD,
   ],
   relations: [
     { name: "relates-to", inverse: "relates-to", says: "is related to" },

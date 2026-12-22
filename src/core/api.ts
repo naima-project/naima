@@ -134,7 +134,7 @@ export { adapter, ADAPTERS, type AgentAdapter } from "./adapters/index.ts"
 export {
   acceptance,
   AGREED,
-  AGREED_FIELD,
+  agreedAt,
   type AgreedCheck,
   agreedFor,
   type Agreement,
@@ -144,6 +144,7 @@ export {
   type Change,
   changesOf,
   fingerprint,
+  rulesIn,
   RUN_PREFIX,
   staleBy,
   STATE_SAYS,
