@@ -1,1 +1,0 @@
-import{Mi as e,yr as t}from"./core-xgfE-mZw.js";import{Dt as n,Et as r,m as i,v as a}from"./runtime-CTrJbN8Z.js";function o(o,s){n(s,!1);let c=e();i(()=>t(c)),a(),r()}export{o as default};

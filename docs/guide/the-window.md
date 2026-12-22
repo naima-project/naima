@@ -98,18 +98,18 @@ the forwarded port to your network. When you are done, press Ctrl-C in both term
 ## What the window shows
 
 The window opens on the rail, a thin band at the top with the newest stretch of the project's metro map and what is still ahead. Under it are the screens: Home,
-Bugs, Features, Tests, Properties, History, Metrics and Models. Find (`/`) opens every other view. The strip with the project and the moment stays in view while a
+Waiting,
+Bugs, Features, Tests, Properties, History, Metrics and Models. Find (`/`) opens every other view. On the screens with a list only the list scrolls, and what stands above it stays in view. In a window too low for that the whole
 screen scrolls.
 
 The top of the window is one row: the name naima (a click goes Home), the project and where its data stands, the tabs of the screens, then Back, Forward and
 the theme. On a narrow window the tabs move to a row of their own, which scrolls sideways. Each screen starts with one more row: its title with a short line
 on what it is for, the day at the end, and the rest of the explanation behind an (i).
 
-### Switching project
+### One window for each project
 
-Click the project's name at the top to see the projects you opened recently, newest first, and pick one. The same window then shows that project. The list is
-`projects.json` in your standard config folder: `~/Library/Application Support/Naima` on macOS, `%APPDATA%\Naima` on Windows, and `$XDG_CONFIG_HOME/naima` (or
-`~/.config/naima`) on Linux. A project whose folder is gone is dropped.
+A Naima works only on its own project, so the name at the top opens nothing. To see another project, run `naima ui` in its folder: it opens in a window of its
+own.
 
 ### The rail
 
@@ -135,7 +135,7 @@ The window the timeline shows is also the time filter. Zoom in or move it, and t
 
 ### Search and filter
 
-History, Bugs, Features, Tests, Properties, Metrics and Models have the same bar over their entries. The search narrows them as you type. The Filter button, or the key `f`,
+Waiting, Bugs, Features, Tests, Properties, History, Metrics and Models have the same bar over their entries. The search narrows them as you type. The Filter button, or the key `f`,
 opens a menu of what the screen can be filtered by, such as status, goal, agent or date. Type in the menu to find a value directly, for example the name of a goal.
 Each value says how many entries have it. Dates are picked as a period (today, the last 7, 30 or 90 days) or on a small calendar, where the first press starts the
 span and the second ends it.
@@ -143,7 +143,7 @@ span and the second ends it.
 Each choice shows as a chip beside the button. Click the chip to change it or its cross to take it off, and Clear takes everything off. The end of the bar says how
 many entries are shown of how many. Bugs and Features also have their order there, and History saves what it shows as a CSV file.
 
-The tables of Waiting, Workers, Triage and the other pages have a search and an Adjust button, which holds their grouping, sort, columns and filters.
+The tables of Workers, Triage and the other pages have a search and an Adjust button, which holds their grouping, sort, columns and filters.
 
 The window remembers the choice of a screen, and for most screens the address carries it too, as in `#bugs?q=slow&cat=now`, so a link opens the screen filtered the
 same way. An agent sets the same choice through the `naima-ui` server.
@@ -154,8 +154,9 @@ Bugs and Features open on one sentence, such as how many bugs are to fix now, an
 as built and waiting to land, as a fixed bug is. Features lists every feature, open, shipped or withdrawn, under the name of its release, with No release for those on no
 release gate, and Open, Asked and Built each list the features they count.
 
-A row opens its item in a drawer on the right: what it is and where it stands, its release, priority and dates, why it waits, what it is about, its links and its
-history, with "Open its page" at the top. Every item has the address `#item/<type>/<slug>`. A release or goal named in a row opens the Plan with What's left on that goal
+A click on a row of Waiting, Bugs, Features, Tests or Properties unfolds the item under it, and its arrow turns: what it is about, its history, its release and
+dates, and what you can do with it. A second click or Escape folds it. "Open page" shows the item alone, and Back returns to the list where you left it.
+Elsewhere a row opens its item in a drawer on the right, with "Open its page" at the top. Every item has the address `#item/<type>/<slug>`. A release or goal named in a row opens the Plan with What's left on that goal
 unfolded. A worker holding an item opens Workers. An item named by its reference in a note, such as `bugs/<slug>`, opens in the drawer.
 
 ### Bringing anything to the chat
@@ -200,10 +201,16 @@ kept for the project in this browser.
 **The timeline.** One line covers the next three months from today, with a mark for each goal or release at its expected day, or at its due day when it has no
 forecast. The main goal is filled in and a late one is red. A click on a mark opens the goal. "2 later" at the end of the line opens the goals that fall after it.
 
-**What waits for you.** The first three things that need you: decisions first, then checks only you can make, then newly filed items to triage. A click on a row
-opens it, and its button does what it asks. "All 43" unfolds the whole list in place, and "Fewer" folds it.
+**What waits for you.** The top of the Waiting tab's list, as many rows as fit; the box scrolls to the rest. A click on a row goes to the Waiting tab with that
+entry open, and the box's heading goes to the whole list.
 
-**Triage.** The newly filed items wait here one at a time, oldest first, under Now. The first one takes one decision: the key a accepts it into the goal or release shown
+### Waiting
+
+Waiting lists everything that needs you, in order of priority: what to decide, what to look at (an approval, a test only you can make, an agent gone quiet), then the newly filed items to triage. In each part the longest waiting comes first. At the top are how many entries wait, how many items they hold up and how
+long the oldest has waited. A row unfolds with why it waits and "Bring it to the chat", which hands it to your agent. A question also has Decide, which opens it
+with the choices written on its page. An item to triage unfolds with its decision: Accept, Decline, Merge or Snooze.
+
+**Triage.** Triage, which Find opens, shows the newly filed items one at a time, oldest first. The first one takes one decision: the key a accepts it into the goal or release shown
 (with the priority next), d declines it with a reason, m merges it into another item and s snoozes it until a day, a week away unless you pick another. Decline, merge and
 snooze open a small form under the row, which Enter sends and Escape gives up. Each decision is a change of the tracker made in your name: accepting is `naima triage set <item>
 gate=<gate> priority=next`, declining and merging close the item as won't fix (a merge names the item it went into), and snoozing sets `snoozedUntil`, the day the item is in
@@ -239,8 +246,8 @@ button shows every item left.
 
 ### The calm pages
 
-The top bar is one row. The project stands at its start as a tile with its initial and its name; a dot on the tile says its data is live, and a chip after the name appears only on another line or branch or on a past day. Its menu lists the other recent projects. The pages are one segmented control in the middle, centred on the window, with the page shown raised; below 840 px it scrolls sideways. At the end are Find (⌘K or Ctrl K), Back, Forward and the theme. Home, Bugs, Features, Tests, Properties, History, Metrics and Models have a fixed tab each, on every page. They open from the stage's index on Home too, and keep their own
-addresses (`#bugs`, `#failed_tests`, `#metrics`, `#diary`). An agent shows one by name, for example `show` with the screen `metrics`. Every screen speaks for itself with scarce text: no
+The top bar is one row. The project stands at its start as a tile with its initial and its name; a dot on the tile says its data is live, and a chip after the name appears only on another line or branch or on a past day. It opens nothing. The pages are one segmented control in the middle, centred on the window, with the page shown raised; below 840 px it scrolls sideways. At the end are Find (⌘K or Ctrl K), Back, Forward and the theme. The theme is light until you choose dark or the system's own. Home, Waiting, Bugs, Features, Tests, Properties, History, Metrics and Models have a fixed tab each, on every page. A press on the tab of the page shown goes back to its start. The pages keep their own
+addresses (`#waiting`, `#bugs`, `#failed_tests`, `#metrics`, `#diary`). An agent shows one by name, for example `show` with the screen `metrics`. Every screen speaks for itself with scarce text: no
 heading is a question, a heading is a short noun, help sits behind an (i), and outside what the project holds (titles, counts, verdicts, dates) a screen at rest
 shows at most 25 words. Bugs and Tests open with their key numbers; History opens with its switch of what to show. Only what waits for you is orange. The list under them is the same list as everywhere else.
 
@@ -299,10 +306,10 @@ since the day at the top of the column, its history in a frame with its highest 
 it. One that has a better way to go is better, worse or steady. The others, such as the lines of code, get no verdict. A group of more than twelve metrics starts folded and still
 shows those that miss their target. The search keeps the lines that have the words typed.
 
-A click on a line opens the metric's own page, with one large chart in the metric's own unit and a faint band where its bound is not met. Clicking a point selects its commit, so the
+A click on a line unfolds the metric under it, with one large chart in the metric's own unit and a faint band where its bound is not met. Clicking a point selects its commit, so the
 whole window shows that moment, and opens the record of the run that measured it under the chart: the value, whether it kept its bound, when it was recorded and how it was taken.
-"How it is measured" says what the metric means, how it is taken, its bound and its further reading. The range picks every commit or the last 500 or 100. All metrics goes back to
-the table.
+"How it is measured" says what the metric means, how it is taken, its bound and its further reading. The range picks every commit or the last 500 or 100. A second click on
+the line folds it.
 
 The screen names a metric by its `"label"`, or else by its declared name written as words.
 

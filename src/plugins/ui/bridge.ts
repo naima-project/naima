@@ -121,7 +121,7 @@ import { PoolDown, type ViewPool } from "./view-pool.ts"
 import { type AgentRequest, askAgent, awaitAnswer, listenShows, openUis, type Place, requestId, taken, type UiRequest, writeAnswer } from "./show.ts"
 import { commandJson, type JsonOf, metroData, VIEW_OF_COMMAND } from "./metro.ts"
 import { construction } from "./construction.ts"
-import { findStudies, savedPaths, type Study } from "./studies.ts"
+import { findStudies, modelFiles, savedPaths, type Study } from "./studies.ts"
 import { studyFormulas } from "./study-formulas.ts"
 import { PICTURE_BOUND, pictureOf, pictureSpaceFile, studyCard } from "./study-cards.ts"
 import { findTours } from "./tours.ts"
@@ -467,12 +467,20 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
   const known = opts.known ?? (() => knownProjects())
   /** A study of the project by its id, whole and openable, for the workbench's commands. */
   // The studies as last read. Finding them lists every file of the project (about a second on a large one, holding the serving
-  // thread), so what the Models tab asks together shares one reading: the lists for a second, the cards' pictures for longer,
-  // since a picture is of the model's text, read anew.
+  // thread), so what the Models tab asks together shares one reading: the lists for a second, the cards' pictures as long as
+  // the list holds their study, since a picture is of the model's text, read anew.
+  // The model files as last listed. One study is read anew from the files at every ask, on this list: it opens in a tenth of
+  // the time, and a study the list does not have yet makes it be listed again.
+  let modelList: string[] | null = null
+  const listModels = (): string[] => (modelList = modelFiles(ctx.root, ctx.program))
+  const studyNamed = (id: string | null): Study | undefined => {
+    const among = (files: string[]) => findStudies(ctx.root, ctx.program, ctx.trackerRoot, files).find((s) => s.id === id)
+    return (modelList ? among(modelList) : undefined) ?? among(listModels())
+  }
   let foundStudies: { at: number; all: Study[] } | null = null
   const studiesWithin = (ms: number): Study[] => {
     if (!foundStudies || performance.now() - foundStudies.at >= ms) {
-      const all = findStudies(ctx.root, ctx.program, ctx.trackerRoot)
+      const all = findStudies(ctx.root, ctx.program, ctx.trackerRoot, listModels())
       foundStudies = { at: performance.now(), all }
     }
     return foundStudies.all
@@ -510,7 +518,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     return done
   }
   const studyOf = (id: Json | undefined): Study => {
-    const study = findStudies(ctx.root, ctx.program, ctx.trackerRoot).find((s) => s.id === text(id))
+    const study = studyNamed(text(id))
     if (!study) throw new Error(`no study ${String(id)}`)
     return study
   }
@@ -632,7 +640,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     },
     "study-picture": async (args) => {
       const id = text(args["id"])
-      const study = studiesWithin(SHARE_MS).find((s) => s.id === id)
+      const study = foundStudies?.all.find((s) => s.id === id) ?? studyNamed(id)
       if (!study) throw new Error(`no study ${String(args["id"])}`)
       const system = spaceSystem(ctx.root, study)
       if (!system || !existsSync(join(ctx.root, system))) return json({ why: "system", says: `the model ${study.title} has no system to explore` })
@@ -650,7 +658,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     },
     study: (args) => {
       const id = text(args["id"])
-      const study = findStudies(ctx.root, ctx.program, ctx.trackerRoot).find((s) => s.id === id)
+      const study = studyNamed(id)
       if (!study) throw new Error(`no study ${String(args["id"])}`)
       const stamp = framesStamp(join(ctx.root, dirname(study.file)), [study.observer, study.view])
       if (study.kind !== "declared" || (study.stepper === null && study.problems.length === 0)) {

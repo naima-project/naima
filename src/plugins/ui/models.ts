@@ -6,8 +6,8 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, relative, resolve } from "node:path"
-import { gitPath, projectFiles } from "../../core/api.ts"
-import { applyWords, blockValues, isWhole, stateNotesOf, type Study, studyId, wordsOnly } from "./studies.ts"
+import { gitPath } from "../../core/api.ts"
+import { applyWords, blockValues, isWhole, modelFiles, stateNotesOf, type Study, studyId, wordsOnly } from "./studies.ts"
 export { isWhole }
 
 const read = (p: string): string | null => {
@@ -191,8 +191,13 @@ const saysIn = (file: string, text: string) => text.split(/\r?\n/).flatMap((l, i
  * The default studies of the project at `root`: its naima-codegen projects and its other whole specifications, those a
  * declared study already covers left out (its model, its system, or a codegen project holding its declaring file).
  */
-export function defaultStudies(root: string, program: string | undefined, declared: readonly Study[], tracker?: string): Study[] {
-  const files = projectFiles(root, program)
+export function defaultStudies(
+  root: string,
+  program: string | undefined,
+  declared: readonly Study[],
+  tracker?: string,
+  files: readonly string[] = modelFiles(root, program),
+): Study[] {
   const items = propertyItems(tracker)
   const covered = new Set<string>()
   const declaredDirs = new Set<string>()

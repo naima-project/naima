@@ -1,0 +1,1 @@
+import{Ni as e,br as t}from"./core-CPhjdwe_.js";import{Tt as n,f as r,g as i,wt as a}from"./runtime-C9oeNc-u.js";function o(o,s){n(s,!1);let c=e();r(()=>t(c)),i(),a()}export{o as default};

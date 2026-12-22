@@ -1,0 +1,1 @@
+import"./runtime-C9oeNc-u.js";import e from"./Models-D_VD2Goo.js";function t(t){e(t,{which:`uiModels`})}export{t as default};

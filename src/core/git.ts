@@ -479,12 +479,16 @@ export function toplevel(dir: string): string | null {
  * hidden directories, node_modules, dist and build. Never a file under
  * `program`: the Naima a project runs is not the project's, even when it is
  * committed. What a plugin scans by default, so that nothing has to be listed
- * for it to be covered.
+ * for it to be covered. `only` keeps the files of these extensions or names, such as ".mcrl2" or "codegen.toml", without
+ * regard to case: git is asked for them alone, so that the other files of a large project are never looked at.
  */
-export function projectFiles(root: string, program?: string): string[] {
+export function projectFiles(root: string, program?: string, only: readonly string[] = []): string[] {
   const skip = program ? gitPath(relative(root, program)) + "/" : null
-  const mine = (f: string): boolean => !skip || !f.startsWith(skip)
-  const listed = isGitRepo(root) ? gitOrNull(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard") : null
+  const ends = only.map((o) => o.toLowerCase())
+  const mine = (f: string): boolean => (!skip || !f.startsWith(skip)) && (!ends.length || ends.some((e) => f.toLowerCase().endsWith(e)))
+  const listed = isGitRepo(root)
+    ? gitOrNull(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", ...(only.length ? ["--", ...only.map((o) => `:(icase)*${o}`)] : []))
+    : null
   if (listed !== null) return [...new Set(listed.split("\0").filter((f) => f && mine(f) && isRegularFile(join(root, f))))].sort()
   return walkFiles(root, { skipHidden: true })
     .map((path) => gitPath(relative(root, path)))
