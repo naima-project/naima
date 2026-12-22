@@ -962,7 +962,7 @@ Moves allowed: `acknowledged` → ; a status not named moves to any.
 | `origin` | object | every type | where the item comes from, written once by naima new and never changed but for who asked: { askedBy: owner, coordinator, worker, agent, person or unknown; person: the name of who asked, always for person and, for owner, which of the project's owners (the one --asked-by owner:<name> names, else the person at the keyboard); filedBy: { name, role }; session: the session it was filed in; on: the instant; branch; from: the id of the item it was derived from }, with inferred: true and commit when naima origin --backfill read it from git, and corrected: [{ was, by, on }] for each time naima origin --set changed who asked |  |
 | `waitsOn` | string | every type | the person the item waits on, by name, when it waits on one person in particular (naima set <item> waitsOn=<name>): naima hello and the UI's waiting views show the person at the keyboard what waits on them and what waits on nobody in particular, never what waits on someone else |  |
 | `level` | enum | any type tagged `messages` | how much a message weighs: info and warning are said once, urgent is shown once an hour until acknowledged | `info` worth knowing; `warning` worth acting on; `urgent` the owner should know now: shown once an hour until acknowledged |
-| `ready` | object | every type | the owner's approval of the work, as the close of a meeting records it: { on: the day, start: true when the owner said to start it now, meeting, decisions: the ids of the discussions it carries, consent: the owner's yes restated, by: the person who started it with naima start }; an open item with one is on the ready queue |  |
+| `ready` | object | every type | the owner's approval of the work, as the close of a meeting records it: { on: the day, rank: its place when the owner ordered the queue, start: true when the owner said to start it now, meeting, decisions: the ids of the discussions it carries, consent: the owner's yes restated, by: the person who started it with naima start }; an open item with one is on the ready queue |  |
 
 **Link relations** — only the direction written is stored; the inverse is derived when read.
 
@@ -1991,6 +1991,7 @@ naima event 2026-10-05 "The plan was entered" --kind diary --about features/the-
 | `lines` | Lines | the open development lines: each one's gate, branch, tip, how far it is ahead of and behind the trunk, its latest update and the items fixed on it; its data is `naima line list --json` |
 | `ready` | Ready queue | the approved work no branch holds yet, in the order it starts, and the worker places free; the list naima queue --ready prints |
 | `worker-diff` | Worker's diff | a branch's files changed since it left the branch it lands on, with lines added and removed, and its last commit; with patch=1 the patch, of one file with file=<path> |
+| `worker-cost` | Worker cost | per worker and per goal, the time spent since the claim against the effort estimated for its items, and what Naima does not record (tokens spent, a planned share) |
 
 **Shipped rules**, active in every project that loads the plugin, listed by `naima rules`
 
@@ -2237,6 +2238,7 @@ Open items on a gate, split by whose hands the proof needs; at its foot, the sum
 ```sh
 naima queue [gate] [--human | --json] [--role <role>]
 naima queue [gate] --ready
+naima queue --ready --order <item>...
 ```
 
 | Option | Default | What it does |
@@ -2244,6 +2246,7 @@ naima queue [gate] --ready
 | `--human` |  | also list the items that need a person or a build, with why |
 | `--json` |  | print the queue as JSON: the gate's open items, how many have no code yet, how many owe only proof, and how many each kind of hands proves; with no gate named, every gate's together, then each gate's under gates |
 | `--ready` |  | list the ready queue instead: the open items the owner approved at the close of a meeting, in the order they start — what the owner said to start now first, then by priority; with no gate named, a chat working on a development line (naima line use) sees its gate's |
+| `--order` |  | with --ready: put the ready items named, in the order named, ahead of the rest of the queue, and drop the hand-given place of every ready item not named; the items are the positional arguments |
 | `--role` |  | list one role's open items, most urgent first — on the gate, when one is named, else every open item: a role any loaded plugin contributes |
 
 Examples:
@@ -2254,6 +2257,7 @@ naima queue first-public --human
 naima queue --role tester
 naima queue first-public --role implementer
 naima queue --ready
+naima queue --ready --order export-drops parse-dates
 ```
 
 ### naima start
