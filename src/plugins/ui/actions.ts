@@ -31,6 +31,23 @@ export const ACTIONS: readonly { name: string; words: string[]; says: string; bu
     says: "set how urgent an item is: args are the item and the priority, now, next, later or parked (naima set <item> priority=<priority>)",
   },
   {
+    name: "triage-accept",
+    words: ["triage", "set"],
+    says:
+      "accept a newly filed item from the triage queue: put it on one goal or release with a priority, which marks it triaged: args are the item, the gate and the priority (naima triage set <item> gate=<gate> priority=<priority>)",
+  },
+  {
+    name: "triage-snooze",
+    words: ["set"],
+    says: "snooze a newly filed item until a day, when it is in the triage queue again: args are the item and the day, YYYY-MM-DD (naima set <item> snoozedUntil=<day>)",
+  },
+  {
+    name: "triage-merge",
+    words: ["close"],
+    says:
+      "merge a newly filed item into another: close it as won't fix, saying which item it is merged into: args are the item and the item it is merged into (naima close <item> --wont-fix --reason \"merged into <item>\")",
+  },
+  {
     name: "test-result",
     words: ["set"],
     says: "record the result of a test a person performed: args are the test and passed or failed (naima set <test> status=<result>)",
@@ -136,6 +153,19 @@ export function actionArgv(name: string, args: unknown): string[] | string {
     return one(2, "the item and the priority") ??
       (PRIORITIES.includes(args[1] as string) ? ["set", args[0] as string, `priority=${args[1]}`] : `set-priority takes one of ${PRIORITIES.join(", ")}`)
   }
+  if (action.name === "triage-accept") {
+    return args.length === 3 && plain && (args as string[]).every((a) => a.trim()) && /^[\w.-]+$/.test(args[1] as string) && PRIORITIES.includes(args[2] as string)
+      ? ["triage", "set", args[0] as string, `gate=${args[1]}`, `priority=${args[2]}`, "snoozedUntil="]
+      : `triage-accept takes the item, a gate's name and one of ${PRIORITIES.join(", ")}`
+  }
+  if (action.name === "triage-snooze") {
+    return one(2, "the item and the day") ??
+      (/^\d{4}-\d{2}-\d{2}$/.test(args[1] as string) ? ["set", args[0] as string, `snoozedUntil=${args[1]}`] : "triage-snooze takes a day, YYYY-MM-DD")
+  }
+  if (action.name === "triage-merge") {
+    return one(2, "the item and the item it is merged into") ??
+      (args[0] !== args[1] ? ["close", args[0] as string, "--wont-fix", "--reason", `merged into ${args[1]}`] : "an item cannot be merged into itself")
+  }
   if (action.name === "test-result") {
     return one(2, "the test and its result") ??
       (RESULTS.includes(args[1] as string) ? ["set", args[0] as string, `status=${args[1]}`] : `test-result takes one of ${RESULTS.join(", ")}`)
@@ -210,6 +240,9 @@ export const TRUNK_ACTIONS: ReadonlySet<string> = new Set([
   "test-result",
   "confirm",
   "wont-fix",
+  "triage-accept",
+  "triage-snooze",
+  "triage-merge",
   "plan-propose",
   "plan-approve",
   "meeting-take",
@@ -222,4 +255,4 @@ export const TRUNK_ACTIONS: ReadonlySet<string> = new Set([
 ])
 
 /** The commands among them whose first argument is an item, and whose files are the ones the change writes. */
-export const ITEM_ACTIONS: ReadonlySet<string> = new Set(["decide", "note", "start", "set", "confirm", "close"])
+export const ITEM_ACTIONS: ReadonlySet<string> = new Set(["decide", "note", "start", "set", "confirm", "close", "triage"])
