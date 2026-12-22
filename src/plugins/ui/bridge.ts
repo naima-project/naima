@@ -24,6 +24,10 @@
 //                                  and the files a person may edit in the tab (`files`), the model first
 //   study-cards                    what each study's card in the Models tab shows, from the cache alone (study-cards.ts):
 //                                  its picture file, its main property's verdict, its space's size and a sketch of its first states
+//   study-picture {id, space?}     that sketch for a study with none kept: its first states explored now (naima model-explore,
+//                                  a few seconds at most) and kept by the model's text; answers { sketch } (with `space`, the
+//                                  small space it draws too), or { why: "tools" | "system" | "slow" | "failed", says } when
+//                                  there is nothing to draw
 //   study-file {id, file}          the text of one of those files
 //   study-formulas {id}            the study's properties (study-formulas.ts): each formula's text, its sentence (the
 //                                  property item's says, else the file's opening comment) and glosses, and the
@@ -81,7 +85,7 @@
 //
 // Every command reads the files when it is called, so the UI is live.
 
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { Buffer } from "node:buffer"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import {
@@ -106,7 +110,7 @@ import {
   trunkOverlayStamp,
   trunkSide,
 } from "../../core/api.ts"
-import { actionArgv, actionCommand, actionOf, ACTIONS, ITEM_ACTIONS, naimaEntry, runCommand, selfEntry, TRUNK_ACTIONS } from "./actions.ts"
+import { actionArgv, actionCommand, actionOf, ACTIONS, childCommand, ITEM_ACTIONS, naimaEntry, runCommand, selfEntry, TRUNK_ACTIONS } from "./actions.ts"
 import { showCall } from "./agent-endpoint.ts"
 import { AtCache, commitOf } from "./at.ts"
 import { knownAt, recentProjects } from "./switch.ts"
@@ -119,7 +123,7 @@ import { commandJson, type JsonOf, metroData, VIEW_OF_COMMAND } from "./metro.ts
 import { construction } from "./construction.ts"
 import { findStudies, savedPaths, type Study } from "./studies.ts"
 import { studyFormulas } from "./study-formulas.ts"
-import { studyCard } from "./study-cards.ts"
+import { PICTURE_BOUND, pictureOf, pictureSpaceFile, studyCard } from "./study-cards.ts"
 import { findTours } from "./tours.ts"
 import { visit as visitNow } from "./last-visit.ts"
 import { bring as bringToChat, broughtOf, stand as chatStand, withdraw as withdrawChat } from "./chat-channel.ts"
@@ -206,6 +210,12 @@ export const SHARE_MS = 10_000
 
 /** How long the items one live view read are given to the next live view as they are, instead of being read again. */
 export const REPO_FRESH_MS = 1000
+
+/** The longest a model's first states may take to explore for its card's picture, in seconds. */
+const PICTURE_SECONDS = 6
+
+/** How many models are explored at once for their pictures: the cards of a screen, without taking the whole machine. */
+const PICTURES_AT_ONCE = 4
 
 /** Naima's bridge commands on the project `ctx` is about. */
 export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
@@ -456,6 +466,49 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
   }
   const known = opts.known ?? (() => knownProjects())
   /** A study of the project by its id, whole and openable, for the workbench's commands. */
+  // The studies as last read. Finding them lists every file of the project (about a second on a large one, holding the serving
+  // thread), so what the Models tab asks together shares one reading: the lists for a second, the cards' pictures for longer,
+  // since a picture is of the model's text, read anew.
+  let foundStudies: { at: number; all: Study[] } | null = null
+  const studiesWithin = (ms: number): Study[] => {
+    if (!foundStudies || performance.now() - foundStudies.at >= ms) {
+      const all = findStudies(ctx.root, ctx.program, ctx.trackerRoot)
+      foundStudies = { at: performance.now(), all }
+    }
+    return foundStudies.all
+  }
+  // The pictures being drawn, one drawing for every card that asks for the same model, a few at a time, the rest in turn.
+  const drawing = new Map<string, Promise<string | null>>()
+  const turns: (() => void)[] = []
+  let drawingNow = 0
+  /** Explores a system's first states into `out`: null when it did, else what stopped it. */
+  const drawPicture = (system: string, out: string): Promise<string | null> => {
+    const under = drawing.get(out)
+    if (under) return under
+    const done = (async () => {
+      if (drawingNow >= PICTURES_AT_ONCE) await new Promise<void>((go) => turns.push(go))
+      else drawingNow++
+      // A program of its own, as study-explore's: the served UI is not granted mCRL2's tools, model-explore is.
+      const part = `${out}.${process.pid}`
+      try {
+        const words = ["model-explore", system, "--out", part, "--max", String(PICTURE_BOUND), "--within", String(PICTURE_SECONDS)]
+        const r = await childCommand(actionCommand(opts.entry ?? selfEntry(), ctx.trackerRoot, words), ctx.root)
+        // What stopped it is in the file it wrote; with no file, on its error output.
+        const said = existsSync(part) ? (JSON.parse(readFileSync(part, "utf8")) as { failed?: string }).failed : undefined
+        if (r.code !== 0 || said !== undefined) return said ?? (r.err.trim() || `naima model-explore exited with ${r.code}`)
+        renameSync(part, out)
+        return null
+      } finally {
+        rmSync(part, { force: true })
+        drawing.delete(out)
+        const next = turns.shift()
+        if (next) next()
+        else drawingNow--
+      }
+    })()
+    drawing.set(out, done)
+    return done
+  }
   const studyOf = (id: Json | undefined): Study => {
     const study = findStudies(ctx.root, ctx.program, ctx.trackerRoot).find((s) => s.id === text(id))
     if (!study) throw new Error(`no study ${String(id)}`)
@@ -565,7 +618,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     },
     "ui-construction": () => json({ construction: construction(ctx.root, ctx.program) }),
     studies: (args) => {
-      const all = findStudies(ctx.root, ctx.program, ctx.trackerRoot)
+      const all = studiesWithin(REPO_FRESH_MS)
       if (text(args["source"]) !== "ui") return json({ studies: all, tours: findTours(ctx.root, all, ctx.program) })
       const tab = uiTab(ctx.root, ctx.program)
       // The app as one thing: its name and the machine that routes between its screens, which the tab opens first.
@@ -574,8 +627,26 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
     },
     // What the Models tab's cards show of each study, from the cache alone (study-cards.ts): nothing is explored or checked.
     "study-cards": () => {
-      const all = findStudies(ctx.root, ctx.program, ctx.trackerRoot)
+      const all = studiesWithin(SHARE_MS)
       return json({ cards: all.map((s) => studyCard(ctx.root, s, (rel) => opts.fileUrl(`study-${s.id}`, rel))) as unknown as Json })
+    },
+    "study-picture": async (args) => {
+      const id = text(args["id"])
+      const study = studiesWithin(SHARE_MS).find((s) => s.id === id)
+      if (!study) throw new Error(`no study ${String(args["id"])}`)
+      const system = spaceSystem(ctx.root, study)
+      if (!system || !existsSync(join(ctx.root, system))) return json({ why: "system", says: `the model ${study.title} has no system to explore` })
+      const file = pictureSpaceFile(ctx.root, system)
+      let picture = pictureOf(ctx.root, file)
+      if (!picture || (args["space"] === true && !existsSync(file))) {
+        const says = await drawPicture(system, file)
+        if (says !== null) {
+          return json({ why: /is not installed|no command model-explore/.test(says) ? "tools" : /took longer than/.test(says) ? "slow" : "failed", says })
+        }
+        picture = pictureOf(ctx.root, file)
+        if (!picture) return json({ why: "failed", says: "the exploration found no state" })
+      }
+      return json({ sketch: picture as unknown as Json, ...(args["space"] === true ? { space: JSON.parse(readFileSync(file, "utf8")) } : {}) })
     },
     study: (args) => {
       const id = text(args["id"])
@@ -631,7 +702,7 @@ export function naimaBridge(ctx: Context, opts: BridgeOptions): NaimaBridge {
       return json({ file, text: readStudyFile(ctx.root, study, file) })
     },
     "study-formulas": (args) => {
-      const study = studyOf(args["id"])
+      const study = studiesWithin(REPO_FRESH_MS).find((s) => s.id === text(args["id"])) ?? studyOf(args["id"])
       return json(studyFormulas(ctx.root, study, ctx.trackerRoot) as unknown as Json)
     },
     "study-save": (args) => {

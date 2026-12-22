@@ -11,8 +11,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { gitPath, projectFiles, stateDir } from "../../core/api.ts"
 import type { Study } from "./studies.ts"
 
-/** Naima's folder for the Models tab's derived files of the project: the explored spaces, the frames' code. */
-export function studyCache(root: string, what: "spaces" | "code" | "checks"): string {
+/** Naima's folder for the Models tab's derived files of the project: the explored spaces, the cards' pictures, the frames' code. */
+export function studyCache(root: string, what: "spaces" | "code" | "checks" | "pictures"): string {
   const dir = join(stateDir(root) ?? join(tmpdir(), "naima-study-" + createHash("sha256").update(resolve(root)).digest("hex").slice(0, 12)), "study", what)
   mkdirSync(dir, { recursive: true })
   return dir

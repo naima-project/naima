@@ -3680,13 +3680,14 @@ Explore an mCRL2 specification's state space up to a bound, from its init or fro
 **Progress**: The stage (linearise, explore) and the states found so far, into the run's progress file under naima run.
 
 ```sh
-naima model-explore <specification> --out <file.json> [--max <states>] [--from <state.json>]
+naima model-explore <specification> --out <file.json> [--max <states>] [--within <seconds>] [--from <state.json>]
 ```
 
 | Option | Default | What it does |
 |---|---|---|
 | `--out` |  | the JSON file the space is written to |
 | `--max` |  | the most states explored, breadth first from the start (20000 by default) |
+| `--within` |  | the longest the exploration may take, in seconds (no limit by default) |
 | `--from` |  | a JSON file of a state's values by parameter, as a space gives them: the exploration starts there |
 
 Examples:
