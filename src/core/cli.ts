@@ -2706,7 +2706,7 @@ function commitOptionsOnTrunk(place: Place, args: string[], io: IO): void {
  */
 /**
  * The commands whose tracker writes on the trunk Naima commits itself when the tracker shares the code's repository:
- * what files, changes or links an item, records a decision, a meeting, a goal's settings or a diary entry. Each leaves
+ * what files, changes or links an item, records a decision, a meeting, a goal's settings, what a property means or a diary entry. Each leaves
  * nothing for a hand commit, which the trunk guard would refuse as more than an addition, and an item it files can be
  * opened at once (naima open cuts its branch from the trunk's commit).
  */
@@ -2730,6 +2730,7 @@ export const TRUNK_COMMITTED: ReadonlySet<string> = new Set([
   "priority",
   "confirm",
   "epic",
+  "explain",
 ])
 
 /** Commit, with the command's trailer, the files under the data directory `prefix` whose state differs from `before`; null when done or nothing changed, else why not. */

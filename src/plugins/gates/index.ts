@@ -781,13 +781,19 @@ export const gatesWaiting: WaitingSource = {
   says:
     "the owner gate's items, each asking for a decision; on every gate, what is fixed and owes a proof by a person's hands, and what is open and run by a person's hands",
   async waiting(ctx) {
-    const rows = (await gateRows(ctx)).map((r) => r.row)
-    const owner = rows.find((g) => g.gate === "owner")
-    const entry = (i: GateItemRow, why: WaitsFor): WaitingEntry => ({ ref: i.ref, title: i.title, why, runBy: i.runBy, ...(i.proof ? { proof: i.proof } : {}) })
+    // Only what each gate waits for is asked, not its whole row (gateRows): the counts, the checks planned and the order of
+    // the goals take most of a row's time, and this list, which every page opens with, uses none of them.
+    const gates = await Promise.all(gatesOf(ctx).map(async (g) => ({ gate: g.name, ...await g.value.evaluate(ctx) })))
+    const owner = gates.find((g) => g.gate === "owner")
+    const entry = (i: Item, why: WaitsFor): WaitingEntry => {
+      const proof = proofOf(ctx, i)
+      return { ref: label(i), title: i.meta.title, why, runBy: runByOf(ctx, i), ...(proof ? { proof } : {}) }
+    }
+    const person = (i: Item) => byPerson(runByOf(ctx, i))
     return [
       ...[...(owner?.blocking ?? []), ...(owner?.owed ?? [])].map((i) => entry(i, "owner")),
-      ...rows.flatMap((g) => g.owed.filter((i) => byPerson(i.runBy)).map((i) => entry(i, "proof"))),
-      ...rows.flatMap((g) => g.blocking.filter((i) => byPerson(i.runBy)).map((i) => entry(i, "owner"))),
+      ...gates.flatMap((g) => g.owed.filter(person).map((i) => entry(i, "proof"))),
+      ...gates.flatMap((g) => g.blocking.filter(person).map((i) => entry(i, "owner"))),
     ]
   },
 }
