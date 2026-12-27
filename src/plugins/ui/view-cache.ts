@@ -16,6 +16,7 @@ import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import process from "node:process"
+import { fileURLToPath } from "node:url"
 import { type Context, stateDir, writeFileAtomic } from "../../core/api.ts"
 
 /** The variable that names the folder the views are kept in, instead of the clone's state folder. */
@@ -36,12 +37,18 @@ const hash = (s: string): string => createHash("sha256").update(s).digest("hex")
 /** One string for a stamp of any shape: its hash. */
 export const stampOf = (parts: Record<string, string>): string => hash(JSON.stringify(parts))
 
+/** The program that computes the views. */
+const PROGRAM = fileURLToPath(new URL("../../../", import.meta.url))
+
 /** The views' cache for the project at `ctx`, in `dir` when given; null when there is nowhere to keep it. */
-export function viewCache(ctx: Context, dir: string | null = process.env[VIEW_CACHE_ENV] || null): ViewCache | null {
+export function viewCache(ctx: Context, dir: string | null = process.env[VIEW_CACHE_ENV] || null, program: string = PROGRAM): ViewCache | null {
   const state = dir ?? stateDir(ctx.root)
   if (!state) return null
-  // One project's tracker can be read with more than one data folder: each has its own views.
-  const folder = dir ? join(dir, hash(`${ctx.root}\n${ctx.trackerRoot}`).slice(0, 16)) : join(state, "views", hash(ctx.trackerRoot).slice(0, 16))
+  // One project's tracker can be read with more than one data folder, and by more than one Naima (the project's own and a
+  // worktree's): each has its own views, since another version's answer can lack what this one's screens draw.
+  const folder = dir
+    ? join(dir, hash(`${ctx.root}\n${ctx.trackerRoot}\n${program}`).slice(0, 16))
+    : join(state, "views", hash(`${ctx.trackerRoot}\n${program}`).slice(0, 16))
   const file = (key: string) => join(folder, `${hash(key).slice(0, 32)}.json`)
   return {
     dir: folder,
