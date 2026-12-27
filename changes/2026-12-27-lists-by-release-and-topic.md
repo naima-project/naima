@@ -17,5 +17,7 @@ have a short name (`shortName`) and one plain line (`plainLine`), which the list
 Every screen now uses the window's whole width, and Home, History and Metrics stand in cards that wrap. A screen whose data could not be read for a moment tries
 again by itself. Two versions of Naima open on one project no longer show each other's data.
 
-The two columns reach the foot of the window. One band over them holds the counts and the releases, and every row has the same height, with a dot that shows how
-far the item is: an empty ring, half full, or full.
+The two columns fill the window to its edges. One band over them holds the counts, the statuses, the search with its filters, and the releases, whose bars fill
+from what is done. Every row has the same height, with a dot that shows how far the item is: an empty ring, half full, or full. The lists and the item beside them
+use one scale of text sizes and spaces, and text is drawn as thin as in the platform's own windows. On every screen the search and the filters stand in the first
+row, beside the title.
