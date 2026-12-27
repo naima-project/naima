@@ -13,3 +13,6 @@ of an item can also be changed at the top of the item, and Undo (Cmd or Ctrl wit
 
 Bugs and Features are divided by topic when the project lists its topics as the values of the `area` field; otherwise every list is divided by release. An item can
 have a short name (`shortName`) and one plain line (`plainLine`), which the lists show in place of its full title.
+
+Every screen now uses the window's whole width, and Home, History and Metrics stand in cards that wrap. A screen whose data could not be read for a moment tries
+again by itself. Two versions of Naima open on one project no longer show each other's data.
