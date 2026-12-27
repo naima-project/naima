@@ -49,6 +49,9 @@ that isn't on it as a note, naming the items that hold it, and changes none of t
 value fail the check, weigh the core's `values` check as `problem` ([below](#make-a-check-stricter-or-quieter)). `naima types` prints every list, with each
 value, how many items hold it, and a mark on the off-list values.
 
+The values of `area` are the project's topics. Once they are listed, Bugs and Features in `naima ui` are divided by topic, in the order of the list, and an item's
+topic is chosen from it. An item with no topic is shown last, under "No topic yet".
+
 `gate` and `epic` have fixed lists: the gates that have been contributed and the epics that have been filed. Anything else fails the check. Add a new value, with
 its meaning, in the commit that first uses it.
 
