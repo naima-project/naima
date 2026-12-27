@@ -13,7 +13,8 @@ checks:
 ---
 
 The owner and an agent can now agree what "done" means for an item before the work starts: `naima contract agree` records the checks that must pass and the files
-that may not change. `naima contract run` runs the checks and records the results, and `naima contract approve` records the owner's yes to a change. The new
+that may not change. A gate that no program can decide is agreed with its criterion, and `naima contract judge` records the judgement of an agent that did not
+do the work, or the owner's. A property is agreed together with the one that shows its case happens. `naima contract run` runs the checks and records the results, and `naima contract approve` records the owner's yes to a change. The new
 `contracts` plugin also takes files that are protected whatever the work: `fixed` ones may not change, `kept` ones may not be deleted. The contract is read from
 the trunk, never from the branch it judges.
 

@@ -202,8 +202,8 @@ A triage field that says how well the problem is understood: `measured`, `diagno
 
 ### Contract
 
-What the owner agreed must hold for an item to be done, written on the item before the work starts: the checks that must pass, and the files that may not
-change. Naima reads it from the [trunk](#trunk), so a branch can't change the contract it is judged by
+What the owner agreed must hold for an item to be done, written on the item before the work starts: the gates it must meet, each
+decided by a program, by an agent that did not do the work or by the owner, and the files that may not change. Naima reads it from the [trunk](#trunk), so a branch can't change the contract it is judged by
 ([agree what done means](agree-what-done-means.md)).
 
 ### Effort

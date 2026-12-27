@@ -15,7 +15,8 @@ worker's report has to contain and how the work of several workers is brought ba
    ([the common gates](coordinator-and-workers.md#gates-run-after-a-batch-not-after-every-commit)).
 5. **The queue after the change** (`naima queue`). It may have gone up, and that's why it is reported rather than left out.
 6. **What the owner must decide**, as one question or none. A limit you would have to raise, or a test you would have to delete, is always such a question:
-   `naima contract` lists what your branch changes of what was agreed ([agree what done means](../guide/agree-what-done-means.md)).
+   `naima contract` lists what your branch changes of what was agreed, and
+   `naima contract <item>` which gates still wait; you never judge a gate of your own work ([agree what done means](../guide/agree-what-done-means.md)).
 
 The report has no preamble, doesn't put the numbers before the work, and doesn't restate anything already committed, filed or written in a note. If something is
 worth explaining, it goes in the commit, the item or the session note, not in the chat.

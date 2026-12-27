@@ -1,22 +1,71 @@
 # Agree what done means
 
-An agent that can't meet a check is tempted to change the check. It raises a limit a little, or deletes a test that no longer fits, and the work looks finished.
-A [contract](glossary.md#contract) prevents that, because you and the agent agree what "done" means before the work starts, and Naima holds the result to what
-you agreed. The agents run the commands on this page for you, after you say yes.
+Every test can pass while the work is still not what you asked for. A new home page can be fast and tidy, and leave you unable to find the decision that waits
+for you. A [contract](glossary.md#contract) says what must be true before a piece of work counts as done. You and the agent agree it before the work starts, and
+Naima holds the result to what you agreed. The agents run the commands on this page for you, after you say yes.
+
+A contract is a list of gates. Some are decided by a program. The others are judged by an agent that did not do the work, or by you. The project's ordinary
+tests stay as they are, and passing them doesn't replace any gate.
 
 ## Agree it before the work
 
-A contract belongs to an [item](glossary.md#item). It names the checks that must pass and the files that may not change.
+A contract belongs to an [item](glossary.md#item). This one has a gate that a program decides, and a file that may not change.
 
 ```sh
 naima contract agree faster-export --check "speed=deno test test/speed.test.ts" --fixed test/limits.ts --words "Yes: under a second, and the limit stays"
 ```
 
 The test file that a check's command names is protected without asking, and so are the files it imports from the same top folder. The product's own files stay
-free to change, since they are what the check judges. When the proof is a [property](glossary.md#property) or a test that a person performs, name that item with
-`--proof` instead of a command.
+free to change, since they are what the check judges.
+
+When the proof is a [property](glossary.md#property) or a test that a person performs, name that item with `--proof` instead of a command. Naima keeps what the
+item asks, so rewriting its question later counts as a change of the contract. A property can also hold because the case it speaks of never comes up, so Naima
+asks for the item that shows the case happens, with `--reaches "<property>=<item>"`.
 
 The command runs only on the [trunk](glossary.md#trunk), and only while the item is open and not yet fixed. The contract counts once it is committed there.
+
+## Agree what someone must judge
+
+No command can tell whether you understand a page at a glance. For a gate like that, write down what must be seen, how to tell, and what the judge must point
+at.
+
+```json
+[
+  {
+    "name": "my-decision",
+    "result": "From Home I see which decision waits for me, and how to open it",
+    "criterion": "With one block for the owner and one for an agent, a reader who did not build Home names the owner's, opens it, and does not give the owner the other",
+    "evidence": "The place on Home that says it, and the screen it opens",
+    "judge": "agent",
+    "reads": ["ui/src/**"]
+  }
+]
+```
+
+```sh
+naima contract agree clear-home --gates gates.json --words "Yes: someone else must find my decision from Home"
+```
+
+`judge` is `agent` for an agent that did not do the work, or `owner` when only you can say. `reads` names the files the result depends on.
+
+When the work is ready, another agent asks what to look at and then records what it found.
+
+```sh
+naima contract judge clear-home my-decision --on worker/home
+naima contract judge clear-home my-decision --on worker/home --pass --by "second reader" --why "Found the decision and opened it" --evidence "Home, first card"
+```
+
+The judgement is written on the trunk, and it speaks for the files as they were at that moment. When one of them changes, the gate waits for a new judgement. A
+refusal stays until the files change, and another judge's pass doesn't cancel it. If you disagree with a judge, your own word settles it, with `--owner`.
+
+Whatever the tests say, this is what the gate gives:
+
+| Judgement                       | The contract is     |
+| ------------------------------- | ------------------- |
+| none yet                        | not shown yet       |
+| given by the author of the work | not shown yet       |
+| refused                         | broken              |
+| passed by another agent         | kept, for this gate |
 
 ## Protect files whatever the work
 
@@ -26,8 +75,8 @@ Some files matter for every piece of work, such as the ones that hold your limit
 "contracts": { "options": { "fixed": ["test/limits.ts"], "kept": ["test/**/*.test.ts"] } }
 ```
 
-A `fixed` file may not change without your yes. A `kept` file may change, but it may not be deleted. Moving it to another protected place with the same content is
-fine, and so is adding new ones.
+A `fixed` file may not change without your yes. A `kept` file may change, but it may not be deleted. Moving it to another protected place with the same content
+is fine, and so is adding new ones.
 
 ## Run the checks
 
@@ -41,6 +90,9 @@ missing. A result stops counting when a file it depends on changes, so the check
 say which part with `--reads` when you agree it, and other edits will leave its result standing.
 
 A test that the agent marks as passed by hand doesn't count for a check that has a command.
+
+Landing and acceptance are two things. A branch can land while a gate is still waiting, as long as its item stays open. The item is accepted when every gate is
+met.
 
 ## Say yes to a change
 
@@ -56,11 +108,15 @@ Your yes covers each file exactly as it is at that moment. If the agent edits th
 
 ## Report first, then refuse
 
-At the start Naima only reports. `naima land`, `naima close`, `naima gates`, `naima show` and `naima check` all say what breaks a contract, and nothing is stopped.
-When you trust what it reports, set `"mode": "enforce"` in the same options. From then on `naima land` refuses the branch, `naima close` refuses the item even
-with `--force`, and a [gate](glossary.md#gate) counts the item as unfinished.
+At the start Naima only reports. `naima land`, `naima close`, `naima gates`, `naima show` and `naima check` all say what breaks a contract, and nothing is
+stopped. When you trust what it reports, set `"mode": "enforce"` in the same options. From then on `naima land` refuses the branch, `naima close` refuses the
+item even with `--force`, and a [gate](glossary.md#gate) counts the item as unfinished.
 
 ## What it can't do
+
+Naima refuses a judgement by a name that worked on the item, and one written on the branch that is judged. It can't prove that two agents are independent: it
+knows the name each one gives, and records the session it ran in. In the same way, `--words` and `--owner` record that you said yes, and don't prove that it was
+you.
 
 A contract keeps an agent that works in good faith from loosening a check without asking you. It can't stop one that means harm. Agents run as your user on your
 machine, so such an agent could write your yes for you, edit Naima itself or commit without it. All of that stays visible in the project's history, as long as

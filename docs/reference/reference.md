@@ -2031,7 +2031,8 @@ What done means for an item, agreed with the owner before the work: the checks t
 
 ```sh
 naima contract [<item>]
-naima contract agree <item> (--check "<name>=<command>" | --proof <item>)... [--fixed <file>]... [--reads <file>]... --words "<the owner's yes, restated>"
+naima contract agree <item> (--check "<name>=<command>" | --proof <item> [--reaches "<proof>=<item>"] | --gates <file>)... [--fixed <file>]... [--reads <file>]... --words "<the owner's yes, restated>"
+naima contract judge <item> <gate> [--on <branch>] [--pass | --fail] [--by <name> | --owner] [--why "<reason>"] [--evidence "<what shows it>"]...
 naima contract run <item> [--only <name>]...
 naima contract approve <branch> [<file>...] [--words "<the owner's yes, restated>"]
 ```
@@ -2039,7 +2040,16 @@ naima contract approve <branch> [<file>...] [--words "<the owner's yes, restated
 | Option | Default | What it does |
 |---|---|---|
 | `--check` |  | agree: a check by its name and the command that passes by exiting with 0; the test files the command names, and what they import from their own top folder, may not change either; repeat for several |
-| `--proof` |  | agree: an item that proves the work instead of a command, a property or a test a person performs; repeat for several |
+| `--proof` |  | agree: an item that proves the work instead of a command, a property or a test a person performs; what it asks is kept, so that rewriting it is a change of the contract; repeat for several |
+| `--reaches` |  | agree: "<property>=<item>", the item that shows the case a property speaks of happens, since a property about a case that never comes holds for nothing; or "<property>=none: <why>" |
+| `--gates` |  | agree: a JSON file, or - for standard input, with the gates no command decides: a list of { name, result, criterion, evidence, judge, reads }, where judge is "agent", one that did not do the work, or "owner" |
+| `--on` |  | judge: the branch whose result is judged; the trunk when absent |
+| `--pass` |  | judge: the result meets the criterion; without --pass or --fail, prints what the judge must look at |
+| `--fail` |  | judge: it does not; another judge's pass on the same files does not cancel it |
+| `--by` |  | judge: the name of the agent that judged, never one that worked on the item |
+| `--owner` |  | judge: the judgement is the owner's own, which settles the gate whatever a judge said before |
+| `--why` |  | judge: the reason, in one line |
+| `--evidence` |  | judge: what shows it, such as a screenshot's name, a place on a screen or a file and line; repeat for several |
 | `--fixed` |  | agree: a file, or a pattern, that may not change without the owner's yes, such as the one that holds the limits; repeat for several |
 | `--reads` |  | agree: the files the commands' results depend on, as paths or patterns, so that a change elsewhere leaves a result current; every file outside the tracker when absent |
 | `--only` |  | run: only the check of this name; repeat for several |
@@ -2049,6 +2059,9 @@ Examples:
 
 ```sh
 naima contract agree export-drops --check "export=deno test test/export.test.ts" --fixed test/limits.ts --words "Yes: the export test must pass, the limits stay"
+naima contract agree clear-home --gates gates.json --words "Yes: someone else must find my decision from Home"
+naima contract judge clear-home what-waits-for-me --on worker/home
+naima contract judge clear-home what-waits-for-me --on worker/home --pass --by "second reader" --why "Found the decision and opened it" --evidence "Home, first card"
 naima contract run export-drops
 naima contract export-drops
 naima contract approve worker/export

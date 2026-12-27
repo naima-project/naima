@@ -16,6 +16,9 @@ import type { Context, FieldDef, Item } from "./types.ts"
 /** The data directory the owner's approvals are written to, one file each. */
 export const APPROVALS = "approvals"
 
+/** The data directory the judgements of agreed gates are written to, one file each. */
+export const JUDGEMENTS = "judgements"
+
 /** What an approval names when the owner agreed that a file goes. */
 export const DELETED = "deleted"
 
@@ -36,7 +39,19 @@ export interface AgreedCheck {
   run?: string
   /** The id of the item that proves it instead: a property, or a test a person performs. */
   proof?: string
-  /** The files the command's result depends on, as paths or patterns; every file outside the tracker's data when absent. */
+  /** What that item asked when it was agreed, digested: rewritten since, it proves something else. */
+  version?: string
+  /** For a proof that could hold for want of a case: the item that shows the case happens, or why none is needed. */
+  reaches?: { proof: string; version: string } | { none: string } | undefined
+  /** Who judges the result against the criterion, for what no command decides: an agent that did not do the work, or the owner. */
+  judge?: "agent" | "owner"
+  /** What must be seen in the result, for a judged gate. */
+  result?: string
+  /** How to tell whether it is: the rubric the judge follows. */
+  criterion?: string
+  /** What the judge must point at. */
+  evidence?: string
+  /** The files the command's result, or the judgement, depends on, as paths or patterns; every file outside the tracker's data when absent. */
   reads?: string[]
 }
 
@@ -80,6 +95,25 @@ export interface CheckRun {
   at: string
   seconds?: number
   commit?: string
+}
+
+/** What a judge says of one gate, on exactly the files `of` digests. */
+export interface Judgement {
+  /** The item's id. */
+  item: string
+  check: string
+  of: string
+  outcome: "pass" | "fail"
+  /** Whose judgement it is: an agent that did not do the work, or the owner, who settles a disagreement. */
+  as: "agent" | "owner"
+  by: string
+  why: string
+  evidence: string[]
+  /** The criterion as it was judged against, and the commit judged. */
+  criterion: string
+  commit: string
+  at: string
+  session?: string
 }
 
 /** The name every run file starts with, in the item's attachments. */
@@ -154,6 +188,17 @@ export function outcomeOf(runs: readonly CheckRun[], check: string, of: string):
   return now ? now.outcome : mine.length ? "stale" : "never"
 }
 
+/**
+ * What the judgements say of a gate on the files `of` digests. The owner's newest word settles it; after it, one refusal
+ * stays until the files or the criterion change, whoever passes it next: no judge is asked again until one agrees.
+ */
+export function judged(all: readonly Judgement[], check: AgreedCheck, of: string): Judgement | "stale" | "never" {
+  const mine = all.filter((j) => j.check === check.name && (j.as === "owner" || check.judge === "agent"))
+  const now = mine.filter((j) => j.of === of).sort((a, b) => a.at.localeCompare(b.at))
+  const since = now.slice(Math.max(0, now.findLastIndex((j) => j.as === "owner")))
+  return since.find((j) => j.outcome === "fail") ?? since.at(-1) ?? (mine.length ? "stale" : "never")
+}
+
 /** The state of the whole: a changed contract comes before a failure, a failure before what is still to run. */
 export function decide(changed: readonly string[], refuted: readonly string[], pending: readonly string[]): Verdict {
   if (changed.length) return { state: "changed", why: [...changed, ...refuted, ...pending] }
@@ -168,7 +213,8 @@ export function fingerprint(check: AgreedCheck, agreement: Agreement, tree: Tree
     Object.hasOwn(agreement.fixed, path) ||
     (!(data && path.startsWith(data)) && (!check.reads || check.reads.some((p) => pathMatches(path, p))))
   )
-  return digest([check.run ?? "", ...read.map(([path, id]) => `${path} ${id}`).sort()])
+  const asks = check.judge ? JSON.stringify([check.judge, check.result, check.criterion, check.evidence]) : check.run ?? ""
+  return digest([asks, ...read.map(([path, id]) => `${path} ${id}`).sort()])
 }
 
 const prefixOf = (ctx: Context): string => (ctx.trackerPrefix ? `${ctx.trackerPrefix}/` : "")
@@ -187,7 +233,9 @@ export interface Agreed {
   contracts: Map<string, { ref: string; open: boolean; agreement: Agreement }>
   /** The newest approval of each path. */
   approvals: Map<string, Approval>
-  /** The approval files, by name. */
+  /** The judgements given of its gates, in no order. */
+  judgements: Judgement[]
+  /** The approval and judgement files, each by its folder and name. */
   files: Set<string>
 }
 
@@ -199,19 +247,29 @@ const readJson = (text: string | null | undefined): unknown => {
   }
 }
 
+const isJudgement = (j: Partial<Judgement>): j is Judgement =>
+  [j.item, j.check, j.of, j.by, j.why, j.at].every((v) => typeof v === "string" && v !== "") && (j.outcome === "pass" || j.outcome === "fail") &&
+  (j.as === "agent" || j.as === "owner")
+
 /** What was agreed at `revs`, read from git alone. */
 export function agreedAt(ctx: Context, revs: readonly string[]): Agreed {
   const git = ctx.trackerGit
   const data = prefixOf(ctx)
-  const out: Agreed = { rules: { mode: "report", fixed: [], kept: [] }, contracts: new Map(), approvals: new Map(), files: new Set() }
+  const out: Agreed = { rules: { mode: "report", fixed: [], kept: [] }, contracts: new Map(), approvals: new Map(), judgements: [], files: new Set() }
   const types = new Map([...ctx.registry.types.values()].map((t) => [t.dir, t]))
   for (const rev of new Set(revs)) {
     const rules = standingRules(readJson(textsAt(git, [`${rev}:${data}${DATA_FILE}`])[0]))
     if (rules.mode === "enforce") out.rules.mode = "enforce"
     out.rules.fixed = [...new Set([...out.rules.fixed, ...rules.fixed])]
     out.rules.kept = [...new Set([...out.rules.kept, ...rules.kept])]
+    for (const f of filesAt(git, rev, `${data}${JUDGEMENTS}`, ".json")) {
+      const path = `${JUDGEMENTS}/${f.name}`
+      const j = readJson(f.text) as Partial<Judgement> | null
+      if (j && !out.files.has(path) && isJudgement(j)) out.judgements.push(j)
+      out.files.add(path)
+    }
     for (const f of filesAt(git, rev, `${data}${APPROVALS}`, ".json")) {
-      out.files.add(f.name)
+      out.files.add(`${APPROVALS}/${f.name}`)
       const a = readJson(f.text) as Partial<Approval> | null
       if (typeof a?.path !== "string" || typeof a.version !== "string" || typeof a.at !== "string") continue
       const before = out.approvals.get(a.path)
@@ -302,7 +360,13 @@ export function changesOf(ctx: Context, from: string, to: string, trackerTo: str
   }
   for (const f of after2.files) {
     if (!agreed.files.has(f)) {
-      out.push({ path: `${APPROVALS}/${f}`, version: "", approvable: false, says: `the approval ${f} was written on the branch: only one on the trunk counts` })
+      const [dir, name] = f.split("/")
+      out.push({
+        path: f,
+        version: "",
+        approvable: false,
+        says: `the ${dir === JUDGEMENTS ? "judgement" : "approval"} ${name} was written on the branch: only one on the trunk counts`,
+      })
     }
   }
   // Measured from where the branch started: one that parted before a rule was made has not dropped it.
@@ -342,6 +406,18 @@ export function staleBy(stale: Stale): void {
   staleness = stale
 }
 
+/** What an item that proves something asks, as text: the plugin that agrees contracts says which parts of it count. */
+export type Asks = (ctx: Context, proof: Item) => string
+
+let asks: Asks = () => ""
+
+export function askedBy(text: Asks): void {
+  asks = text
+}
+
+/** The digest of what a proof asks now, kept in the contract when it is agreed. */
+export const proofVersion = (ctx: Context, proof: Item): string => digest([asks(ctx, proof)])
+
 /**
  * The verdict on `item`: `ctx` holds the files judged, committed as `tip` in the project's repository. `agreement` is the
  * contract as the trunk has it. The files it fixed must be as agreed, or as the owner approved since.
@@ -351,7 +427,7 @@ export function verdictOf(
   item: Item,
   agreement: Agreement,
   tip: string,
-  approvals: Agreed["approvals"],
+  agreed: Pick<Agreed, "approvals" | "judgements">,
   tree: Tree = treeAt(ctx.root, tip),
 ): Verdict {
   const changed: string[] = []
@@ -359,11 +435,21 @@ export function verdictOf(
   const pending: string[] = []
   for (const [path, was] of Object.entries(agreement.fixed)) {
     const now = tree.get(path) ?? DELETED
-    if (!stands(now, was, approvals.get(path)?.version)) {
+    if (!stands(now, was, agreed.approvals.get(path)?.version)) {
       changed.push(`${path} is ${now === DELETED ? "deleted" : "not as agreed"}, and the owner has not approved it`)
     }
   }
   const runs = runsOf(item)
+  const judgements = agreed.judgements.filter((j) => j.item === item.meta.id)
+  const proven = (name: string, id: string, version: string | undefined): void => {
+    const proof = ctx.repo.byId.get(id)
+    if (!proof) return void pending.push(`${name}: its proof is no longer in the tracker`)
+    const ref = `${proof.type}/${proof.slug}`
+    if (version !== undefined && version !== proofVersion(ctx, proof)) changed.push(`${name}: what ${ref} asks is not what was agreed`)
+    if (refutes(ctx, proof)) refuted.push(`${name} fails (${ref})`)
+    else if (!proves(ctx, proof)) pending.push(`${name} has not passed (${ref})`)
+    else for (const why of staleness(ctx, proof)) pending.push(`${name} ${why} (${ref})`)
+  }
   for (const check of agreement.checks) {
     if (check.run !== undefined) {
       const o = outcomeOf(runs, check.name, fingerprint(check, agreement, tree, ctx.trackerPrefix))
@@ -371,11 +457,16 @@ export function verdictOf(
       else if (o !== "pass") pending.push(o === "never" ? `${check.name} has not run` : `${check.name} last ran on older files`)
       continue
     }
-    const proof = ctx.repo.byId.get(check.proof ?? "")
-    if (!proof) pending.push(`${check.name}: its proof is no longer in the tracker`)
-    else if (refutes(ctx, proof)) refuted.push(`${check.name} fails (${proof.type}/${proof.slug})`)
-    else if (!proves(ctx, proof)) pending.push(`${check.name} has not passed (${proof.type}/${proof.slug})`)
-    else for (const why of staleness(ctx, proof)) pending.push(`${check.name} ${why} (${proof.type}/${proof.slug})`)
+    if (check.judge) {
+      const j = judged(judgements, check, fingerprint(check, agreement, tree, ctx.trackerPrefix))
+      const judge = check.judge === "owner" ? "the owner" : "an agent that did not do the work"
+      if (j === "never") pending.push(`${check.name} waits for the judgement of ${judge}`)
+      else if (j === "stale") pending.push(`${check.name} was judged on older files, or against another criterion: it waits for ${judge} again`)
+      else if (j.outcome === "fail") refuted.push(`${check.name} is not met, says ${j.as === "owner" ? "the owner" : j.by}: ${j.why}`)
+      continue
+    }
+    proven(check.name, check.proof ?? "", check.version)
+    if (check.reaches && "proof" in check.reaches) proven(`${check.name} (that its case happens)`, check.reaches.proof, check.reaches.version)
   }
   return decide(changed, refuted, pending)
 }
@@ -397,7 +488,7 @@ export function acceptance(ctx: Context, item: Item): { verdict: Verdict; mode: 
   if (!found) {
     return { mode: "report", verdict: { state: "changed", why: ["its contract is not on the trunk: only one agreed there counts"] } }
   }
-  return { verdict: verdictOf(ctx, item, found.agreement, "HEAD", found.agreed.approvals), mode: found.agreed.rules.mode }
+  return { verdict: verdictOf(ctx, item, found.agreement, "HEAD", found.agreed), mode: found.agreed.rules.mode }
 }
 
 /** The open items of `items` whose contract is not kept yet, with their verdict. */
