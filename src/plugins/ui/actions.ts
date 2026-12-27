@@ -30,7 +30,8 @@ export const ACTIONS: readonly { name: string; words: string[]; says: string; bu
   {
     name: "set-topic",
     words: ["set"],
-    says: "put an item under one of the project's topics: args are the item and the topic (naima set <item> area=<topic>); the item alone takes it off its topic",
+    says:
+      "put an item under one of the project's topics: args are the item and the topic (naima set <item> area=<topic>); the item alone takes it off its topic",
   },
   {
     name: "set-priority",
@@ -156,7 +157,8 @@ export function actionArgv(name: string, args: unknown): string[] | string {
   if (action.name === "move-gate" && args.length === 1) return one(1, "the item") ?? ["set", args[0] as string, "gate="]
   if (action.name === "set-topic") {
     if (args.length === 1) return one(1, "the item") ?? ["set", args[0] as string, "area="]
-    return one(2, "the item and the topic") ?? (/^[\w.-]+$/.test(args[1] as string) ? ["set", args[0] as string, `area=${args[1]}`] : "set-topic takes a topic's name")
+    return one(2, "the item and the topic") ??
+      (/^[\w.-]+$/.test(args[1] as string) ? ["set", args[0] as string, `area=${args[1]}`] : "set-topic takes a topic's name")
   }
   if (action.name === "move-gate") {
     return one(2, "the item and the gate") ??

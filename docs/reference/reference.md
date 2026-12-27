@@ -42,6 +42,7 @@ Every contribution below has a qualified id, `<plugin>/<name>`, and goes by its 
 - [docs](#docs) — every feature is documented as part of its implementation, and naima check holds it
 - [explain](#explain) — tells the owner, once, in one plain sentence, each process Naima runs the first time it happens in the project
 - [stance-ui](#stance-ui) — the UI stance by makebecome: logic without UI, one store written by transitions, design tokens in light and dark, accessible at WCAG 2.2 AA, a compositional widget set
+- [project](#project) — the project's own extensions of the loaded plugins' types and fields, from naima.json
 
 ## Commands at a glance
 
@@ -177,7 +178,7 @@ Every kind of contribution is an extension point: the core's own, and any a plug
 | `waiting` | core | what waits for an owner, as one source sees it: naima waiting, naima hello and the UI's waiting views list every source's together, each item once, filtered to the person at the keyboard | gates, metrics |
 | `rank` | core | an additive term of every item's urgency; lower is more urgent | triage, gates |
 | `jobs` | core | a job the tick runs when it is due, once an hour or once a day, whichever naima process wins it, among those its canRunHere admits (a process it does not claims no attempt); what it finds is shown to the owner as messages | coordination, gates, discussions, outside-issues, long-work |
-| `extends` | core | additive changes to another plugin's type — statuses (an existing one only with its category), traits, transitions — or field — enum values, more types or traits it applies to | discussions, knowledge, roles |
+| `extends` | core | additive changes to another plugin's type — statuses (an existing one only with its category), traits, transitions — or field — enum values, more types or traits it applies to | discussions, knowledge, roles, project |
 | `hooks` | core | hooks on every item write: `beforeWrite(write, ctx)` may change or refuse it, `afterWrite(write, ctx)` sees it done; `beforeText(text, ctx)` may refuse a write of free text or a file that is not an item's (a session note, an event, an attachment) or add to its record | core, trackers, coordination, triage, epics, discussions, planning, knowledge, verifier, privacy |
 | `setup` | core | what a plugin puts in place in the project's clone where it is missing (a git hook, a file), run by `naima init` and `naima update` after their own work: `install(ctx) → lines`, each said | core, coordination, planning, backup, metrics |
 | `agent-hooks` | core | a hook the agent tool runs, which Naima installs in the tool's settings beside its own at `naima init`, `naima update` and `naima stance adopt`, and removes once the plugin is gone: `name`, `says`, `tool` (the agent tool, by adapter id), `event` and optionally `matcher` in that tool's terms, and `command`, the naima command it runs as a list of words | stance-ui |
@@ -1200,7 +1201,9 @@ Traits: `fixable`, `archive`.
 | `humanBecause` | enum | tests, bugs, todos | why only a person can perform the proof, when runBy is human | `judgement` how it looks, sounds or feels: no instrument can settle it; `decision` a decision reserved to the owner; `credential` a secret, an account or a signature only a person holds; `physical` a physical act or a machine only a person has at hand |
 | `evidenceKind` | enum | tests | what the test's evidence is, from the ranking: strongest first | `owner-gesture` the owner performed the gesture and saw the result; `observation` a screenshot, a log line or a number, kept with the item; `live-read` the live state, read by tooling: a query, an API call, the running program's own answer; `diff` a before-and-after comparison: counts, sizes, outputs; `inspection` the code looks right — which proves nothing |
 | `redSeen` | date | tests | the day a regression test was seen failing on the code before the fix: red, then green |  |
-| `area` | string | every type | where it lives: the surface somebody would have open while working on it |  |
+| `area` | string | every type | its topic: what a person is doing with the software when they meet it, one of the topics the project lists (extends, field area, each value with a title); the lists of the UI are divided by it |  |
+| `shortName` | string | every type | its name for a person who does not know the tracker, in two to six words: what the lists of the UI show in place of the title |  |
+| `plainLine` | string | every type | one short sentence under its name: what the person gets from it, or what they see go wrong |  |
 | `kind` | string | every type | the mode of work it demands: code, decision, research, writing… |  |
 | `commits` | strings | any type tagged `fixable` | the git commit hashes that fixed it, each reachable from the trunk; a fix made in another repository the project declares (the Naima it runs, a plugin or stance pinned from git, or one listed in the trackers option repositories) as <repository>@<hash>, on that repository's default branch — or "legacy" on an item closed before this field existed, set once by migration, never retrofitted by guessing |  |
 
@@ -4906,3 +4909,13 @@ naima stance-ui toolchain
 | `ui-testing-matrix` | Every check runs in the same matrix of windows, pointers, themes and text sizes, written in one place | everyone | must | `ui-reflow` | `ui-reflow` |  |
 | `ui-user-preferences` | The interface follows the user's settings: motion, contrast, colour scheme, forced colours and transparency | everyone | must | `ui-preferences` | `ui-preferences` |  |
 | `ui-viewport-and-device` | The page fits the device's real window: dynamic viewport units, safe areas, both orientations, the keyboard | everyone | must | `ui-viewport` | `ui-viewport` |  |
+
+## project
+
+The project's own extensions of the loaded plugins' types and fields, from naima.json.
+
+Its contributions' qualified ids are `project/<name>`.
+
+**Extensions** of other plugins' types and fields
+
+- field `area`: values `see-project` See where the project stands — Home, the timeline, the map, history, metrics and the calendar; `plan-releases` Plan goals and releases — goals, milestones, schedules and forecasts; `decide-act` Decide and act — what waits for the owner, moving and closing items, meetings and comments; `check-prove` Check and prove — tests, models, properties, specifications and audits; `work-agents` Work with agents — sessions, workers, handover, landing, rules and development lines; `comfort` Speed and comfort — how fast screens open, lists, filters, the keyboard and the window; `install-update` Install and update — installing, updating, the desktop app, Windows and Linux; `build-interface` Build your own interface — the interface method offered to other projects and its generated code; `learn` Learn Naima — the site, the guides and the explanations
