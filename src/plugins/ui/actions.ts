@@ -1,6 +1,7 @@
 // The UI's actions and how a naima command is run in this process: the actions the UI may start as a run of `naima run`,
 // and the runner, shared by the bridge (bridge.ts) and the tracker's MCP server (mcp-tracker.ts). Nothing of the screen.
 
+import { spawn } from "node:child_process"
 import { join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
@@ -203,6 +204,18 @@ export function selfEntry(env: Record<string, string | undefined> = process.env)
  * another folder would otherwise run its actions on the data found from that folder.
  */
 export const actionCommand = (entry: readonly string[], data: string, argv: readonly string[]): string[] => [...entry, "--data", data, ...argv]
+
+/** Runs a command to its end as a program of its own, in `cwd`: its exit code and its error output. */
+export function childCommand(command: readonly string[], cwd: string): Promise<{ code: number; err: string }> {
+  return new Promise((done) => {
+    let err = ""
+    const child = spawn(command[0]!, command.slice(1), { cwd, stdio: ["ignore", "ignore", "pipe"], windowsHide: true })
+    child.stderr!.setEncoding("utf8")
+    child.stderr!.on("data", (chunk: string) => (err += chunk))
+    child.once("error", (e) => done({ code: 127, err: e.message }))
+    child.once("close", (code) => done({ code: code ?? 1, err }))
+  })
+}
 
 /** Runs a naima command in this process, through the command the registry holds, and keeps what it prints. */
 export async function runCommand(

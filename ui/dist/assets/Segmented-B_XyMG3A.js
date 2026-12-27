@@ -1,0 +1,1 @@
+import{h as e,m as t}from"./runtime-C9oeNc-u.js";import{n}from"./sliders-horizontal-BbBhkOSX.js";var r=new Set([`$$slots`,`$$events`,`$$legacy`]);function i(i,a){let o=t(a,r);n(i,e(()=>o))}export{i as t};

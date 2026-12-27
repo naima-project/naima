@@ -375,13 +375,17 @@ export function stateNotes(
   return out
 }
 
+/** The project's files a study is made of: its models and the codegen.toml of each naima-codegen project. */
+export const modelFiles = (root: string, program?: string): string[] => projectFiles(root, program, [".mcrl2", "codegen.toml"])
+
 /**
  * Every study of the project at `root`: the declared ones, in the order of their files, then every other model in a
  * default study (models.ts); `program` is Naima's own folder, left out; `tracker` adds its property items' formulas.
+ * `files` are the model files when they are known already: listing them is what takes the time on a large project.
  */
-export function findStudies(root: string, program?: string, tracker?: string): Study[] {
-  const declared = declaredStudies(root, program)
-  return [...declared, ...defaultStudies(root, program, declared, tracker)]
+export function findStudies(root: string, program?: string, tracker?: string, files: readonly string[] = modelFiles(root, program)): Study[] {
+  const declared = declaredStudies(root, program, files)
+  return [...declared, ...defaultStudies(root, program, declared, tracker, files)]
 }
 
 /** The notes on a model's state: the comments beside its process's parameters, replaced or added to by its `%@state` lines. */
@@ -476,9 +480,9 @@ export function wordsOnly(_file: string, text: string): boolean {
 }
 
 /** The studies a `%@ui` block declares, in the order of their files. */
-export function declaredStudies(root: string, program?: string): Study[] {
+export function declaredStudies(root: string, program?: string, files: readonly string[] = modelFiles(root, program)): Study[] {
   const out: Study[] = []
-  for (const file of projectFiles(root, program)) {
+  for (const file of files) {
     if (!file.toLowerCase().endsWith(".mcrl2")) continue
     const text = read(join(root, file))
     if (text === null || !/^%@ui\s+begin\s*$/m.test(text)) continue
