@@ -16,3 +16,6 @@ have a short name (`shortName`) and one plain line (`plainLine`), which the list
 
 Every screen now uses the window's whole width, and Home, History and Metrics stand in cards that wrap. A screen whose data could not be read for a moment tries
 again by itself. Two versions of Naima open on one project no longer show each other's data.
+
+The two columns reach the foot of the window. One band over them holds the counts and the releases, and every row has the same height, with a dot that shows how
+far the item is: an empty ring, half full, or full.
