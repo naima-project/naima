@@ -91,8 +91,8 @@ say which part with `--reads` when you agree it, and other edits will leave its 
 
 A test that the agent marks as passed by hand doesn't count for a check that has a command.
 
-Landing and acceptance are two things. A branch can land while a gate is still waiting, as long as its item stays open. The item is accepted when every gate is
-met.
+Landing and acceptance are two things. A part of the work can land under an item of its own while the item with the contract stays open. That item is accepted
+when every gate is met, and landing the branch that closes it asks for the same.
 
 ## Say yes to a change
 
