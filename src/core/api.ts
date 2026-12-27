@@ -250,7 +250,7 @@ export {
   type Worktree,
   worktrees,
 } from "./git.ts"
-export { DATA_FILE, DEFAULT_DATA, TRACKER_DIR, trackerOf } from "./layout.ts"
+export { DATA_FILE, DEFAULT_DATA, PROJECT, TRACKER_DIR, trackerOf } from "./layout.ts"
 export {
   type ConversationMessage,
   conversationOf,
