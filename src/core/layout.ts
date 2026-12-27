@@ -101,3 +101,6 @@ export function globalOptions(argv: string[]): { data?: string; rest: string[] }
   }
   return { rest: argv }
 }
+
+/** The name the project's own extensions, naima.json's `extends`, go by, as if a plugin had contributed them. */
+export const PROJECT = "project"

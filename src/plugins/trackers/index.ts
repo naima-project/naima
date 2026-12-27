@@ -777,6 +777,24 @@ export interface ItemRow {
   line: string | null
   /** Who runs it, for a test (its field runBy: human, agent or build), or null. */
   runBy: string | null
+  /** Its topic: its own area, else that of the first item it verifies; null for none. */
+  area: string | null
+  /** Its name and its line in plain words, or null where nobody has written them. */
+  shortName: string | null
+  plainLine: string | null
+}
+
+/** A topic of the project, as its settings list it: the value of the field area, its title and what it holds. */
+export interface Topic {
+  id: string
+  title: string
+  says: string
+}
+
+/** The project's topics, in the order its settings list them; none where it lists none. */
+export function topicsOf(ctx: Context): Topic[] {
+  const f = ctx.registry.fields.get("area")
+  return Object.entries(f?.values ?? {}).map(([id, says]) => ({ id, title: f?.titles?.[id] ?? id, says }))
 }
 
 /** A string field of an item's origin, or null. */
@@ -789,6 +807,13 @@ const originOf = (i: Item, key: "askedBy" | "branch"): string | null => {
 const GATE = { name: "gate", kind: "string" } as const
 const PRIORITY = { name: "priority", kind: "enum" } as const
 const IMPACT = { name: "impact", kind: "enum" } as const
+const AREA = { name: "area", kind: "string" } as const
+const SHORT_NAME = { name: "shortName", kind: "string" } as const
+const PLAIN_LINE = { name: "plainLine", kind: "string" } as const
+
+/** An item's topic: its own, else that of the first item it verifies that has one, since a test is about what it proves. */
+const areaOf = (ctx: Context, i: Item): string | null =>
+  fieldValue(i, AREA) || linked(ctx, i, "verifies").map((v) => fieldValue(v, AREA)).find((a) => a) || null
 
 /** Every item of a type, open and closed, retired ones left out, oldest first: the `items` view's data. */
 export function itemRows(ctx: Context, type: string): ItemRow[] {
@@ -813,6 +838,9 @@ export function itemRows(ctx: Context, type: string): ItemRow[] {
       askedBy: originOf(i, "askedBy"),
       line: originOf(i, "branch"),
       runBy: typeof i.meta["runBy"] === "string" && i.meta["runBy"] ? i.meta["runBy"] : null,
+      area: areaOf(ctx, i),
+      shortName: fieldValue(i, SHORT_NAME) || null,
+      plainLine: fieldValue(i, PLAIN_LINE) || null,
     }))
     .sort((a, b) => (a.created ?? "").localeCompare(b.created ?? "") || a.ref.localeCompare(b.ref))
 }
@@ -830,7 +858,7 @@ const itemsUiView = {
     const type = params["type"]?.[0] ?? "bugs"
     const rows = itemRows(ctx, type)
     return {
-      data: { type, items: rows },
+      data: { type, items: rows, topics: topicsOf(ctx) },
       html: rows.length
         ? `<table><thead><tr>${["Item", "Status", "Title"].map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${
           rows.map((r) => `<tr><td><code>${esc(r.ref)}</code></td><td>${esc(r.status)}</td><td>${esc(r.title)}</td></tr>`).join("")
@@ -1015,7 +1043,22 @@ export default function trackers(options: Record<string, unknown> = {}): Plugin 
         appliesTo: ["tests"],
       },
       { name: "redSeen", kind: "date", says: "the day a regression test was seen failing on the code before the fix: red, then green", appliesTo: ["tests"] },
-      { name: "area", kind: "string", says: "where it lives: the surface somebody would have open while working on it" },
+      {
+        name: "area",
+        kind: "string",
+        says:
+          "its topic: what a person is doing with the software when they meet it, one of the topics the project lists (extends, field area, each value with a title); the lists of the UI are divided by it",
+      },
+      {
+        name: "shortName",
+        kind: "string",
+        says: "its name for a person who does not know the tracker, in two to six words: what the lists of the UI show in place of the title",
+      },
+      {
+        name: "plainLine",
+        kind: "string",
+        says: "one short sentence under its name: what the person gets from it, or what they see go wrong",
+      },
       { name: "kind", kind: "string", says: "the mode of work it demands: code, decision, research, writing…" },
       {
         name: "commits",

@@ -1,0 +1,1 @@
+function e(e){return e.closest(`section`)?.querySelector(`[data-head-tools]`)?.append(e),()=>e.remove()}export{e as t};

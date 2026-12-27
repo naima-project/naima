@@ -37,6 +37,7 @@ import {
   parse,
   type Plugin,
   posixRelative,
+  PROJECT,
   projectFiles,
   sentence,
   table,
@@ -126,8 +127,11 @@ export function unstatedEnforcement(ctx: Context): string[] {
 export function renderReference(ctx: Context): string {
   const r = ctx.programRegistry?.() ?? ctx.registry
   const points = [...r.points.values()]
+  /** The program's plugins: the project's own extensions, from its naima.json, are not the program's. */
+  const plugins = r.plugins.filter((p) => p.name !== PROJECT)
   /** A point's contributions the program makes: the ones the project's configuration makes are the project's, not in the program's reference. */
-  const programs = (point: ExtensionPoint): readonly Contribution[] => r.contributions(point.id).filter((c) => !point.configured?.(c.value))
+  const programs = (point: ExtensionPoint): readonly Contribution[] =>
+    r.contributions(point.id).filter((c) => c.plugin !== PROJECT && !point.configured?.(c.value))
   const L: string[] = [
     "# Reference",
     "",
@@ -138,7 +142,7 @@ export function renderReference(ctx: Context): string {
     "",
     "## Contents",
     "",
-    ...r.plugins.map((p) => `- [${p.name}](#${anchor(p.name)}) — ${p.says}`),
+    ...plugins.map((p) => `- [${p.name}](#${anchor(p.name)}) — ${p.says}`),
     "",
     "## Commands at a glance",
     "",
@@ -164,7 +168,7 @@ export function renderReference(ctx: Context): string {
       }),
     ),
   ]
-  for (const p of r.plugins) {
+  for (const p of plugins) {
     L.push("", `## ${p.name}`, "", sentence(p.says))
     if (ctx.optInPlugins?.includes(p.name)) L.push("", `Opt-in: turn it on with ${code(`naima plugin enable ${p.name}`)}.`)
     L.push("", `Its contributions' qualified ids are ${code(`${p.name}/<name>`)}.`)

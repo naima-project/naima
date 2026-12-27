@@ -19,7 +19,7 @@ import { sourceRefusal } from "./config.ts"
 import { disagreements, parseDescriptor, PLUGIN_DESCRIPTOR, type PluginDescriptor } from "./descriptor.ts"
 import { writeFileAtomic } from "./files.ts"
 import { mustGit, runGit } from "./git.ts"
-import { DATA_FILE } from "./layout.ts"
+import { DATA_FILE, PROJECT } from "./layout.ts"
 import type { PluginApi } from "./api.ts"
 import type { Config, Extension, FirstParty, Plugin, PluginConfig, PluginFactory, PluginSource, Severity } from "./types.ts"
 
@@ -233,9 +233,6 @@ export async function composePlugins(
   if (config.extends.length) out.push(projectExtensions(config.extends))
   return out
 }
-
-/** The name the project's own extensions go by, as if a plugin had contributed them. */
-export const PROJECT = "project"
 
 /** naima.json's `extends`, contributed as a plugin named `project` contributes: additive, validated, documented like any. */
 const projectExtensions = (extensions: Extension[]): Plugin => ({

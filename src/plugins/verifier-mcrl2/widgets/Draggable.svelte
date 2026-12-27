@@ -11,7 +11,57 @@
      `slim` draws it as a thin bar across its container: the handle is the whole bar with a small grip at its middle,
      the buttons small at its end. Given `onpress`, a press released before the pointer travels 4 CSS px (and Enter or
      Space on the handle) is a click, reported through it, and no travel is reported; `buttons` false leaves the step
-     buttons out, for a handle whose owner gives the same moves another way without dragging. -->
+     buttons out, for a handle whose owner gives the same moves another way without dragging.
+
+     Its module also gives two attachments for something carried onto a place of the page, a row onto a heading:
+     `carried` on what is taken and `landing` on each place. They only shorten what a press already does: whoever uses
+     them gives every one of those moves as a control that is pressed, a menu of the places on the thing itself. -->
+<script module lang="ts">
+  import type { Attachment } from "svelte/attachments";
+
+  /** What can be carried: `begin` says it is taken and gives its words, null for what cannot move; `end` that it is let go. */
+  export const carried = (o: { readonly begin: () => string | null; readonly end: () => void }): Attachment<HTMLElement> => (el) => {
+    el.draggable = true;
+    const start = (e: DragEvent) => {
+      const words = o.begin();
+      if (words === null || !e.dataTransfer) return e.preventDefault();
+      e.dataTransfer.setData("text/plain", words);
+      e.dataTransfer.effectAllowed = "move";
+    };
+    el.addEventListener("dragstart", start);
+    el.addEventListener("dragend", o.end);
+    return () => {
+      el.removeEventListener("dragstart", start);
+      el.removeEventListener("dragend", o.end);
+    };
+  };
+
+  /** A place that takes it: `can` whether it takes what is carried now, `over` as it comes over the place and leaves, `drop` as it lands. */
+  export const landing = (o: { readonly can: () => boolean; readonly over: (on: boolean) => void; readonly drop: () => void }): Attachment<HTMLElement> => (el) => {
+    const over = (e: DragEvent) => {
+      if (!o.can()) return;
+      e.preventDefault();
+      o.over(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) o.over(false);
+    };
+    const drop = (e: DragEvent) => {
+      if (!o.can()) return;
+      e.preventDefault();
+      o.over(false);
+      o.drop();
+    };
+    el.addEventListener("dragover", over);
+    el.addEventListener("dragleave", leave);
+    el.addEventListener("drop", drop);
+    return () => {
+      el.removeEventListener("dragover", over);
+      el.removeEventListener("dragleave", leave);
+      el.removeEventListener("drop", drop);
+    };
+  };
+</script>
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Button from "./Button.svelte";
