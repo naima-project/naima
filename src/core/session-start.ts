@@ -119,6 +119,11 @@ export function startSessions(
       if (r.done === "written") said.push(`Installed a ${a.name} ${hook.kind} in ${hook.file}: ${hook.why}.`)
       else if (r.done === "updated") said.push(`Brought the ${a.name} ${hook.kind} in ${hook.file} up to date: ${hook.why}.`)
       else if (r.done === "refused") said.push(`not written, ${r.why} — add ${a.name}'s ${hook.kind} to ${hook.file} by hand: ${r.add}`)
+      for (const c of r.done === "updated" || r.done === "written" ? r.kept ?? [] : []) {
+        said.push(
+          `The ${hook.kind} in ${hook.file} had been extended by hand: Naima's own command now runs once, and what was added is kept as a hook of its own, run beside it: ${c}`,
+        )
+      }
       if (r.done === "written" || r.done === "updated") wrote.push(hook.file)
     }
   }

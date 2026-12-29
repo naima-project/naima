@@ -14,7 +14,11 @@
 import { claudeCode } from "./claude-code.ts"
 
 /** What an install of a hook did: written, an older form brought up to date, there already, or not written and why, with what to add by hand. */
-export type HookInstall = { done: "written" | "updated" | "present" } | { done: "refused"; why: string; add: string }
+export type HookInstall =
+  /** `kept`: what a person had added to the hook's own command, each kept as a hook of its own. */
+  | { done: "written" | "updated"; kept?: string[] }
+  | { done: "present" }
+  | { done: "refused"; why: string; add: string }
 
 /** One of a tool's hooks that runs Naima: at a session start, naima hello; at the end of a turn, the tick. */
 export interface AgentHook {

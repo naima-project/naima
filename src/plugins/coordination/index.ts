@@ -35,9 +35,11 @@ import {
   findPrivate,
   firstCommit,
   gitOrNull,
+  gitReadScopeSync,
   guardPrivate,
   isAncestor,
   isClone,
+  isGitRepo,
   isOpen,
   type Item,
   label,
@@ -89,7 +91,7 @@ import {
 } from "./worktrees.ts"
 import { claimsUiView, notesUiView } from "./ui.ts"
 import { readyUiView, workerCostUiView, workerDiffUiView } from "./workers-ui.ts"
-import { readStaleAfter, staleCommand, type StaleData, staleData, staleSection } from "./stale.ts"
+import { readChangesAhead, readStaleAfter, staleCommand, type StaleData, staleData, staleSection } from "./stale.ts"
 import { applyPlan, planSweep, type SweepInputs, type SweepItem, sweepLines, type SweepResult } from "./sweep.ts"
 import { changeNotesCheck, changesCommand } from "./changes.ts"
 import { checkpointCommand } from "./checkpoint.ts"
@@ -1498,7 +1500,8 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
     readClaims: () => readClaims(ctx),
   })
   /** The stale work nothing needs dropped (when `write`) or planned, and what is only named; the stale facts it read last. */
-  const sweep = (ctx: Context, write: boolean): SweepResult & { planned: SweepItem[]; data: StaleData } => {
+  const sweep = (ctx: Context, write: boolean): SweepResult & { planned: SweepItem[]; data: StaleData } => gitReadScopeSync(() => sweepWithin(ctx, write))
+  const sweepWithin = (ctx: Context, write: boolean): SweepResult & { planned: SweepItem[]; data: StaleData } => {
     const dropped: SweepItem[] = []
     const failed: SweepItem[] = []
     // A further pass takes the claims of the branches the one before dropped; with nothing to drop, one pass is all it costs.
@@ -1544,7 +1547,10 @@ export default function coordination(options: Record<string, unknown> = {}): Plu
   const sweepSection: SummarySection = {
     name: "stale sweep",
     render: () => rendered([], () => []),
-    atStart: (ctx) => sweepLines(sweep(ctx, true)),
+    atStart: async (ctx) => {
+      await readChangesAhead([ctx.root, ...(ctx.sibling ? [ctx.trackerGit] : []), ...(isGitRepo(ctx.program) ? [ctx.program] : [])])
+      return sweepLines(sweep(ctx, true))
+    },
   }
   /** The sweep, run where a command ends: what it dropped and what needs a person, said on the command's own output. */
   const sweeping = (ctx: Context): void => {

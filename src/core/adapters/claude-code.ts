@@ -48,6 +48,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { AgentAdapter, AgentHook, HookInstall, PluginHookSettings, PluginHookSync } from "./index.ts"
+import { joinList, type Listed, plainList } from "../shell-list.ts"
 import { claudeCodeModels } from "./claude-code-models.ts"
 import { claudeCodeTranscripts, contextModelFromInput, contextTokensFromInput, transcriptPathOf } from "./claude-code-transcripts.ts"
 
@@ -114,12 +115,14 @@ function hook(
   matcher?: string,
   /** The project's folder from the settings' own, when they are a workspace folder's above the project: each command first goes into the project. */
   into?: string,
+  /** For a hook whose command is a naima command people extend by hand (`naima hello && …`): what a command that runs it holds. */
+  names?: RegExp,
 ): AgentHook {
   if (into !== undefined) {
     const cd = `cd "$CLAUDE_PROJECT_DIR/${into}" && export CLAUDE_PROJECT_DIR="$PWD" && `
     // A form written by hand there ends its script call with "; }": it is the same hook, brought to this form in place.
     const bare = (c: string) => c.replace(/;\s*\}\s*$/, "")
-    return hook(event, kind, why, (program) => cd + command(program), (c) => ours(bare(c)), (c) => c.startsWith(cd) && current(c), matcher)
+    return hook(event, kind, why, (program) => cd + command(program), (c) => ours(bare(c)), (c) => c.startsWith(cd) && current(c.slice(cd.length)), matcher)
   }
   const entries = (root: string): unknown[] | null => {
     const r = read(join(root, SETTINGS))
@@ -128,31 +131,104 @@ function hook(
     const list = isObject(hooks) ? hooks[event] : undefined
     return Array.isArray(list) ? list : []
   }
-  const installed = (root: string): boolean =>
-    (entries(root) ?? []).some((e) => commandsOf(e).some(current) && (matcher === undefined || (isObject(e) && e["matcher"] === matcher)))
-  const addFor = (program: string): string => {
-    const entry = { ...(matcher !== undefined ? { matcher } : {}), hooks: [{ type: "command", command: command(program) }] }
-    return `"hooks": { "${event}": [ ${JSON.stringify(entry)} ] }`
+  const wanted = (e: unknown): boolean => matcher === undefined || (isObject(e) && e["matcher"] === matcher)
+  /**
+   * What `c` runs besides this hook's own command, as one command; "" when it is this hook alone, null when it is none of
+   * it, "tied" when it runs this hook in a way that cannot be taken out of it (a pipe, a condition, a group).
+   */
+  const besides = (c: string): string | null => {
+    if (names === undefined) return ours(c) ? "" : null
+    if (!names.test(c)) return ours(c) ? "" : null
+    const parts = plainList(c)
+    if (!parts) return "tied"
+    // One after this hook ran whatever came before it only when every join between them did.
+    const rest: Listed[] = []
+    let then = true
+    for (const p of parts) {
+      then &&= p.then
+      if (ours(p.command)) continue
+      if (names.test(p.command)) return "tied"
+      rest.push({ command: p.command, then })
+      then = true
+    }
+    // Where the hook's command was run from is part of how it was run, no command of its own.
+    return rest.every((p) => /^(cd|export)\s/.test(p.command)) ? "" : joinList(rest)
   }
+  /**
+   * The event's entries as they are to be: this hook once, in its current form, where it first stood (else last), every
+   * other hook as it was. What a person added to this hook's own command is kept as a command of its own, and told in
+   * `kept`; one that runs it in a way that cannot be taken apart is left, and told in `tied`.
+   */
+  const settle = (list: readonly unknown[], entry: Json): { next: unknown[]; kept: string[]; tied: string[]; changed: boolean; had: boolean } => {
+    const kept: string[] = []
+    const tied = list.flatMap(commandsOf).filter((c) => besides(c) === "tied")
+    // One that is tied already runs this hook, and a person has to take it apart: nothing is changed around it.
+    if (tied.length) return { next: [...list], kept, tied, changed: false, had: true }
+    const standing = list.findIndex((e) => wanted(e) && commandsOf(e).some(current))
+    const first = list.findIndex((e) => commandsOf(e).some((c) => besides(c) !== null))
+    const at = standing !== -1 ? standing : first
+    let placed = false
+    let changed = false
+    const next = list.flatMap((e, i): unknown[] => {
+      if (!isObject(e) || !Array.isArray(e["hooks"])) return [e]
+      let here = false
+      let touched = false
+      const hooks = e["hooks"].flatMap((h: unknown): unknown[] => {
+        const c = isObject(h) && typeof h["command"] === "string" ? h["command"] : null
+        if (c === null) return [h]
+        if (i === standing && !placed && current(c)) {
+          placed = true
+          return [h]
+        }
+        const rest = besides(c)
+        if (rest === null) return [h]
+        touched = true
+        if (i === at && !placed) here = placed = true
+        if (!rest) return []
+        kept.push(rest)
+        return [{ ...(h as Json), command: rest }]
+      })
+      if (!touched) return [e]
+      changed = true
+      return [...(here ? [entry] : []), ...(hooks.length ? [{ ...e, hooks }] : [])]
+    })
+    if (!placed) {
+      next.push(entry)
+      changed = true
+    }
+    return { next, kept, tied, changed, had: at !== -1 }
+  }
+  const entryFor = (program: string): Json => ({ ...(matcher !== undefined ? { matcher } : {}), hooks: [{ type: "command", command: command(program) }] })
+  const installed = (root: string): boolean => {
+    const list = entries(root)
+    return list !== null && !settle(list, {}).changed
+  }
+  const addFor = (program: string): string => `"hooks": { "${event}": [ ${JSON.stringify(entryFor(program))} ] }`
   function install(root: string, program: string): HookInstall {
     const path = join(root, SETTINGS)
-    const entry = { ...(matcher !== undefined ? { matcher } : {}), hooks: [{ type: "command", command: command(program) }] }
     const add = addFor(program)
     const r = read(path)
     if (!("settings" in r)) return { done: "refused", why: r.why, add }
-    if (installed(root)) return { done: "present" }
     const hooks = r.settings["hooks"] ?? {}
     if (!isObject(hooks)) return { done: "refused", why: "its hooks are not an object", add }
     const list = hooks[event] ?? []
     if (!Array.isArray(list)) return { done: "refused", why: `its hooks.${event} is not a list`, add }
-    // An older form of this hook is replaced where it stands; the project's own hooks are kept as they are.
-    const at = list.findIndex((e) => commandsOf(e).some(ours))
-    const next = at === -1 ? [...list, entry] : list.map((e, i) => (i === at ? entry : e)).filter((e, i) => i <= at || !commandsOf(e).some(ours))
-    const settings = { ...r.settings, hooks: { ...hooks, [event]: next } }
-    // Only a missing folder is made: Deno asks write access to the folder for mkdir even when it exists, and the fence names the file alone.
-    if (!existsSync(dirname(path))) mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, JSON.stringify(settings, null, 2) + "\n")
-    return { done: at === -1 ? "written" : "updated" }
+    const { next, kept, tied, changed, had } = settle(list, entryFor(program))
+    if (tied.length) {
+      return {
+        done: "refused",
+        why: `a ${event} hook added by hand runs this one's command within a longer one, which is left as it is (${tied.join("; ")}): take it out of there`,
+        add,
+      }
+    }
+    if (changed) {
+      const settings = { ...r.settings, hooks: { ...hooks, [event]: next } }
+      // Only a missing folder is made: Deno asks write access to the folder for mkdir even when it exists, and the fence names the file alone.
+      if (!existsSync(dirname(path))) mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, JSON.stringify(settings, null, 2) + "\n")
+    }
+    if (!changed) return { done: "present" }
+    return { done: had ? "updated" : "written", ...(kept.length ? { kept } : {}) }
   }
   return {
     file: SETTINGS,
@@ -172,7 +248,10 @@ const sessionStart = hook(
   "every new conversation starts by running naima hello, and you see its greeting directly: which Naima is active, whether a newer one exists, what waits on your decision",
   helloCommand,
   (c) => runsNaima(c) && /\shello(\s+--hook\s+\S+)?\s*$/.test(c),
-  (c) => c.includes("naima.sh") && c.trimEnd().endsWith(` hello --hook ${ID}`),
+  (c) => plainList(c)?.length === 1 && c.includes("naima.sh") && c.trimEnd().endsWith(` hello --hook ${ID}`),
+  undefined,
+  undefined,
+  /naima\.(sh|ts)["']?\s+hello\b/,
 )
 
 const turnEnd = hook(
@@ -190,7 +269,10 @@ const subagentStart = hook(
   "every sub-agent the agent starts is given the project's rules as it starts, so a worker obeys them without depending on its brief",
   subagentCommand,
   (c) => runsNaima(c) && /\ssubagent(\s+--hook\s+\S+)?\s*$/.test(c),
-  (c) => c.includes("naima.sh") && c.trimEnd().endsWith(` subagent --hook ${ID}`),
+  (c) => plainList(c)?.length === 1 && c.includes("naima.sh") && c.trimEnd().endsWith(` subagent --hook ${ID}`),
+  undefined,
+  undefined,
+  /naima\.(sh|ts)["']?\s+subagent\b/,
 )
 
 const subagentTool = hook(

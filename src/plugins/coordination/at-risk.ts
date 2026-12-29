@@ -43,25 +43,47 @@ const lines = (s: string): string[] => s.split("\n").map((l) => l.trim()).filter
 export async function atRisk(root: string, now: number = Date.now()): Promise<AtRisk[]> {
   const git = (cwd: string, args: string[]) => runGitAsync(cwd, args, GIT_MS)
   const main = trunk(root)
-  const [refs, remotes, names] = await Promise.all([
-    git(root, ["for-each-ref", "--format=%(refname:short)%09%(upstream:short)%09%(upstream:remotename)", "refs/heads/"]),
+  const [refs, remotes, names, unpushed] = await Promise.all([
+    git(root, ["for-each-ref", "--format=%(refname:short)%09%(objectname)%09%(upstream:short)%09%(upstream:remotename)", "refs/heads/"]),
     git(root, ["for-each-ref", "--format=%(refname:short)", "refs/remotes/"]),
     git(root, ["remote"]),
+    // Every commit on no remote, with its parents and its time: which branch each is of is read from these, one git run for all the branches.
+    git(root, ["log", "--format=%H%x09%P%x09%ct", "--branches", "--not", "--remotes"]),
   ])
   // A clone with no remote keeps everything on this disk by choice.
   if (!refs.ok || !names.ok || !lines(names.out).length) return []
   const tracking = new Set(lines(remotes.out))
   const branches = lines(refs.out).map((l) => {
-    const [branch = "", upstream = "", remote = ""] = l.split("\t")
+    const [branch = "", tip = "", upstream = "", remote = ""] = l.split("\t")
     // The trunk and a line are compared with their own remote branch: their upstream, else origin's of that name.
     const own = upstream || (tracking.has(`origin/${branch}`) ? `origin/${branch}` : "")
     const kind: AtRisk["kind"] = branch === main ? "trunk" : branch.startsWith(LINE_PREFIX) ? "line" : "branch"
-    return { branch, kind, own, remote: remote || (own ? own.split("/")[0]! : "origin") }
+    return { branch, tip, kind, own, remote: remote || (own ? own.split("/")[0]! : "origin") }
   })
+  const alone = new Map(
+    (unpushed.ok ? lines(unpushed.out) : []).map((l) => {
+      const [sha = "", parents = "", time = ""] = l.split("\t")
+      return [sha, { parents: parents.split(" ").filter(Boolean), time: Number(time) }] as const
+    }),
+  )
+  /** The times of the commits on no remote that `tip` reaches: what is beyond a pushed commit is pushed too. */
+  const timesFrom = (tip: string): number[] => {
+    const seen = new Set<string>()
+    const next = [tip]
+    while (next.length) {
+      const sha = next.pop()!
+      if (seen.has(sha) || !alone.has(sha)) continue
+      seen.add(sha)
+      next.push(...alone.get(sha)!.parents)
+    }
+    return [...seen].map((sha) => alone.get(sha)!.time)
+  }
   const commitRuns = branches.map(async (b): Promise<AtRisk | null> => {
-    const not = b.kind !== "branch" && b.own ? [`refs/remotes/${b.own}`] : ["--remotes"]
-    const r = await git(root, ["log", "--format=%ct", `refs/heads/${b.branch}`, "--not", ...not])
-    const times = r.ok ? lines(r.out).map(Number) : []
+    let times: number[]
+    if (b.kind !== "branch" && b.own) {
+      const r = await git(root, ["log", "--format=%ct", `refs/heads/${b.branch}`, "--not", `refs/remotes/${b.own}`])
+      times = r.ok ? lines(r.out).map(Number) : []
+    } else times = timesFrom(b.tip)
     if (!times.length) return null
     const oldest = Math.min(...times) * 1000
     const push = b.kind === "branch" || !b.own ? `git push -u ${b.remote} ${b.branch}` : `git push ${b.remote} ${b.branch}`

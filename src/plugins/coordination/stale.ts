@@ -5,7 +5,20 @@
 
 import { statSync } from "node:fs"
 import { join } from "node:path"
-import { allRefNames, bool, type Command, type Context, gitOrNull, isAncestor, parse, rendered, type SummarySection, trunk, worktrees } from "../../core/api.ts"
+import {
+  allRefNames,
+  bool,
+  type Command,
+  type Context,
+  gitOrNull,
+  isAncestor,
+  parse,
+  readGitAhead,
+  rendered,
+  type SummarySection,
+  trunk,
+  worktrees,
+} from "../../core/api.ts"
 import type { Claim, Pass } from "./index.ts"
 import { ahead, landedTip, plural } from "./worktrees.ts"
 import { baseOf, gateOfLine } from "./lines.ts"
@@ -78,9 +91,19 @@ export function readStaleAfter(options: Record<string, unknown>): number {
 
 const localBranches = (repo: string): string[] => (gitOrNull(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads") ?? "").split("\n").filter(Boolean)
 
+/** What a worktree is asked for what is not committed in it. */
+const CHANGES_ASKED = ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"]
+
+/**
+ * Ask every worktree of `repos` what is not committed in it, all at once, for `changes` to read: each status is a process
+ * of its own, a second or more in a large worktree on a busy machine. Only inside a read scope, which keeps the answers.
+ */
+export const readChangesAhead = (repos: readonly string[]): Promise<void> =>
+  readGitAhead([...new Set(repos.flatMap((r) => worktrees(r).slice(1).map((w) => w.path)))].map((cwd) => ({ cwd, args: CHANGES_ASKED })))
+
 /** The paths `git status` reports in a worktree, with the newest instant one of them changed. */
 export function changes(path: string): { paths: string[]; newest: number } {
-  const out = gitOrNull(path, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none") ?? ""
+  const out = gitOrNull(path, ...CHANGES_ASKED) ?? ""
   const paths = out.split("\n").filter(Boolean).map((l) => l.slice(3).replace(/^.* -> /, ""))
   let newest = NaN
   for (const p of paths) {

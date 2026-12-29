@@ -51,6 +51,8 @@ export interface Release {
   tag: string
   prerelease: boolean
   assets: Record<string, string>
+  /** The commit its tag names, when the source's tags were read with git. */
+  commit?: string
 }
 
 /**
@@ -174,17 +176,26 @@ export async function listReleases(r: ReleaseRepo, timeoutMs = 10_000): Promise<
  * the plain addresses of its two assets under `downloads`. Null when git cannot read the source's tags.
  */
 async function tagReleases(source: string, name: string, downloads: string, timeoutMs: number): Promise<Release[] | null> {
-  const r = await runGitAsync(process.cwd(), ["ls-remote", "--tags", "--refs", "--", source, "v*"], timeoutMs)
+  const r = await runGitAsync(process.cwd(), ["ls-remote", "--tags", "--", source, "v*"], timeoutMs)
   if (!r.ok) return null
   const out: Release[] = []
-  for (const line of r.out.split("\n")) {
-    const ref = line.split("\t")[1]?.trim() ?? ""
+  // Each tag, and beside an annotated one the commit it names, `<tag>^{}`: the same read tells both.
+  const refs = r.out.split("\n").map((line) => line.split("\t").map((x) => x.trim()))
+  const commits = new Map(refs.map(([sha = "", ref = ""]) => [ref, sha]))
+  for (const [, ref = ""] of refs) {
     const tag = ref.replace(/^refs\/tags\//, "")
     if (!ref.startsWith("refs/tags/") || !isVersion(tag)) continue
     const version = bareVersion(tag)
     const file = archiveName(name, version)
     const at = `${downloads}/download/${tag}`
-    out.push({ version, tag, prerelease: isPrerelease(version), assets: { [file]: `${at}/${file}`, [`${file}.sha256`]: `${at}/${file}.sha256` } })
+    const commit = commits.get(`${ref}^{}`) ?? commits.get(ref) ?? ""
+    out.push({
+      version,
+      tag,
+      prerelease: isPrerelease(version),
+      ...(/^[0-9a-f]{40}$/.test(commit) ? { commit } : {}),
+      assets: { [file]: `${at}/${file}`, [`${file}.sha256`]: `${at}/${file}.sha256` },
+    })
   }
   return out.sort((a, b) => compareVersions(b.version, a.version))
 }

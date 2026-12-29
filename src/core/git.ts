@@ -12,7 +12,8 @@ import { dirname, join, relative, resolve, sep } from "node:path"
 import { isRegularFile, walkFiles } from "./files.ts"
 import { sleepSync, transientText } from "./net.ts"
 import { spawnSyncFed } from "./spawn-fed.ts"
-import { fastGit } from "./git-fast.ts"
+import { type Dirs, fastGit } from "./git-fast.ts"
+import { CommitGraph, GRAPH_ARGS, graphQuestion } from "./git-graph.ts"
 
 let calls = 0
 /** How many git processes this module has started: what the cost of a cross-branch read is measured in. */
@@ -148,50 +149,192 @@ function spawnGitNow(cwd: string, args: string[], opts: GitOptions, encoding: "u
   })
 }
 
-/** The git runs a read scope has answered, by directory and arguments; null outside every read scope. */
-let readMemo: Map<string, GitRun> | null = null
+/** What a read scope has learned of one repository: the runs answered, by directory, arguments and input, and its commits. */
+interface Learned {
+  runs: Map<string, GitRun>
+  /** How many questions about its commits were asked: after the first few, they are all read at once. */
+  asked: number
+  /** Undefined until read; null when it is not to be used, and each question is git's. */
+  graph?: CommitGraph | null
+}
+
+/** What the read scopes under way have learned, by the repository's common git directory (else the folder asked in); null outside every scope. */
+let learned: Map<string, Learned> | null = null
+/** The git directories of each folder asked in, in the scopes under way. */
+let folders = new Map<string, Dirs | null>()
 let readScopes = 0
 let readScopeCount = 0
+
+/** The questions about commits that git answers one by one before a scope reads the whole graph: a command that asks two never pays for it. */
+const FEW_QUESTIONS = 3
 
 /** Which read scope is under way, a number new with each outermost one; null outside every one. What else a scope
  * reads once (the metrics' records) is kept by it. */
 export const readScope = (): number | null => (readScopes > 0 ? readScopeCount : null)
 
-/**
- * Run `read`, which only reads, with each git question it asks answered once: the same command in the same directory
- * asked again (the trunk, the worktrees, the branches, which every cross-branch read asks) is given the first answer.
- * What a read sees is the project as it was when the scope began, which is what one screen or one summary shows.
- * Scopes may overlap (the bridge renders views concurrently): the answers are kept until the last one ends.
- */
-export async function gitReadScope<T>(read: () => T | Promise<T>): Promise<T> {
+/** Begin a read scope (gitReadScope); what it returns ends it, once. For a caller whose reads are not one function. */
+export function openReadScope(): () => void {
   if (readScopes++ === 0) {
-    readMemo = new Map()
+    learned = new Map()
+    folders = new Map()
     readScopeCount++
   }
+  let open = true
+  return () => {
+    if (!open) return
+    open = false
+    if (--readScopes === 0) learned = null
+  }
+}
+
+/**
+ * Run `read` with each git question it asks answered once: the same command in the same directory
+ * asked again (the trunk, the worktrees, the branches, which every cross-branch read asks) is given the first answer,
+ * and the questions about how commits stand to each other are answered from one read of them all (core/git-graph.ts).
+ * What a read sees is the project as it was when the scope began, which is what one screen or one summary shows. A git
+ * command that writes makes the scope forget what it learned of that repository; a caller that changes a file git
+ * tracks by itself says so with forgetGitReads. Scopes may overlap (the bridge renders views concurrently): the
+ * answers are kept until the last one ends.
+ */
+export async function gitReadScope<T>(read: () => T | Promise<T>): Promise<T> {
+  const end = openReadScope()
   try {
     return await read()
   } finally {
-    if (--readScopes === 0) readMemo = null
+    end()
   }
+}
+
+/** gitReadScope for a read that does not wait for anything. */
+export function gitReadScopeSync<T>(read: () => T): T {
+  const end = openReadScope()
+  try {
+    return read()
+  } finally {
+    end()
+  }
+}
+
+/** Forget what the read scopes under way learned: what the caller just changed on disk is read again. */
+export function forgetGitReads(): void {
+  learned?.clear()
+  folders.clear()
+}
+
+const READS = new Set(
+  ("rev-parse rev-list merge-base log show show-ref cat-file for-each-ref status diff diff-tree diff-index diff-files ls-files ls-tree ls-remote describe " +
+    "name-rev blame grep shortlog version var check-ignore check-attr cherry clone archive").split(" "),
+)
+
+/** Whether `git <args>` only reads the repository it runs in; anything not known to is taken as a write. */
+export function onlyReads(args: readonly string[]): boolean {
+  let i = 0
+  while (args[i] === "-c") i += 2
+  const [command = "", sub] = args.slice(i)
+  const rest = args.slice(i + 1)
+  if (READS.has(command)) return true
+  if (command === "worktree") return sub === "list"
+  if (command === "remote") return sub === undefined || sub === "get-url" || sub === "-v"
+  if (command === "tag") return sub === "--list" || sub === "-l"
+  if (command === "branch") return sub === "--list" || sub === "--show-current"
+  if (command === "config") {
+    return rest.length === 1 || /^--(get|get-all|get-regexp|list)$/.test(sub ?? "") ||
+      (/^--(local|global|system)$/.test(sub ?? "") && /^--(get|get-all|get-regexp|list)$/.test(rest[1] ?? ""))
+  }
+  return false
+}
+
+/** The git directories of `cwd`, looked up once in a scope; null when this cannot tell (not a repository, or a folder the program's fence keeps from it). */
+function dirsOf(cwd: string): Dirs | null {
+  const kept = learned ? folders.get(cwd) : undefined
+  if (kept !== undefined) return kept
+  let dirs: Dirs | null = null
+  try {
+    dirs = gitDirsOf(cwd)
+  } catch {
+    // git's to say
+  }
+  if (learned) folders.set(cwd, dirs)
+  return dirs
+}
+
+const learnedOf = (scope: Map<string, Learned>, cwd: string): Learned => {
+  const key = dirsOf(cwd)?.common ?? cwd
+  let l = scope.get(key)
+  if (!l) scope.set(key, l = { runs: new Map(), asked: 0 })
+  return l
 }
 
 /** The one way the program runs git. Never throws: the result says what happened. */
 export function runGit(cwd: string, args: string[], opts: GitOptions = {}): GitRun {
-  const memo = readMemo && opts.input === undefined && opts.env === undefined ? readMemo : null
-  const key = memo ? `${cwd}\0${args.join("\0")}` : ""
-  const kept = memo?.get(key)
-  if (kept) return kept
   const asked = () => retryingNetwork(args, () => runGitNow(cwd, args, opts), NETWORK_RETRY_PAUSES_MS, sleepSync)
+  const reads = onlyReads(args)
+  const scope = learned
+  if (scope && !reads) {
+    try {
+      return asked()
+    } finally {
+      forgetRepository(cwd)
+    }
+  }
+  const plain = opts.input === undefined && opts.env === undefined
+  const memo = scope && opts.env === undefined && typeof (opts.input ?? "") === "string" ? learnedOf(scope, cwd) : null
+  const key = memo ? runKey(cwd, args, opts.input as string | undefined) : ""
+  const kept = memo?.runs.get(key)
+  if (kept) return kept
   // What only reads git's own files is answered from them, without a process (core/git-fast.ts).
-  const run = (opts.input === undefined && opts.env === undefined && opts.timeoutMs === undefined ? fastRun(cwd, args, asked) : null) ?? asked()
-  memo?.set(key, run)
+  const run = (plain && opts.timeoutMs === undefined ? fastRun(cwd, args, asked) ?? (memo && graphRun(memo, cwd, args)) : null) ?? asked()
+  memo?.runs.set(key, run)
   return run
+}
+
+const runKey = (cwd: string, args: readonly string[], input?: string): string => `${cwd}\0${args.join("\0")}${input === undefined ? "" : `\0<\0${input}`}`
+
+/** Forget what the scopes learned of the repository `cwd` is in: a git command has just written there. */
+function forgetRepository(cwd: string): void {
+  learned?.delete(dirsOf(cwd)?.common ?? cwd)
+  learned?.delete(cwd)
+  folders.clear()
+}
+
+/** What the commits of the scope's repository answer, reading them the first time enough is asked of them; null when git must be asked. */
+function graphRun(memo: Learned, cwd: string, args: string[]): GitRun | null {
+  if (memo.graph === null || process.env["NAIMA_GIT_SPAWN"] || !graphQuestion(args)) return null
+  const dirs = dirsOf(cwd)
+  if (!dirs) return null
+  if (memo.graph === undefined) {
+    if (memo.asked++ < FEW_QUESTIONS) return null
+    const all = runGitNow(cwd, [...GRAPH_ARGS], {})
+    memo.graph = all.ok ? CommitGraph.read(all.out) : null
+  }
+  try {
+    return memo.graph?.ask(dirs, args) ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Ask git several questions at once, inside a read scope, without waiting for each in turn: each answer is kept for
+ * whoever asks the same with runGit after. For reads that each need a process of their own, such as every worktree's
+ * status. One that takes longer than `timeoutMs` is asked again by whoever needs it, unless `final`: then having no
+ * answer in that time is the answer, which is what a question to the network wants.
+ */
+export async function readGitAhead(
+  asked: readonly { cwd: string; args: string[] }[],
+  opts: { timeoutMs?: number; final?: boolean } = {},
+): Promise<void> {
+  if (!learned) return
+  await Promise.all(asked.map(async (q) => {
+    const r = await runGitAsync(q.cwd, q.args, opts.timeoutMs ?? 120_000)
+    if (opts.final && learned) learnedOf(learned, q.cwd).runs.set(runKey(q.cwd, q.args), r)
+  }))
 }
 
 /** What git-fast answers, or null: a read the program's own fence refuses (a worktree outside the project) is git's to make. */
 function fastRun(cwd: string, args: string[], asked: () => GitRun): GitRun | null {
   try {
-    return fastGit(cwd, args, gitDirsOf(cwd), asked)
+    return fastGit(cwd, args, dirsOf(cwd), asked)
   } catch {
     return null
   }
@@ -248,11 +391,20 @@ export function http2Refused(args: readonly string[], err: string): boolean {
  * uses (the tick's update check). It never prompts for credentials, and never throws: a timeout is a failed run that says so.
  */
 export async function runGitAsync(cwd: string, args: string[], timeoutMs: number): Promise<GitRun> {
+  const reads = onlyReads(args)
+  const memo = learned && reads ? learnedOf(learned, cwd) : null
+  const key = runKey(cwd, args)
+  const kept = memo?.runs.get(key)
+  if (kept) return kept
   await takeSlot()
   try {
-    const r = await spawnGitAsync(cwd, args, timeoutMs)
-    return !r.ok && http2Refused(args, r.err) ? await spawnGitAsync(cwd, ["-c", "http.version=HTTP/1.1", ...args], timeoutMs) : r
+    const first = await spawnGitAsync(cwd, args, timeoutMs)
+    const r = !first.ok && http2Refused(args, first.err) ? await spawnGitAsync(cwd, ["-c", "http.version=HTTP/1.1", ...args], timeoutMs) : first
+    // One the time limit ended has no status and is no answer. What a write made the scope forget meanwhile is not remembered: `memo` is no longer the scope's.
+    if (memo && r.status !== undefined) memo.runs.set(key, r)
+    return r
   } finally {
+    if (!reads && learned) forgetRepository(cwd)
     freeSlot()
   }
 }
@@ -272,6 +424,9 @@ const freeSlot = (): void => {
   asyncWaiting.shift()?.()
 }
 
+/** What a git run past its time limit is given more, for this process to hear that it had ended. */
+const HEARD_MS = 100
+
 function spawnGitAsync(cwd: string, args: string[], timeoutMs: number): Promise<GitRun> {
   calls++
   const env = { ...(envFor(cwd) ?? process.env), GIT_TERMINAL_PROMPT: "0" }
@@ -287,9 +442,13 @@ function spawnGitAsync(cwd: string, args: string[], timeoutMs: number): Promise<
       done(r)
     }
     const child = spawn("git", args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] })
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL")
-      finish({ ok: false, out: "", err: `no answer within ${Math.round(timeoutMs / 1000)} s`, notInstalled: false })
+    // The time runs while this process is busy with something else and hears nothing: a git that ended meanwhile is heard
+    // first, in the moment more it is given, or its answer would be lost to a limit it never reached.
+    let timer = setTimeout(() => {
+      timer = setTimeout(() => {
+        child.kill("SIGKILL")
+        finish({ ok: false, out: "", err: `no answer within ${Math.round(timeoutMs / 1000)} s`, notInstalled: false })
+      }, HEARD_MS)
     }, timeoutMs)
     child.stdout?.on("data", (b) => (out += String(b)))
     child.stderr?.on("data", (b) => (err += String(b)))

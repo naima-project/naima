@@ -4,10 +4,11 @@
 // where a stance named <name> is the repository naima-stance-<name>. A real
 // registry replaces `stanceRegistry` alone.
 
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
-import { join, posix } from "node:path"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { dirname, join, posix } from "node:path"
 import { parseDescriptor, PLUGIN_DESCRIPTOR } from "./descriptor.ts"
 import { NaimaError } from "./errors.ts"
+import { writeFileAtomic } from "./files.ts"
 import { projectFiles, runGit } from "./git.ts"
 import { CHECKSUM_MISMATCH, clearDownloads, fetchReleaseOf, releaseRepo } from "./releases.ts"
 import { describeError } from "./net.ts"
@@ -118,9 +119,12 @@ export function hasCommit(dir: string, commit: string): boolean {
   return runGit(dir, ["cat-file", "-e", `${commit}^{commit}`]).ok
 }
 
+/** What a stance's repository is asked for its heads: asked of several at once by who reads more than one (readGitAhead). */
+export const headsAsked = (git: string): string[] => ["ls-remote", "--", git, "HEAD", "refs/heads/*"]
+
 /** The heads of `git`, by branch name, and the commit its HEAD names; the reason it cannot be read otherwise. */
 function remoteHeads(cwd: string, git: string): { heads: Map<string, string>; head: string; defaultBranch: string | undefined } | { reason: string } {
-  const r = runGit(cwd, ["ls-remote", "--", git, "HEAD", "refs/heads/*"])
+  const r = runGit(cwd, headsAsked(git))
   if (!r.ok) return { reason: `cannot reach ${git}: ${r.err.split("\n")[0] || "git ls-remote failed"}` }
   const heads = new Map<string, string>()
   let head = ""
@@ -135,14 +139,22 @@ function remoteHeads(cwd: string, git: string): { heads: Map<string, string>; he
   return { heads, head, defaultBranch: same.find((n) => n === "main" || n === "master") ?? same[0] }
 }
 
-/** The stance's commit `pin` against its repository along the line it follows (`followed` when recorded). `work` is a folder Naima may write. */
-export function stanceLine(cwd: string, git: string, pin: string, followed: string | undefined, work: string): StanceLine {
+/**
+ * The stance's commit `pin` against its repository along the line it follows (`followed` when recorded). `work` is a
+ * folder Naima may write. With `kept`, a file, an answer its history had to be cloned for is kept there with the heads
+ * it was given for: the same heads have the same history, so the next question clones nothing.
+ */
+export function stanceLine(cwd: string, git: string, pin: string, followed: string | undefined, work: string, kept?: string): StanceLine {
   const r = remoteHeads(cwd, git)
   if ("reason" in r) return { kind: "unreached", reason: r.reason }
   const { heads, head, defaultBranch } = r
   if (!followed && head === pin) return { kind: "same", branch: defaultBranch ?? "HEAD", viaDefault: true }
   if (followed && !heads.has(followed)) return { kind: "unknown", why: `the branch ${followed}, which the pin follows, is not in ${git}` }
   if (followed && heads.get(followed) === pin) return { kind: "same", branch: followed, viaDefault: followed === defaultBranch }
+  const asked = JSON.stringify([git, pin, followed ?? "", head, [...heads].sort()])
+  const key = `${git} ${pin}`
+  const remembered = kept ? answersIn(kept)[key] : undefined
+  if (remembered?.asked === asked) return remembered.line
   const found = withClone(work, git, (dir): StanceLine => {
     if (!hasCommit(dir, pin)) return { kind: "unknown", why: `the pin ${pin.slice(0, 12)} is on no branch of ${git}: no newer version can be told` }
     const on = runGit(dir, ["for-each-ref", "--contains", pin, "--format=%(refname:short)", "refs/heads"]).out.split("\n").filter(Boolean)
@@ -157,7 +169,25 @@ export function stanceLine(cwd: string, git: string, pin: string, followed: stri
     const viaDefault = branch === defaultBranch
     return tip === pin ? { kind: "same", branch, viaDefault } : { kind: "newer", commit: tip, branch, viaDefault }
   })
+  if (found && kept) {
+    try {
+      mkdirSync(dirname(kept), { recursive: true })
+      writeFileAtomic(kept, JSON.stringify({ ...answersIn(kept), [key]: { asked, line: found } }))
+    } catch {
+      // not kept: the next question clones again
+    }
+  }
   return found ?? { kind: "unreached", reason: `cannot reach ${git}: its history could not be cloned` }
+}
+
+/** The answers kept in `file`, by the stance's repository and pin; none when it is not there or cannot be read. */
+function answersIn(file: string): Record<string, { asked: string; line: StanceLine }> {
+  try {
+    const v: unknown = JSON.parse(readFileSync(file, "utf8"))
+    return v && typeof v === "object" ? v as Record<string, { asked: string; line: StanceLine }> : {}
+  } catch {
+    return {}
+  }
 }
 
 /** How a commit stands to the pin: the same, a descendant, an ancestor (older), or neither. */

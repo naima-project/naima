@@ -13,6 +13,7 @@ import {
   CLI_TRAILER,
   type Context,
   currentBranch,
+  forgetGitReads,
   gitOrNull,
   gitReason,
   isAncestor,
@@ -441,7 +442,12 @@ export function applyPlan(plan: SweepPlan): { dropped: SweepItem[]; failed: Swee
   const failed: SweepItem[] = []
   for (const d of plan.drops) {
     try {
-      d.run()
+      try {
+        d.run()
+      } finally {
+        // It may have removed a file git tracks, not only run git: what is read next is read again.
+        forgetGitReads()
+      }
       dropped.push({ kind: d.kind, subject: d.subject, next: d.next })
     } catch (e) {
       failed.push({ kind: d.kind, subject: d.subject, next: e instanceof Error ? e.message.split("\n")[0] ?? "" : String(e) })

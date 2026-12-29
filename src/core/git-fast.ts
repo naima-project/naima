@@ -90,6 +90,23 @@ function headSha(d: Dirs): string | null {
   return l.sha ?? resolveRef(d, l.target!)
 }
 
+/**
+ * The commit or object `name` names, looked for where git looks and in its order, when only one place has it: a whole
+ * hash, HEAD, a full ref name, a local branch, a remote-tracking one. Null when there is none, or when git would have to
+ * choose (a branch and a tag of one name, a file of the git directory).
+ */
+export function nameSha(d: Dirs, name: string): string | null {
+  if (SHA.test(name)) return name
+  if (!files(d)) return null
+  if (name === "HEAD") return headSha(d)
+  const packedRefs = packed(d.common)
+  if (name.startsWith("refs/")) return resolveRef(d, name, packedRefs)
+  if ([d.own, d.common].some((dir) => isFile(join(dir, ...name.split("/"))))) return null
+  const places = [`refs/${name}`, `refs/tags/${name}`, `refs/heads/${name}`, `refs/remotes/${name}`, `refs/remotes/${name}/HEAD`]
+  const found = places.map((p) => resolveRef(d, p, packedRefs)).filter((sha) => sha !== null)
+  return found.length === 1 ? found[0]! : null
+}
+
 const globby = (p: string): boolean => /[*?[\\]/.test(p)
 
 /** Whether the ref `name` is one of `pattern`, as for-each-ref matches: the pattern's own, or below it. */

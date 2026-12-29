@@ -35,7 +35,9 @@ import {
   gitReason,
   LAND_IT,
   nativePath,
+  openReadScope,
   ownIdentity,
+  readGitAhead,
   runGit,
   runGitAsync,
   SETUP_TRAILER,
@@ -174,6 +176,7 @@ import {
   record,
   type Schedule,
   startTick,
+  stateDir,
   tickDir,
   type TickResult,
   type TickTask,
@@ -183,6 +186,7 @@ import { startSession } from "./origin.ts"
 import type { TickJob } from "./types.ts"
 import {
   appsBelow,
+  headsAsked,
   isApp,
   notAStance,
   STANCE_ADOPT,
@@ -359,7 +363,7 @@ async function releaseNews(t: Target, lock: Lock, timeoutMs?: number, channel?: 
   const version = plan.release.version
   const base = { from: lockLabel(lock), to: `version ${version}`, version, channel: plan.channel, branch: lock.branch ?? "main" }
   if (plan.kind === "current") return { ...base, current: true, commit: lock.commit, migrating: false, ahead: false }
-  const commit = tagCommit(t, plan.release.tag)
+  const commit = plan.release.commit ?? tagCommit(t, plan.release.tag)
   const ahead = !lock.version && commit !== null && commit !== lock.commit && isAncestor(t.program, commit, lock.commit)
   return { ...base, current: ahead || commit === lock.commit, commit, migrating: !ahead, ahead }
 }
@@ -1567,8 +1571,10 @@ function stanceNews(root: string, raw: Record<string, unknown>, work: string): {
   const lines: string[] = []
   const notices: Notice[] = []
   const unreached: string[] = []
+  const state = stateDir(root)
+  const kept = state ? join(state, "stance-lines.json") : undefined
   for (const s of adoptedStances(raw)) {
-    const line = stanceLine(root, s.git, s.commit, s.branch, work)
+    const line = stanceLine(root, s.git, s.commit, s.branch, work, kept)
     if (line.kind === "unreached") unreached.push(s.name)
     else if (line.kind === "newer") {
       const text = `The stance ${s.name} has a newer version: ${short(s.commit)} → ${short(line.commit)}${line.viaDefault ? "" : `, on ${line.branch}`}. ` +
@@ -1758,6 +1764,24 @@ const bannerLine = (me: Running | null, lock: Lock): string =>
  * check; never moves the lock, never starts a run. With --hook, prints it as the tool's session-start hook wants it.
  */
 async function hello(args: string[], opts: CliOptions, place: Located, io: IO): Promise<number> {
+  // Up to the tick hello only reads, but for the little the sections do by themselves: each git question is asked once,
+  // and those about commits are answered from one read of them all (openReadScope in git.ts).
+  const endReads = openReadScope()
+  try {
+    return await greet(args, opts, place, io, endReads)
+  } finally {
+    endReads()
+  }
+}
+
+/** How long a stance's repository may take to say its heads at a session start: past it, hello says it could not be reached. */
+const STANCE_MS = 10_000
+
+/** A promise's outcome, so that one awaited later never fails unheard. */
+const settled = <T>(p: Promise<T>): Promise<{ value: T } | { error: unknown }> => p.then((value) => ({ value }), (error: unknown) => ({ error }))
+
+/** What hello does and prints, within its read scope, which `endReads` ends before the tick's jobs write. */
+async function greet(args: string[], opts: CliOptions, place: Located, io: IO, endReads: () => void): Promise<number> {
   const { tool, rest } = hookTool(args, "hello")
   const at = rest.indexOf("--session")
   const given = at === -1 ? undefined : rest[at + 1]
@@ -1776,6 +1800,11 @@ async function hello(args: string[], opts: CliOptions, place: Located, io: IO): 
   const session = startSession(place.root, now(), given ?? (hookInput ? tool?.sessionOf?.(hookInput) : undefined) ?? pinned)
   // Every later command of this session runs under it where the tool lets a hook say so: a successor's hello in the same checkout then cannot be taken for this session.
   if (session && tool?.pinSession && opts.launched) tool.pinSession(process.env, session)
+  // What the network is asked goes out first and all at once, and is answered while this project is read.
+  const t = policy === "off" ? null : targetOf(place, lock, opts)
+  const newsAsked = t ? settled(releaseNews(t, lock)) : null
+  const stancesAsked = t && readGitAhead(adoptedStances(raw).map((s) => ({ cwd: place.root, args: headsAsked(s.git) })), { timeoutMs: STANCE_MS, final: true })
+  await new Promise((go) => setTimeout(go, 0))
   // The project, and what waits on the owner, read while the update check runs: a section that runs git, such as the
   // work at risk, runs beside it. Said after it, in their place.
   const early = openProject(place, opts, { ...io, err: () => {} }).then((ctx) => ({ ctx, waiting: atSessionStart(ctx) }))
@@ -1808,10 +1837,11 @@ async function hello(args: string[], opts: CliOptions, place: Located, io: IO): 
     // a naima.json this Naima cannot read: the next command says why
   }
   if (policy === "off") lines.push(`Updates are not checked (${DATA_FILE}: "updates": "off"); naima update --check checks on request.`)
-  else {
-    const t = targetOf(place, lock, opts)
+  else if (t && newsAsked) {
     try {
-      const news = await releaseNews(t, lock)
+      const asked = await newsAsked
+      if ("error" in asked) throw asked.error
+      const news = asked.value
       if (news) {
         recorded(checkedRelease(news))
         lines.push(...newsLines(news))
@@ -1831,6 +1861,7 @@ async function hello(args: string[], opts: CliOptions, place: Located, io: IO): 
     }
   }
   if (policy !== "off") {
+    await stancesAsked
     const stances = stanceNews(place.root, raw, join(trackerOf(place.data), STANCES_WORK))
     lines.push(...stances.lines)
     if (stances.newer) waits = true
@@ -1902,6 +1933,7 @@ async function hello(args: string[], opts: CliOptions, place: Located, io: IO): 
     } catch {
       // an offer that cannot be rendered here is left out
     }
+    endReads()
     const { shown } = await endTick(beginTick(opts, place, ctx))
     for (const n of shown) if (n.level === "urgent") decisions.push(`URGENT: ${n.text}${n.ack ? ` Only the owner acknowledges it: ${n.ack}.` : ""}`)
   } catch {
