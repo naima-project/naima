@@ -1,5 +1,5 @@
 // A shell command read as the list of commands it runs in turn, for telling what a hook's command holds besides Naima's
-// own (adapters/claude-code.ts). Only a plain list is read, commands joined by `&&`, `;` or a new line: what is taken out
+// own (an adapter's hooks). Only a plain list is read, commands joined by `&&`, `;` or a new line: what is taken out
 // of it leaves the others running as they did. Anything more — a pipe, `||`, a group, a command in another's words, a
 // loop — ties its commands together, and is left to a person.
 
