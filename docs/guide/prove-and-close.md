@@ -302,7 +302,8 @@ The verifier `naima-codegen` comes with Naima and needs no plugin. It runs those
 - `properties` runs `check-refinement --properties`, which checks every property item of the codegen project on the refined systems.
 - The path of one of those items' `.mcf` files, from the codegen project, judges the property on that file alone.
 - `program` is for another `model`: a `.mcrl2` file that is a whole program, with its parallel processes. It runs `naima-codegen check-program`, which compiles the
-  program and compares its steps, in every state that it reaches, with those that mCRL2 gives.
+  program and compares its steps, in every state that it reaches, with those that mCRL2 gives, by strong bisimilarity. It is `violated` only when a difference was
+  found; a tool that fails, or a model that is refused, is an error, and what is the same only up to silent steps is not taken for the same.
 
 ```sh
 naima new properties "the generated form stays inside its model"
@@ -316,7 +317,8 @@ naima verify <property>
 makes the property no longer current. A project naima-codegen refuses is recorded as an error whose output begins `refused:`.
 
 For `program`, `verifierOptions` may name in `against` the model that mCRL2 reads instead, where the program creates processes and mCRL2 cannot linearise it: the
-same with all of them there from the start. `maxStates` is the most states to explore: a run that passes it is `unknown`. The run reads the model, the files that
+same with all of them there from the start. `sourceRoot` is the folder that the includes may not leave, when it is not that of the model.
+`maxStates` is the most states to explore: a run that passes it is `unknown`, and so is one in which mCRL2 gives two answers. The run reads the model, the files that
 it includes and the one in `against`. It needs cargo and the mCRL2 tools.
 
 `naima tools` does not install naima-codegen, and it has no releases yet. The verifier is made for one commit of it. Clone the repository, check out that commit
@@ -324,7 +326,7 @@ and put its `naima-codegen` script on `PATH`. The script runs through uv (`naima
 
 ```sh
 git clone https://github.com/naima-project/naima-codegen
-git -C naima-codegen checkout 2d2058037e2b7da781daf13b45b16e93a8650fe2
+git -C naima-codegen checkout e8a39d335136ee35492c578adf7ee997687f503b
 ```
 
 Each run records the commit the script runs from, with a note when it isn't the pinned one. Without the script, the run is an error whose output begins

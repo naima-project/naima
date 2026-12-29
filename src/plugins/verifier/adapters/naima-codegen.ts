@@ -13,10 +13,10 @@
 //
 // A model that is a `.mcrl2` file is a whole program, and its property is:
 //
-//   program        naima-codegen check-program [--against SPEC] [--max-states N] MODEL
+//   program        naima-codegen check-program [--against SPEC] [--source-root DIR] [--max-states N] MODEL
 //                  the program that is compiled from it takes the steps that mCRL2 gives
 //
-// whose first line of output is `<file>: <answer>`, its inputs the model, what it includes and SPEC.
+// whose steps are compared by strong bisimilarity, whose first line of output is `<file>: <answer>`, its inputs the model, what it includes and SPEC.
 //
 // check-refinement prints one line per check, `<group> §<section> <check>: holds` or
 // `FAILS …` (an observer: `FIRED …`), and exits 1 when one fails; a project it
@@ -50,7 +50,7 @@ export const CODEGEN_REPOSITORY = "https://github.com/naima-project/naima-codege
  * The naima-codegen this adapter is made for: a commit of its repository, which has no releases. The commit's git
  * object id is its checksum: git verifies the content against it when the commit is checked out.
  */
-export const CODEGEN_PIN = { commit: "2d2058037e2b7da781daf13b45b16e93a8650fe2", repository: CODEGEN_REPOSITORY }
+export const CODEGEN_PIN = { commit: "e8a39d335136ee35492c578adf7ee997687f503b", repository: CODEGEN_REPOSITORY }
 
 const short = (commit: string): string => commit.slice(0, 12)
 
@@ -267,6 +267,10 @@ export function codegenVerifier(config: { run?: CodegenRunner; program?: string 
   async function checkProgram({ model, options, progress = NO_PROGRESS }: VerifyRequest, ctx: Context): Promise<VerifyResult> {
     const against = againstOf(options, ctx.root)
     if ("wrong" in against) return { verdict: "error", output: against.wrong }
+    const root = options["sourceRoot"]
+    if (root !== undefined && (typeof root !== "string" || isAbsolute(root) || relative(ctx.root, resolve(ctx.root, root)).startsWith(".."))) {
+      return { verdict: "error", output: "verifierOptions.sourceRoot must be a folder of the project, from its root" }
+    }
     const most = options["maxStates"]
     if (most !== undefined && !(Number.isSafeInteger(most) && (most as number) > 0)) {
       return { verdict: "error", output: "verifierOptions.maxStates must be a whole number of states" }
@@ -277,6 +281,7 @@ export function codegenVerifier(config: { run?: CodegenRunner; program?: string 
     const args = [
       "check-program",
       ...(against.file ? ["--against", named(against.file)] : []),
+      ...(root !== undefined ? ["--source-root", root as string] : []),
       ...(most !== undefined ? ["--max-states", String(most)] : []),
       named(model),
     ]
@@ -289,12 +294,18 @@ export function codegenVerifier(config: { run?: CodegenRunner; program?: string 
     const head = `${basename(model)}: `
     const answer = r.stdout.split(/\r?\n/).find((l) => l.startsWith(head))?.slice(head.length)
     const details = { check: "program", ...(against.file ? { against: named(against.file) } : {}), ...(answer !== undefined ? { answer } : {}) }
-    if (r.exit === 0 && answer?.startsWith("same")) return { verdict: "holds", output: log, details }
-    if (r.exit === 1 && answer !== undefined) {
+    // Only the whole answer counts. The versions up to 2d20580 said "same, 3 states (1 of those ...)" also of what is the same
+    // only up to silent steps or for another oracle, and ended with 1 also when a tool had failed: neither is an answer.
+    if (r.exit === 0 && answer !== undefined && /^same, \d+ states$/.test(answer)) return { verdict: "holds", output: log, details }
+    if (r.exit === 1 && answer === "different") {
       return { verdict: "violated", output: log, details, counterexample: r.stdout.slice(r.stdout.indexOf(head)).trim() }
     }
-    if (r.exit === 2 && answer?.startsWith("inconclusive")) return { verdict: "unknown", output: log, details }
-    return { verdict: "error", output: `${log}\n${CODEGEN_PROGRAM} exited ${r.exit} with no answer about the program`, details }
+    if (r.exit === 2 && (answer === "inconclusive" || answer === "disputed")) return { verdict: "unknown", output: log, details }
+    const old = r.exit === 0 && answer?.startsWith("same, ")
+    const why = old
+      ? `is a version whose "same" may be weaker: install ${CODEGEN_PIN.commit.slice(0, 12)} or later`
+      : `exited ${r.exit} with no answer about the steps`
+    return { verdict: "error", output: `${log}\n${CODEGEN_PROGRAM} ${why}`, details }
   }
 
   async function check(request: VerifyRequest, ctx: Context): Promise<VerifyResult> {
