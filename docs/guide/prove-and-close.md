@@ -324,7 +324,7 @@ and put its `naima-codegen` script on `PATH`. The script runs through uv (`naima
 
 ```sh
 git clone https://github.com/naima-project/naima-codegen
-git -C naima-codegen checkout bef017707cda8c2fc8185f7979a5a35e956a8492
+git -C naima-codegen checkout 2d2058037e2b7da781daf13b45b16e93a8650fe2
 ```
 
 Each run records the commit the script runs from, with a note when it isn't the pinned one. Without the script, the run is an error whose output begins

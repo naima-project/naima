@@ -50,7 +50,7 @@ export const CODEGEN_REPOSITORY = "https://github.com/naima-project/naima-codege
  * The naima-codegen this adapter is made for: a commit of its repository, which has no releases. The commit's git
  * object id is its checksum: git verifies the content against it when the commit is checked out.
  */
-export const CODEGEN_PIN = { commit: "bef017707cda8c2fc8185f7979a5a35e956a8492", repository: CODEGEN_REPOSITORY }
+export const CODEGEN_PIN = { commit: "2d2058037e2b7da781daf13b45b16e93a8650fe2", repository: CODEGEN_REPOSITORY }
 
 const short = (commit: string): string => commit.slice(0, 12)
 
