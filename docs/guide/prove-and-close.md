@@ -301,6 +301,8 @@ The verifier `naima-codegen` comes with Naima and needs no plugin. It runs those
   counterexample.
 - `properties` runs `check-refinement --properties`, which checks every property item of the codegen project on the refined systems.
 - The path of one of those items' `.mcf` files, from the codegen project, judges the property on that file alone.
+- `program` is for another `model`: a `.mcrl2` file that is a whole program, with its parallel processes. It runs `naima-codegen check-program`, which compiles the
+  program and compares its steps, in every state that it reaches, with those that mCRL2 gives.
 
 ```sh
 naima new properties "the generated form stays inside its model"
@@ -313,12 +315,16 @@ naima verify <property>
 `"noModel": true`, and end a long run with `timeoutSeconds`. The run reads every file of the codegen project, so a change to any of them, a regeneration included,
 makes the property no longer current. A project naima-codegen refuses is recorded as an error whose output begins `refused:`.
 
+For `program`, `verifierOptions` may name in `against` the model that mCRL2 reads instead, where the program creates processes and mCRL2 cannot linearise it: the
+same with all of them there from the start. `maxStates` is the most states to explore: a run that passes it is `unknown`. The run reads the model, the files that
+it includes and the one in `against`. It needs cargo and the mCRL2 tools.
+
 `naima tools` does not install naima-codegen, and it has no releases yet. The verifier is made for one commit of it. Clone the repository, check out that commit
 and put its `naima-codegen` script on `PATH`. The script runs through uv (`naima tools install uv`), which fetches the Python and the mCRL2 tools it needs.
 
 ```sh
 git clone https://github.com/naima-project/naima-codegen
-git -C naima-codegen checkout 9caa1d765c08c2dded60c490615a9f3b02dfb00a
+git -C naima-codegen checkout bef017707cda8c2fc8185f7979a5a35e956a8492
 ```
 
 Each run records the commit the script runs from, with a note when it isn't the pinned one. Without the script, the run is an error whose output begins

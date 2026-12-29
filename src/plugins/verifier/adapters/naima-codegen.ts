@@ -11,7 +11,14 @@
 //                  every property item of the codegen project holds on the refined systems
 //   <file>.mcf     the same run, judged on that one property file of the codegen project
 //
-// The tool prints one line per check, `<group> §<section> <check>: holds` or
+// A model that is a `.mcrl2` file is a whole program, and its property is:
+//
+//   program        naima-codegen check-program [--against SPEC] [--max-states N] MODEL
+//                  the program that is compiled from it takes the steps that mCRL2 gives
+//
+// whose first line of output is `<file>: <answer>`, its inputs the model, what it includes and SPEC.
+//
+// check-refinement prints one line per check, `<group> §<section> <check>: holds` or
 // `FAILS …` (an observer: `FIRED …`), and exits 1 when one fails; a project it
 // cannot read is `refused` with its problems, an error. The run reads every
 // file of the codegen project — the model, the policy, `codegen.toml`, the
@@ -28,7 +35,7 @@
 // and whether that is the pinned one.
 
 import { spawn } from "node:child_process"
-import { existsSync, realpathSync, statSync } from "node:fs"
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { type Context, installedPython, installedUv, message, NO_PROGRESS, projectFiles } from "../../../core/api.ts"
 import type { Verifier, VerifyRequest, VerifyResult } from "../contract.ts"
@@ -43,7 +50,7 @@ export const CODEGEN_REPOSITORY = "https://github.com/naima-project/naima-codege
  * The naima-codegen this adapter is made for: a commit of its repository, which has no releases. The commit's git
  * object id is its checksum: git verifies the content against it when the commit is checked out.
  */
-export const CODEGEN_PIN = { commit: "9caa1d765c08c2dded60c490615a9f3b02dfb00a", repository: CODEGEN_REPOSITORY }
+export const CODEGEN_PIN = { commit: "bef017707cda8c2fc8185f7979a5a35e956a8492", repository: CODEGEN_REPOSITORY }
 
 const short = (commit: string): string => commit.slice(0, 12)
 
@@ -171,6 +178,35 @@ export const realCodegenRun: CodegenRunner = (program, args, cwd, timeoutMs, onL
 export const REFINES = "refines"
 export const PROPERTIES = "properties"
 
+/** The property of a whole program, a `.mcrl2` file: its compiled steps are the model's. */
+export const PROGRAM = "program"
+
+/** The files that a program is made of: each, and those that its `%include` lines name, from where the line is. */
+export function programFiles(entries: string[]): string[] {
+  const files = new Set<string>()
+  const add = (file: string): void => {
+    if (files.has(file)) return
+    files.add(file)
+    if (!existsSync(file)) return
+    for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+      const [word, name] = line.trim().split(/\s+/)
+      if (word === "%include" && name) add(resolve(dirname(file), name))
+    }
+  }
+  entries.forEach(add)
+  return [...files]
+}
+
+/** `verifierOptions.against`, from the root: the model that mCRL2 reads instead of a program that creates processes. */
+function againstOf(options: Record<string, unknown>, root: string): { file?: string } | { wrong: string } {
+  const given = options["against"]
+  if (given === undefined) return {}
+  if (typeof given !== "string" || isAbsolute(given)) return { wrong: "verifierOptions.against must be a model file, from the project root" }
+  const file = resolve(root, given)
+  if (relative(root, file).startsWith("..")) return { wrong: `verifierOptions.against ${given} is outside the project` }
+  return existsSync(file) && statSync(file).isFile() ? { file } : { wrong: `verifierOptions.against ${given} is not a file` }
+}
+
 /** One line of a check, as the tool prints it: `<group> §<section> <check>: <result>`, or the observers' line. */
 export interface CheckLine {
   group: string
@@ -228,8 +264,46 @@ export function codegenVerifier(config: { run?: CodegenRunner; program?: string 
   const run = config.run ?? realCodegenRun
   const program = config.program ?? CODEGEN_PROGRAM
 
-  async function check({ model, property, options, progress = NO_PROGRESS }: VerifyRequest, ctx: Context): Promise<VerifyResult> {
+  async function checkProgram({ model, options, progress = NO_PROGRESS }: VerifyRequest, ctx: Context): Promise<VerifyResult> {
+    const against = againstOf(options, ctx.root)
+    if ("wrong" in against) return { verdict: "error", output: against.wrong }
+    const most = options["maxStates"]
+    if (most !== undefined && !(Number.isSafeInteger(most) && (most as number) > 0)) {
+      return { verdict: "error", output: "verifierOptions.maxStates must be a whole number of states" }
+    }
+    const t = options["timeoutSeconds"]
+    const seconds = typeof t === "number" && t > 0 ? t : undefined
+    const named = (f: string): string => relative(ctx.root, f).split(sep).join("/")
+    const args = [
+      "check-program",
+      ...(against.file ? ["--against", named(against.file)] : []),
+      ...(most !== undefined ? ["--max-states", String(most)] : []),
+      named(model),
+    ]
+    progress.stage("check-program")
+    const r = await run(program, args, ctx.root, seconds ? seconds * 1000 : undefined)
+    if (r.missing) return { verdict: "error", output: MISSING }
+    const log = [`$ ${CODEGEN_PROGRAM} ${args.join(" ")}`, shown(r)].filter(Boolean).join("\n")
+    if (r.error) return { verdict: "error", output: `${log}\n${CODEGEN_PROGRAM} could not start: ${r.error}` }
+    if (r.timedOut) return { verdict: "unknown", output: `${log}\n${CODEGEN_PROGRAM} did not finish in ${seconds} s` }
+    const head = `${basename(model)}: `
+    const answer = r.stdout.split(/\r?\n/).find((l) => l.startsWith(head))?.slice(head.length)
+    const details = { check: "program", ...(against.file ? { against: named(against.file) } : {}), ...(answer !== undefined ? { answer } : {}) }
+    if (r.exit === 0 && answer?.startsWith("same")) return { verdict: "holds", output: log, details }
+    if (r.exit === 1 && answer !== undefined) {
+      return { verdict: "violated", output: log, details, counterexample: r.stdout.slice(r.stdout.indexOf(head)).trim() }
+    }
+    if (r.exit === 2 && answer?.startsWith("inconclusive")) return { verdict: "unknown", output: log, details }
+    return { verdict: "error", output: `${log}\n${CODEGEN_PROGRAM} exited ${r.exit} with no answer about the program`, details }
+  }
+
+  async function check(request: VerifyRequest, ctx: Context): Promise<VerifyResult> {
+    const { model, property, options, progress = NO_PROGRESS } = request
     const wanted = property.trim()
+    if (/\.mcrl2$/.test(model)) {
+      if (wanted === PROGRAM) return checkProgram(request, ctx)
+      return { verdict: "error", output: `the property of a whole program, a .mcrl2 file, is "${PROGRAM}", not ${JSON.stringify(wanted)}` }
+    }
     const file = wanted !== REFINES && wanted !== PROPERTIES ? wanted : null
     if (file !== null && !/\.mcf$/.test(file)) {
       return {
@@ -300,9 +374,13 @@ export function codegenVerifier(config: { run?: CodegenRunner; program?: string 
   return {
     id: "naima-codegen",
     says:
-      'a naima-codegen project, its codegen.toml the model: "refines" runs check-refinement, that the generated machine stays inside the model; "properties", or one property\'s .mcf file, runs check-refinement --properties on the refined systems; every file of the project is an input',
+      'a naima-codegen project, its codegen.toml the model: "refines" runs check-refinement, that the generated machine stays inside the model; "properties", or one property\'s .mcf file, runs check-refinement --properties on the refined systems; every file of the project is an input; a .mcrl2 file the model: "program" runs check-program, that the program compiled from it takes the steps that mCRL2 gives',
     verify: (request, ctx) => check(request, ctx),
     inputs: ({ model, options }, ctx) => {
+      if (/\.mcrl2$/.test(model)) {
+        const against = againstOf(options, ctx.root)
+        return programFiles([model, ...("file" in against && against.file ? [against.file] : [])])
+      }
       const project = projectOf(model, options, ctx.root)
       if ("wrong" in project) return [model]
       const prefix = relative(ctx.root, project.dir).split(sep).join("/")
